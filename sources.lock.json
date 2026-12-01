@@ -1373,6 +1373,10 @@
       "sha256": "6da9b95e5556627376ed4a2f8377d26836ec020c5124213efe1605f95fe64fdf",
       "executable": false
     },
+    "src/lanyard/aes-gcm.d.ts": {
+      "sha256": "e6f36843b729ad4fda4637975bd43576ff50a40330fba945a47847aa8437ade2",
+      "executable": false
+    },
     "src/lanyard/agent-demand.ts": {
       "sha256": "85bea9e3aa68afe5755f58377be8823ae02aa95c47df7f7294cdb8cb2b4aca07",
       "executable": false
@@ -2030,7 +2034,7 @@
       "executable": false
     },
     "src/lanyard/partner-webhooks.ts": {
-      "sha256": "e858af2781ecbe3e2ad998cbe37e18ed759a41efced75b77c5584c0fa05b03b6",
+      "sha256": "72f45cdc9fe11a8c3ec1c4444d088949529ff452ed9bff286d5d7739fd4fb523",
       "executable": false
     },
     "src/lanyard/pdf.ts": {

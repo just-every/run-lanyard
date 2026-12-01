@@ -70,7 +70,7 @@ export async function partnerWebhookCommand(env:Bindings,a:Actor,name:string,inp
  const digest=await sha(JSON.stringify([label,site,endpoint.href]))
  const id=crypto.randomUUID(),secret=encode(crypto.getRandomValues(new Uint8Array(32)))
  const sealed=JSON.stringify(await encryptJson(await encryptionKey(env),id,{url:endpoint.href,secret}))
- const result=await db.batch([
+ const result=await db.batch<{id:string;request_digest:string}>([
   db.prepare(`INSERT INTO l_partner_webhooks(id,owner_id,owner_version,label,site,endpoint_host,sealed_receiver,created_at,request_id,request_digest)
    SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(${ownerAuthority}) AND (
     EXISTS(SELECT 1 FROM l_staff WHERE site=? AND active=1 AND erased_at IS NULL) OR
