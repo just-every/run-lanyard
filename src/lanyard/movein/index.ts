@@ -8,6 +8,7 @@ import { whenIWorkFormat, whenIWorkSource } from './when-i-work'
 import { homebaseArtifact, homebaseNamespace, homebaseRosterSource } from './homebase'
 import { destination, staffTargets, nativeConflicts } from './targets'
 import { ImportError, requiredText } from './errors'
+import { historyCommand } from './history'
 export { ImportError } from './errors'
 export type ImportActor = { id: string; email: string; role: string }
 
@@ -101,6 +102,7 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
   // Friendly 403 before parsing input; SQL predicates also fence every kit publication.
   const owner = await db.prepare("SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active'").bind(actor.id).first()
   if (!owner) throw new ImportError('owner_required', 403)
+  if (name.startsWith('import.history.')) return historyCommand(db, actor, name, input)
   try {
     if (name === 'import.homebase.preview' || name === 'import.homebase.apply') {
       return await importHomebase(db, importContext(db, actor, name, homebaseFormat), name, input)

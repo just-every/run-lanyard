@@ -26,7 +26,7 @@ import {load} from './domain/storage'
 import {customAccessRead} from './domain'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
-import { importCommand, listImportJobs } from './movein'
+import { ImportError, importCommand, listImportJobs } from './movein'
 import type { RetainedOriginal } from '../modules/import-kit/src/types'
 import { decodeStaffCsv, staffCsvLimit } from './movein/csv'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
@@ -54,15 +54,19 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   // A new installation takes the time zone its owner gave at setup until anything is saved.
   if (env.VENUE_TIMEZONE) await env.DB.prepare('UPDATE l_meta SET timezone=? WHERE id=1 AND version=0 AND timezone<>?').bind(zone(env.VENUE_TIMEZONE), zone(env.VENUE_TIMEZONE)).run()
   // Independent reads go to D1 together, so a page waits for one round trip instead of several in a row.
-  const [snap, keys, partners, webhooks, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), partnerWebhooks(env.DB,who), clockBrowsers(env, who), listImportJobs(env.DB, who)])
+  const url = new URL(request.url)
+  const importing = url.pathname === '/app/import' || (url.pathname === '/app/action' && returnTo(url.searchParams.get('returnTo')).split('?')[0] === '/app/import')
+  const historyListing = importing && who.role === 'owner'
+    ? importCommand(env.DB, who, 'import.history.list', { before: url.searchParams.get('historyBefore') }) : null
+  const [snap, keys, partners, webhooks, browsers, jobs, history] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, url.searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), partnerWebhooks(env.DB,who), clockBrowsers(env, who), listImportJobs(env.DB, who), historyListing])
   const revokedKiosks=who.role==='owner'||who.role==='manager'?(await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE revoked_at IS NOT NULL OR locked=1').all<{id:string;site:string}>()).results.filter(d=>who.role==='owner'||d.site===(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site).map(d=>d.id):[]
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  const path=new URL(request.url).pathname
+  const path=url.pathname
   const pushOutcomes=who.staffId&&['/app/schedule','/app/time','/api/lanyard/state','/app/action'].includes(path)
     ?await schedulePushOutcomes(env.DB,who.staffId,new Date().toISOString()):undefined
-  return { ...snap, partnerWebhooks:webhooks, ...(pushOutcomes&&Object.keys(pushOutcomes).length?{schedulePushOutcomes:pushOutcomes}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs }
+  return { ...snap, partnerWebhooks:webhooks, ...(pushOutcomes&&Object.keys(pushOutcomes).length?{schedulePushOutcomes:pushOutcomes}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs, ...(history ?? {}) }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>, execution?:Pick<ExecutionContext,'waitUntil'>) {
@@ -187,6 +191,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
   let auditOnly=false
   let policyInput: Record<string, unknown> | undefined
   let workerInput: Record<string, unknown> | undefined
+  let historyInput: Record<string, unknown> | undefined
   const back = returnTo(url.searchParams.get('returnTo'))
   try {
     if (url.origin !== env.AUTH_ORIGIN || (request.headers.has('host') && request.headers.get('host') !== url.host)) fail('Wrong application origin', 403)
@@ -241,6 +246,9 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
       if(path==='/api/lanyard/calendar'){if(url.search)fail('Calendar reads are personal',400);return json(await calendarStatus(env,who))}
       if (pages.has(path)) {
         const view:any=await state(request,env,who)
+        if(path==='/app/import'&&who.role==='owner'&&url.searchParams.has('history')) {
+          return renderApp(view,path+url.search,{result:await importCommand(env.DB,who,'import.history.read',{batchId:url.searchParams.get('history')})})
+        }
         if(path==='/app/calendar'&&who.staffId)view.calendar=await calendarStatus(env,who)
         if((path==='/app'||path==='/app/schedule')&&!custom&&['owner','manager'].includes(view.actor.role)) {
           const now=new Date().toISOString(),w=weekModel(view,Date.parse(now),url.searchParams,true)
@@ -342,6 +350,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
         }
         if (['policy.worker.preview','policy.worker.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') workerInput = input
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
+        if (name === 'import.history.apply' && back === '/app/import') historyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
         const result = await execute(request, env, who, name, input, execution), { token, ...shown } = result as Record<string, unknown>
         if(name==='cost.overrun.review')return new Response(null,{status:303,headers:{...headers,location:back+'#labor-cost'}})
@@ -371,7 +380,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
           displayed={demand,learning:await learnProposalRead(env.DB,who,demand.site,8)}
         }
         if(new URL(back,url.origin).pathname==='/app/access')displayed={access:await customAccessRead(env.DB,who)}
-        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='import.homebase.preview'?undefined:['policy.preview','import.preview'].includes(name)?'Preview ready. Review the changes below before applying.':name==='shift.extend'?'Shift extension published.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
+        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='import.homebase.preview'?undefined:['policy.preview','import.preview','import.history.preview'].includes(name)?'Preview ready. Review the changes below before applying.':name==='shift.extend'?'Shift extension published.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
         if(name==='kiosk.enroll')response.headers.append('set-cookie',String((result as any).cookie))
         return response
       }
@@ -401,6 +410,10 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
         return new Response(page.body,{status,headers:page.headers})
       }
       let demandResult
+      let historyResult
+      if (historyInput && error instanceof ImportError && ['review_fingerprint_mismatch', 'history_changed'].includes(error.code)) {
+        historyResult = await importCommand(env.DB, who, 'import.history.preview', historyInput).catch(() => undefined)
+      }
       if([400,409].includes(status)&&/^(demand|learn)/.test(url.searchParams.get('name')??'')&&['owner','manager'].includes(who.role)&&!await customMode(env,who)&&new URL(back,url.origin).pathname==='/app/demand'){
         const q=new URL(back,url.origin).searchParams
         try{
@@ -410,7 +423,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
       }
       const errorView:any=await state(request,env,who,back.startsWith('/app/chat'))
       if(url.searchParams.get('name')?.startsWith('calendar.')&&who.staffId)errorView.calendar=await calendarStatus(env,who)
-      const page=await renderApp(errorView, back, { error: message, ...((demandResult||policyInput||workerInput)?{result:demandResult??{policyInput,workerInput}}:{}) })
+      const page=await renderApp(errorView, back, { error: message, ...((historyResult||demandResult||policyInput||workerInput)?{result:historyResult??demandResult??{policyInput,workerInput}}:{}) })
       return url.searchParams.get('name')?.startsWith('report.')?new Response(page.body,{status,headers:page.headers}):page
     }
     if (pages.has(path) && status === 401) return new Response(null, { status: 303, headers: { ...headers, location: '/signin?returnTo=' + encodeURIComponent(path) } })

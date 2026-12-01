@@ -17,8 +17,9 @@ export const field = (name:string,label:string,value:any='',type='text',extra=''
 export const utc = (name:string,label:string,value:any='') => field(name,label,'','datetime-local',`required step="60" data-utc="${h(value)}"`)
 export const moment = (v:any,tz:string,s?:any) => v ? `<time datetime="${h(v)}">${h(s&&languageOf(s)==='es'?new Intl.DateTimeFormat('es-US',{timeZone:tz,dateStyle:'medium',timeStyle:'short'}).format(new Date(v)):stamp(v,tz,false))}</time>` : '—'
 export const textarea = (name:string,label:string,value:any='',extra='') => `<label>${h(label)}<textarea name="${h(name)}" ${extra}>${h(value)}</textarea></label>`
-/** A command form that posts back to the screen it came from (with its query, so the week and cafe stay put). */
-export const form = (command:string,back:string,content:string,button:string,extra='',buttonClass='') => `<form method="post" action="/app/action?name=${encodeURIComponent(command)}&amp;returnTo=${encodeURIComponent(back.startsWith('/')?back:'/app/'+back)}" ${extra}>${content}<button type="submit"${buttonClass?` class="${h(buttonClass)}"`:''}>${h(button)}</button></form>`
+/** Post back to the screen the command came from, preserving its query. */
+export const actionUrl = (command:string,back:string,anchor='') => `/app/action?name=${encodeURIComponent(command)}&amp;returnTo=${encodeURIComponent(back.startsWith('/')?back:'/app/'+back)}${anchor?'#'+encodeURIComponent(anchor):''}`
+export const form = (command:string,back:string,content:string,button:string,extra='',buttonClass='',anchor='') => `<form method="post" action="${actionUrl(command,back,anchor)}" ${extra}>${content}<button type="submit"${buttonClass?` class="${h(buttonClass)}"`:''}>${h(button)}</button></form>`
 export const exact = (row:any) => hidden('id',row.id)+hidden('revision',row.revision)
 export const staffSelect = (s:any,value='',name='staffId',label='Person') => `<label>${h(label)}<select name="${h(name)}" required><option value="">Choose a person</option>${rows(s,'staff').filter(p=>p.active).map(p=>`<option value="${h(p.id)}" ${p.id===value?'selected':''}>${h(p.name)}</option>`).join('')}</select></label>`
 export const empty = (text:string,icon:'calendar'|'document'='document',action='') => `<div class="empty">${emptyIcon(icon)}<p>${h(text)}</p>${action}</div>`

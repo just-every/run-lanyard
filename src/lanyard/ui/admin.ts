@@ -1,12 +1,13 @@
 import {homebaseImport,homebaseJournal} from './homebase-import'
 import {commandDocs} from './commands'
 import {webhookSettings} from './webhooks'
+import {historyImport} from './history-import'
 import {h,rows,form,field,hidden,textarea,disclosure,card,status,empty,outcome,moment,titleRow,venue} from './shared'
 const counts=(c:Record<string,unknown>)=>`<dl class="counts">${Object.entries(c).map(([k,v])=>`<div><dt>${h(k.replace(/([A-Z])/g,' $1').toLowerCase())}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>`
 export function movein(s:any,extras:any,now:number) {
  const result=outcome(extras), preview=result?.fingerprint&&result?.counts?result:null
  const csv=extras.result?.csv ?? result?.csv ?? extras.csv ?? ''
- let body=titleRow('Import staff',s,now)
+ let body=titleRow('Import staff',s,now)+'<p><a class="text-link" href="#historical-timesheets">Import historical timesheets</a></p>'
  const upload=form('import.preview','import',`<label>Staff CSV file<input type="file" name="staffFile" accept=".csv,text/csv" required></label>`,'Preview import','enctype="multipart/form-data"','primary')
  const paste=form('import.preview','import',textarea('csv','Staff CSV',csv,'required rows="9" spellcheck="false"'),'Preview pasted CSV','enctype="multipart/form-data"','secondary')
  body+=card('Preview a staff CSV',`<p>Choose a Deputy team-member export or a Lanyard Staff CSV. Imported people start inactive.</p>${upload}${disclosure('Paste CSV instead',paste)}`)
@@ -51,7 +52,7 @@ export function movein(s:any,extras:any,now:number) {
    const homebase = result.homebaseColumns ? homebaseJournal(result.homebaseColumns,result.originals) : undefined
    body+=card('Job journal',`${homebase ?? downloads}<pre>${h(JSON.stringify({job:result.job,originals,batches:result.batches},null,2))}</pre>`)
  }
- return body
+ return body+historyImport(s,result)
 }
 export function agent(s:any,extras:any,now:number) {
  const result=outcome(extras),token=result?.token??result?.key?.token,tz=venue(s),keys=rows(s,'agentKeys')

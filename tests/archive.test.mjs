@@ -158,6 +158,10 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const deputyPreview=await h.cmd('import.preview',{csv:deputyCsv})
     const deputyImport=await h.cmd('import.apply',{csv:deputyCsv,fingerprint:deputyPreview.fingerprint})
     assert.equal(deputyImport.job.state,'completed')
+    const historicalSource={source:'Prior schedule archive',csv:'timesheet_id,payroll_id,work_date,worked_minutes\r\narchive-01,ALEX,2025-10-10,420\r\n'}
+    const {historyPreview}=await h.cmd('import.history.preview',historicalSource)
+    const historicalInput={...historicalSource,fingerprint:historyPreview.fingerprint,reconciled:true}
+    const historical=await h.cmd('import.history.apply',historicalInput)
     const logged=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Dish pit floor',attachments:[{name:'floor.txt',type:'text/plain',data:Buffer.from('floor inspection').toString('base64')},{name:'report.txt',type:'text/plain',data:Buffer.from('incident report').toString('base64')}]})
     // PAY-009: schedules and generated period dates survive the public CLI door.
     const calendarPerson=await h.person('Calendar')
@@ -351,6 +355,9 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.deepEqual(await h.cmd('import.journal',{jobId:imported.job.id},owner),journal)
     assert.deepEqual(await h.cmd('import.journal',{jobId:deputyImport.job.id},owner),deputyJournal)
     assert.deepEqual((await h.cmd('import.preview',{csv:deputyCsv},owner)).existingJob,{id:deputyImport.job.id,state:'completed'})
+    assert.deepEqual(await h.cmd('import.history.read',{batchId:historyPreview.fingerprint},owner),historical)
+    assert.deepEqual(await h.cmd('import.history.apply',historicalInput,owner),historical)
+    assert.deepEqual((await h.cmd('import.history.preview',historicalSource,owner)).historyPreview.totals.existing,{rows:1,minutes:420})
     assert.equal((await h.state(await h.signIn(alex.email))).shifts[0].label,'Morning service')
     await h.close();h=null
     await command(restored,['import','--input',old,'--yes','--no-queue'],4)

@@ -1,6 +1,6 @@
 # Move in
 
-Bring staff details into Lanyard with a Deputy, When I Work or Homebase export or a Lanyard Staff CSV. Each file can contain 1–100 staff rows and up to 100,000 UTF-8 bytes.
+Bring staff details into Lanyard with a Deputy, When I Work or Homebase export or a Lanyard Staff CSV. You can also import historical worked minutes from a separate reviewed CSV. Each file can contain 1–100 staff rows and up to 100,000 UTF-8 bytes.
 
 ## Move staff from Deputy
 
@@ -63,3 +63,25 @@ The import combines first and last names, requires a valid email and uses Employ
 In XLSX files, whole-number IDs retain leading zeros supplied by a simple zero-padding format. Enter longer or specially formatted IDs as text so the workbook preserves the exact identifier.
 
 The preview lists every column kept only in the retained file, including any phone numbers, positions, tags, assigned schedules, maximum hours, wage rates and dates in the export. After apply, use **View journal** to download the original file and refer to it when entering those values. The adapter was tested with synthetic Users files. The same 100-row and 100,000-byte limits apply.
+
+## Import historical timesheets
+
+In **Import staff**, open **Historical timesheets**. Prepare a local UTF-8 CSV with these exact headers, at most 100 data rows and at most 60,000 bytes per file.
+
+```csv
+timesheet_id,payroll_id,work_date,worked_minutes
+history-001,BAKER01,2026-09-28,450
+history-002,BAKER02,2026-09-28,465
+```
+
+- Use a stable ID for each source timesheet, with up to 100 letters, digits, underscores or hyphens.
+- Use the payroll ID as recorded in Lanyard, including case. You can leave it blank and choose a person in the preview.
+- Use the source's local work date in `YYYY-MM-DD` format, earlier than today in the Lanyard venue time zone. Enter total worked minutes after unpaid breaks as a whole number from 1 to 1,440.
+
+Lanyard names extra columns during preview and refuses the file. If your export has punch times, breaks, pay rates or other fields, retain the original export and make a separate four-column CSV for this import.
+
+1. Enter a **Source label**, choose the CSV, then select **Preview historical CSV**. Use the same label for every batch from the same dataset.
+2. Choose a Lanyard person for each unmatched row, then select **Preview matches**. Check each assignment and compare the source row count and minutes with the preview. Any row already retained appears as previously imported. A different value for the same source timesheet ID blocks the batch.
+3. Tick **I reconciled these totals against the source**, then select **Import reviewed history**. If you change a choice after reviewing, check the updated preview and confirm again. Open the receipt under **Historical imports** to see the retained mappings, totals and uploaded CSV.
+
+The receipt and rows are read-only. Lanyard keeps them out of time approvals and payroll exports. Retrying the same reviewed import opens the same receipt. Overlapping files with the same source label and timesheet IDs add only new rows. Keep source CSVs and their receipts private.
