@@ -60,14 +60,17 @@ export function paySchedules(c:Context,name:string,p:Record<string,any>) {
 /** Recompute a closed week's remaining premium. Export validates this exact trace again. */
 export async function overtimeInputs(c:Context) {
  const result:any[]=[],today=localDate(c.now,c.s.timezone)
+ const batches=c.s.batches.filter(b=>['exported','acknowledged'].includes(b.status))
+ const mappedWeeks=new Set(batches.flatMap(b=>(b.classificationLines??[]).filter((l:any)=>l.weightedOvertime).map((l:any)=>l.staffId+'|'+l.week)))
  for(const g of c.s.paygroups)for(const staffId of g.staffIds) {
   const parts=classified(c.s,staffId).filter(p=>p.week>=workweek(c.s,staffId,g.from)),weeks=[...new Set(parts.map(p=>p.week))]
   for(const week of weeks) {
+   if(mappedWeeks.has(staffId+'|'+week))continue
    const end=dayAfter(week,6);if(end>=today)continue
    const source=parts.filter(p=>p.week===week)
    if(c.s.timesheets.some(t=>t.staffId===staffId&&['submitted','returned'].includes(t.status)&&payPieces(c.s,t).some(p=>workweek(c.s,staffId,p.date)===week))||c.s.clocks.some(k=>k.staffId===staffId&&k.status==='open'&&localDate(k.start,c.s.timezone)<=end))continue
    const desired=source.reduce((n,p)=>n+p.overtimeMinutes,0)
-   const exported=c.s.batches.filter(b=>['exported','acknowledged'].includes(b.status)).flatMap(b=>b.lines).filter((l:any)=>l.overtimeKey===staffId+'|'+week).reduce((n:number,l:any)=>n+l.minutes,0)
+   const exported=batches.flatMap(b=>b.lines).filter((l:any)=>l.overtimeKey===staffId+'|'+week).reduce((n:number,l:any)=>n+l.minutes,0)
    const minutes=desired-exported;if(!minutes)continue
    // The original destination holds its premium until locked. Only after it
    // closes can the earliest later lock receive it, skipping intervening opens.

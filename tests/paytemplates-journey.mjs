@@ -148,6 +148,70 @@ export async function classificationApi(h){
  assert.equal(final.reduce((n,l)=>n+l.minutes,0),720);assert.equal(final.reduce((n,l)=>n+l.costCents,0),28000)
 }
 
+export async function mixedRateOvertimeApi(h){
+ await h.finishSetup()
+ const {handoverFixture}=await import('./shiftwork-fixture.mjs')
+ const {days,local}=await import('./workforce-journey.mjs')
+ const {alex,counter,kitchen,manager,week}=await handoverFixture(h,false,'2026-10-26')
+ const group=await h.cmd('paygroup.save',{name:'Weekly payroll',cadence:'weekly',from:week,payDays:3,workweekStart:1,staffIds:[alex.id]})
+ let period=await h.cmd('paygroup.period',{groupId:group.id,date:week})
+ const prepareTime=(offset,job,hours,extra={})=>{
+  const start=local(days(week,offset),'09:00')
+  return h.cmd('time.prepare',{staffId:alex.id,job:job.id,site:'Ocean Beach',start,end:new Date(Date.parse(start)+hours*3600000).toISOString(),breakMinutes:0,reason:'Employer reviewed recorded time',...extra})
+ }
+ const approve=async(time)=>h.cmd('time.approve',pin(await time),manager.cookie)
+ const shifts=[]
+ for(const [offset,job,hours] of [[0,counter,8],[1,counter,8],[2,counter,8],[3,counter,6],[4,kitchen,8],[5,kitchen,7]])shifts.push(await approve(prepareTime(offset,job,hours)))
+ const lock=async()=>{
+  for(const cookie of [alex.cookie,manager.cookie])period=await h.cmd('period.signoff',pin(period),cookie)
+  period=await h.cmd('period.lock',pin(period))
+ }
+ await lock()
+ const columns=['employee','week','code','job','location','minutes','amount'].map(field=>({field,header:field}))
+ const spec={approved:true,name:'Mixed-rate federal weekly payroll',classification:'policy',header:true,columns,groupBy:['job','location'],employees:{[alex.id]:{id:'synthetic-lanyard-1',workflow:'W-2'}},codes:{regular:'REG','weekly overtime premium':'WOT'},jobs:{[counter.id]:'COUNT',[kitchen.id]:'COOK'},locations:{'Ocean Beach':'OB'}}
+ let template=await h.cmd('payroll.template.save',{...spec,columns:columns.slice(0,-1)})
+ const prepare={templateId:template.id}
+ await h.cmd('payroll.prepare',prepare,manager.cookie,403)
+ const refused=await h.send('/api/lanyard/command',{name:'payroll.prepare',input:prepare},h.owner)
+ assert.equal(refused.status,409);assert.match(refused.text,/needs an Amount column/)
+ template=await h.cmd('payroll.template.save',{...spec,...pin(template)})
+ await h.cmd('payroll.prepare',{...prepare,ids:[shifts[0].id]},h.owner,409)
+ const batch=await h.cmd('payroll.prepare',prepare)
+ const text=(rows)=>[columns.map(c=>c.header).join(','),...rows,''].join('\r\n')
+ const expected=text([
+  `synthetic-lanyard-1,${week},REG,COOK,OB,900,360.00`,
+  `synthetic-lanyard-1,${week},REG,COUNT,OB,1800,600.00`,
+  `synthetic-lanyard-1,${week},WOT,,,0,53.33`, // ($960 / 45 hours) × 0.5 × 5 hours
+ ])
+ assert.equal(batch.csvPreview,expected)
+ assert.equal(batch.classificationLines.reduce((n,l)=>n+l.minutes,0),2700)
+ const page=await h.send('/app/payroll',undefined,h.owner)
+ assert.equal(page.status,200,new URL(page.headers.get('location')??'/',h.origin).pathname)
+ assert.match(page.text,/Weighted-average weekly overtime premium/)
+ const sent=await h.cmd('payroll.export',pin(batch)),path=`/api/lanyard/batches/${sent.id}.csv`
+ assert.equal(sent.csv,expected)
+ assert.equal((await h.send(path,undefined,manager.cookie)).status,403)
+
+ // Correct one counter hour. Kitchen earnings stay paid in full, even though
+ // the weighted rate and premium change in the kitchen's overtime week.
+ period=await h.cmd('period.reopen',{...pin(period),reason:'Employer reviewed a late time correction'})
+ const corrected=await approve(prepareTime(0,counter,7,{corrects:shifts[0].id,reason:'Employer approved a one-hour reduction'}))
+ await lock()
+ await h.cmd('payroll.prepare',{ids:[corrected.id]},h.owner,409)
+ const input={...prepare,ids:[corrected.id]},delta=await h.cmd('payroll.prepare',input),competing=await h.cmd('payroll.prepare',input)
+ const difference=text([
+  `synthetic-lanyard-1,${week},REG,COUNT,OB,-60,-20.00`,
+  `synthetic-lanyard-1,${week},WOT,,,0,-10.60`, // round(($940 / 44) × 0.5 × 4) − $53.33
+ ])
+ assert.equal(delta.csvPreview,difference)
+ assert.equal(delta.lines.filter(l=>l.overtimeKey).length,0,'mapped premiums cannot reappear as hours-only adjustments')
+ const adjusted=await h.cmd('payroll.export',pin(delta))
+ assert.equal((await h.send(`/api/lanyard/batches/${adjusted.id}.csv`,undefined,h.owner)).text,difference)
+ await h.cmd('payroll.export',pin(competing),h.owner,409)
+ await h.cmd('payroll.prepare',prepare,h.owner,409)
+ assert.equal((await h.send(path,undefined,h.owner)).text,expected)
+}
+
 export async function earningInputsApi(h){
  const {tipFixture}=await import('./tipcredit-journey.mjs'),f=await tipFixture(h,'2026-10-26'),{riley,morgan,server,prep,first,second}=f
  await h.cmd('tipcredit.save',{site:'Austin',state:'TX',minimumWage:'7.25',from:'2020-01-01',tippedJobs:[server.id]})

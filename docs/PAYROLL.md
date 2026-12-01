@@ -161,11 +161,20 @@ new overtime classification. `classification: "policy"` uses the retained
 overtime-core policy after a complete, approved workweek closes. It preserves
 work-area and clock-transfer job rates, source revisions, period identity and
 policy references. Single-rate employee time splits into regular, overtime and
-double time. Supported `1099` output contains regular worked time only, with no
-employee overtime or tax treatment. Mixed-rate overtime and conversion of prior
-hours-only exports or legacy overtime premiums are refused; their applied
-provider treatment must be reconciled first. Corrections to classified work
-must continue through a policy-classified template.
+double time. For a mixed-rate W-2 week with federal weekly overtime, every
+worked minute earns straight time at its retained job rate. The template adds
+one **weekly overtime premium** line for half the workweek's weighted-average
+hourly rate times the hours over 40. Map that earning code as a separate amount
+and include an `amount` column. The premium carries zero worked minutes, so the
+file counts each hour once. Include all unexported time from that week when
+preparing the batch. A correction recalculates the week and exports only the
+signed differences in straight-time earnings and the premium.
+
+Mixed-rate weeks with daily overtime, double time, differentials or tip credits
+require separate regular-rate review. IIF carries time only. Earlier hours-only
+exports or legacy overtime premiums require reconciliation before conversion.
+Corrections to classified work must continue through a policy-classified
+template. Supported `1099` output contains regular worked time only.
 
 The owner can record an employer-approved non-work source with
 `payroll.input.save`: `staffId`, `date`, `kind` (`PTO` or `tips`), `minutes`,
