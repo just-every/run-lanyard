@@ -2,16 +2,18 @@
 // the same registrations through these complementary groups, with no retries.
 import {spawnSync} from 'node:child_process'
 const archive=['--test','--test-concurrency=1']
-const partner='^LINK-001:'
+// The large audit and partner restores run beside finance to keep the
+// installation and erasure archive shard within its CI job limit.
+const financeArchive='^(LINK-001|AUDIT-001):'
 const shards={
  core:[['scripts/test-lanyard.mjs','core-operations']],
  'core-finance':[
   ['scripts/test-lanyard.mjs','core-finance'],
-  [...archive,`--test-name-pattern=${partner}`,'tests/archive.test.mjs'],
+  [...archive,`--test-name-pattern=${financeArchive}`,'tests/archive.test.mjs'],
  ],
  planning:[['scripts/test-lanyard.mjs','planning-remaining']],
  rules:[['scripts/test-lanyard.mjs','rules-remaining']],
- archive:[[...archive,`--test-skip-pattern=${partner}`,'tests/archive.test.mjs']],
+ archive:[[...archive,`--test-skip-pattern=${financeArchive}`,'tests/archive.test.mjs']],
 }
 const shard=process.argv[2]
 if(!Object.hasOwn(shards,shard))throw new Error(`Unknown verification shard: ${shard}`)
