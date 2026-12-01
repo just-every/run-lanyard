@@ -7,8 +7,9 @@ import {type Actor,type Context,type State,keys,text,need,fail,manager,get,exact
 import {entryFiles,normalizeLog} from './logformat'
 import {prepareLogFiles} from './logfiles'
 import {siteOf} from './team'
+import branding from '../../branding.json'
+import {logCategory,workplace} from '../customization'
 
-export const LOG_CATEGORIES=['sales','incident','maintenance','staffing','menu']
 const DATE=/^\d{4}-\d{2}-\d{2}$/
 const homeOf=(s:State,staffId?:string)=>s.staff.find(p=>p.id===staffId)?.site??''
 /** The owner reads every cafe's logbook; a manager their home cafe's. */
@@ -27,7 +28,7 @@ export async function logbook(c:Context,name:string,p:Record<string,any>) {
  const old=p.id?normalizeLog(get(c.s,'logbook',p.id)):undefined;if(old)exact(old,p)
  const site=old?.site??text(p.site,'cafe',80,true);need(logScope(c.s,c.a,site),'Only the owner and this cafe’s managers keep its logbook',403)
  const date=text(p.date,'date',10);need(DATE.test(date)&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date,'Invalid date')
- need(LOG_CATEGORIES.includes(p.category),'Choose sales notes, incident, maintenance, staffing or menu outage')
+ need(logCategory(p.category)||(old!==undefined&&old.category===p.category),'Choose a logbook category')
  const mentions=[...new Set(list(p.mentions).map(v=>text(v,'mention')))]
  for(const id of mentions)need(c.s.staff.some(v=>v.id===id&&v.active&&!v.erased_at&&v.role==='manager'&&(v.site??'')===site),'Mention a manager of this cafe',409)
  // Links: a shift at this cafe, a person at it, and an attendance exception (a timesheet with exceptions) at it.
@@ -55,19 +56,22 @@ export function searchLog(s:State,a:Actor,q:{site?:string;category?:string;month
  return logFor(s,a).filter(r=>(!q.site||r.site===q.site)&&(!q.category||r.category===q.category)&&(!q.month||r.date.startsWith(q.month))).sort((x,y)=>y.date.localeCompare(x.date)||y.at.localeCompare(x.at))
 }
 const name=(s:State,id:string|null|undefined)=>s.staff.find(p=>p.id===id)?.name??'Former staff'
-/** An incident entry as a plain-text record with its versions, links and read receipts; nothing is sent anywhere (HR-001 sends to Willow). */
-export function incidentText(s:State,a:Actor,id:string) {
- const r=logFor(s,a).find(x=>x.id===id);if(!r)fail('Not found',404);need(r.category==='incident','Only incident entries export',409)
+/** Export an enabled category with its versions, links and read receipts. */
+export function logEntryText(s:State,a:Actor,id:string) {
+ const r=logFor(s,a).find(x=>x.id===id);if(!r)fail('Not found',404)
+ const category=logCategory(r.category);need(category?.exportable,'This logbook category cannot be exported',409)
+ const incident=category.id==='incident'
  const shift=r.links.shiftId?s.shifts.find(x=>x.id===r.links.shiftId):undefined
- const lines=[`Lanyard logbook incident`,`Cafe: ${r.site||'Your cafe'}`,`Date: ${r.date}`,`Written by: ${r.byName} at ${r.at}`,`Entry: ${r.text}`,
+ const lines=[`${branding.name} logbook ${incident?'incident':'entry'}`,`${workplace.singular}: ${r.site||workplace.unassigned}`,
+  ...(!incident?[`Category: ${category.label}`]:[]),`Date: ${r.date}`,`Written by: ${r.byName} at ${r.at}`,`Entry: ${r.text}`,
   ...entryFiles(r).map(f=>`Attachment: ${f.name} (${f.size} bytes, SHA-256 ${f.sha256})`),
   ...(r.links.staffId?[`Person: ${name(s,r.links.staffId)}`]:[]),...(shift?[`Shift: ${shift.start} to ${shift.end} (${name(s,shift.staffId)})`]:[]),
   ...(r.links.timesheetId?[`Attendance exception: ${(s.timesheets.find(t=>t.id===r.links.timesheetId)?.exceptions??[]).join(', ')}`]:[]),
   ...(r.mentions.length?[`Mentions: ${r.mentions.map((m:string)=>name(s,m)).join(', ')}`]:[]),
   ...r.reads.map((x:any)=>`Read by ${name(s,x.staffId)} at ${x.at} (revision ${x.revision})`),
   ...r.versions.map((v:any)=>`Earlier version ${v.revision} by ${v.byName} at ${v.at}: ${v.text}`),
-  `Exported ${new Date().toISOString()} for insurance or HR follow-up; this file was not sent anywhere.`]
- return {name:`lanyard-incident-${r.date}-${r.id.slice(0,8)}.txt`,body:lines.join('\r\n')+'\r\n'}
+  `Exported ${new Date().toISOString()} for ${incident?'insurance or HR follow-up':'follow-up'}; this file was not sent anywhere.`]
+ return {name:`lanyard-${incident?'incident':`logbook-${category.id}`}-${r.date}-${r.id.slice(0,8)}.txt`,body:lines.join('\r\n')+'\r\n'}
 }
 /** A logbook attachment, for a reader of its entry. */
 export async function logFile(db:D1Database,s:State,a:Actor,entryId:string,fileId:string,files?:R2Bucket) {

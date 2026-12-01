@@ -1,0 +1,14 @@
+{
+  "workplace": {
+    "singular": "Crew",
+    "all": "All crews",
+    "unassigned": "Your crew"
+  },
+  "logCategories": [
+    {
+      "id": "site-access",
+      "label": "Site access",
+      "exportable": true
+    }
+  ]
+}

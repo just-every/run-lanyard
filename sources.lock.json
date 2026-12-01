@@ -358,7 +358,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "4b02617246dad0e93fa3ed0eda13af95fcae03740f09d4a7239df2adf7e93b52",
+      "sha256": "d3cfa462033aebc150c78384d58431960ef81d635a76930b5b0a4c0e2ec1a142",
       "executable": false
     },
     "base-copies.json": {
@@ -399,6 +399,10 @@
     },
     "docs/ACCESS-CHAT-KIOSK.md": {
       "sha256": "166621dcddce1d3e7142b584fe683e9e6dbf2dfe0244e5004295cf7fd52f88c3",
+      "executable": false
+    },
+    "docs/ADAPT.md": {
+      "sha256": "0aced606bea61f42b5baebea4d129a78dedbd26b7ab2f8b4d341201ecb9f8469",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -462,7 +466,7 @@
       "executable": false
     },
     "docs/TIME.md": {
-      "sha256": "1698eecdcce1e6cf24d4006318154e70d0ac58843e5c782b74ef67f23a32a127",
+      "sha256": "6d95ad12b1f89036309cd9e75d53984c96183485640f38992816165d36064824",
       "executable": false
     },
     "docs/WORKFORCE.md": {
@@ -471,6 +475,18 @@
     },
     "edition.json": {
       "sha256": "81dda4ea0abcadf963f00b2c3f559f34dc55da18fe3e05c3e11eee24268b15dd",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/customization.json": {
+      "sha256": "5d015fbdc3fad448619472d04101e3c2d06621a25687038b2055f5e0fec7d4fa",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/README.md": {
+      "sha256": "8a6c1938ed4f375ef23ecf21550b63e25f54220043c9ca1af92f9f3f67137b0a",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/setup-answers.json": {
+      "sha256": "287880f91279e6bc44a127689d19c2eb3758ae37ab449a8e16b93bc81701cabb",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -678,7 +694,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "21d72fa05bab53cc84ab24143f632256c90af8dfffa157fee2e6f3e8296789e1",
+      "sha256": "74658a949ddd2a031a50ec19da7fec24d975801701e6cab522d8f837d59614a5",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -734,7 +750,7 @@
       "executable": false
     },
     "public/fonts/fonts.css": {
-      "sha256": "472504880c2ce459735a5bf66f1001d75998892b178ca4eedbf7db601411dd29",
+      "sha256": "976505d0fd06b936bdf744c2e39d64c940474cee98fab6927d77258538815077",
       "executable": false
     },
     "public/fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2": {
@@ -814,7 +830,7 @@
       "executable": false
     },
     "public/rer-theme.css": {
-      "sha256": "8580f38e5aea132c71b5b2fbf135e31baa7774cfe72b8e59cdcdb3a47ce5f169",
+      "sha256": "90c1b84da908ab4fe03bfb9880513b3b5f9ab0eed9cccb6fc93a233e80e3cf96",
       "executable": false
     },
     "public/schedule-editor.js": {
@@ -946,7 +962,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "228e42c76dc8aed3682ba7240dbe58c796939ac6ce6c25a5c1b19f85609ffa64",
+      "sha256": "0d8d67f28cd8cbb5fab51a8e399bba39534a5d6b0648082f56e64cfb0cd184a8",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -970,11 +986,11 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "1507a3df7f983da2c98a09fb688d59cb7725ee95272b346b9f582f291ff66a57",
+      "sha256": "2db9e627c77bf426aaf54284b2cada8b6a70de509995f092bdaa8c3dcd0c2d3a",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "9a8bcc1117ced4182263721d3531c8ab4c3f76b3b145ed25f55ba1ae0b813dbe",
+      "sha256": "2c9d1c1a8c3c28379e1ca51f572ba5facae529163d9a2c43b8e090d14ecb82be",
       "executable": false
     },
     "RULINGS.md": {
@@ -982,7 +998,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "ae5aacb6960ffb7f65b43b6c6deb1668d52e4df98a302f640e7bcbe0f31e9edc",
+      "sha256": "17c665eb269843907bbe048c872e502ca6063fc5db6162ab726c4aa66eaf361a",
       "executable": false
     },
     "scripts/build-agent-history.mjs": {
@@ -1429,6 +1445,14 @@
       "sha256": "83bb934c30c6e10b1e7ba416b94729a09a620360ce22f156f7acfe47ada2321f",
       "executable": false
     },
+    "src/lanyard/customization.json": {
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "executable": false
+    },
+    "src/lanyard/customization.ts": {
+      "sha256": "790dfb1fdeeb2756166a9644e7d96a210bd0ad0c1285cbe30027f9674270d545",
+      "executable": false
+    },
     "src/lanyard/domain/aca-report.ts": {
       "sha256": "5352281a5850917abbef8688c00ae76e816c07228fa83c31c77ff31996d8a662",
       "executable": false
@@ -1614,7 +1638,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "72ec3427fd188cff4c613af02185e1025c81b21ff6ecc55327d82fafc5567e4f",
+      "sha256": "5c27ad6fa9c438cba5bf01c6cb49602d7718636c40b5b77e6edf1b4b7c956d48",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -1654,7 +1678,7 @@
       "executable": false
     },
     "src/lanyard/domain/logbook.ts": {
-      "sha256": "5398ab771e75b1450e8ed4afc1b88146c64e685bde37d3a4ac1b94d9da7ff79e",
+      "sha256": "bb9f2bb9911ed075b956e26630afa798be1f2f18f57e7419487a8a4d58d288ce",
       "executable": false
     },
     "src/lanyard/domain/logfiles.ts": {
@@ -2106,7 +2130,7 @@
       "executable": false
     },
     "src/lanyard/ui/clockrules.ts": {
-      "sha256": "dc9d8e7bbfdafe8fc7762d7b3daf41f474a573f687a9a3a57562fe602bfa03e1",
+      "sha256": "f15447cc0ee6408b0c4de578bb071eef3676a84fa2d61984217d6064bfe382ec",
       "executable": false
     },
     "src/lanyard/ui/closerules.ts": {
@@ -2182,7 +2206,7 @@
       "executable": false
     },
     "src/lanyard/ui/index.ts": {
-      "sha256": "90f8c0626a874954a7f74f48dac9b9173e18d448666354bb327baf59c089d353",
+      "sha256": "4e3c2c88d64956301926cbec93cf1063124fe5c0ee744135fdf7390d597078a8",
       "executable": false
     },
     "src/lanyard/ui/intervals.ts": {
@@ -2194,7 +2218,7 @@
       "executable": false
     },
     "src/lanyard/ui/kiosk.ts": {
-      "sha256": "e521d3463c3867dda2c53a39ee78b377f47eda135eee3c39205b830acb10e1c3",
+      "sha256": "51c9939f0908fa11baefaa49c598f5f0006e09e0c9287c8d1c5f92582eaa9110",
       "executable": false
     },
     "src/lanyard/ui/labor-cost.ts": {
@@ -2214,7 +2238,7 @@
       "executable": false
     },
     "src/lanyard/ui/logbook.ts": {
-      "sha256": "f4c0665630dd4dbcb99bb89d4aa1d926878766e02c7e7d31c89de5de0bc15672",
+      "sha256": "92b7b5799aa5e9060b98be6b2bbf5531395d4d52f194977e3244f1e7e9c4102b",
       "executable": false
     },
     "src/lanyard/ui/mealrules.ts": {
@@ -2266,7 +2290,7 @@
       "executable": false
     },
     "src/lanyard/ui/people.ts": {
-      "sha256": "7f401056443a2abdbd8fae8512d5b0ee0a35fe29eaf842a42f58862e9508409c",
+      "sha256": "f1ccf2dae1f448328d22a0d065ccfdf36126a4580743232539ca047ab1fb1659",
       "executable": false
     },
     "src/lanyard/ui/periods.ts": {
@@ -2350,7 +2374,7 @@
       "executable": false
     },
     "src/lanyard/ui/shell.ts": {
-      "sha256": "bc2f8a590205544c27acd8ad49027c942177de07c4840cb37bc556c94dfc6288",
+      "sha256": "5b25a9e8351231227d3b02fc1dc69e4c1d450680bb17aa738f0f1fdd7709d8b4",
       "executable": false
     },
     "src/lanyard/ui/shiftwork.ts": {
@@ -4634,7 +4658,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "fca71bb120d3cd3c0a1710f292c561d8500275df6ec3aa23e018bac955337cc6",
+      "sha256": "5d7752253dc05fb886e688ac19461eb0228c5c465f20b985dc2b428da611a9d3",
       "executable": false
     },
     "src/routeTree.gen.ts": {
@@ -4874,7 +4898,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "3e33111f9735b68d4123f2076a5a5f78d99cfb59421427178c6012f190cca62c",
+      "sha256": "af89d2436f298ca35f8f9d8852501981909b4e7883bed9bfe1637d576fd311ae",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4942,7 +4966,7 @@
       "executable": false
     },
     "tests/logbook.test.mjs": {
-      "sha256": "1cf69e03ef8f9ceb4d7ecf33e37d3ac6b73c992bfd0043c7927b0cf6d9ae0810",
+      "sha256": "5f4a3e7f2468f5ea309c5498169a5c593477f102a8d9fe540dd58a1a41f3d737",
       "executable": false
     },
     "tests/minors-journey.mjs": {

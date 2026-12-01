@@ -16,22 +16,24 @@ rer dev
   email, port, password or answers file.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
   nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
+  chat. Lanyard uses the local dev identity for owner and staff review.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+See [local launch recovery](RUN-LOCALLY.md#recover-pinned-downloads) if the tools
+cannot download their pins or the container cannot reap exited processes.
 
 ## Work on Lanyard
 
-Read README.md and ACCEPTANCE.md. This is package mode: use the exact pinned
+Read README.md and ACCEPTANCE.md. For a business adaptation, use
+[docs/ADAPT.md](docs/ADAPT.md). This is package mode: use the exact pinned
 @runeditrun/rer and its exports. Do not add vendored CLI copies.
 
 For a real owner installation: `rer install`, `rer setup --owner-email EMAIL`,
-then `rer dev`. Local email stays in the development outbox. Stop dev before
+then `rer dev`. Local development suppresses outbound mail. Stop dev before
 build, verification or archive transfer. `rer export --output exports/data.rer`
 backs up supported data; `rer import --input FILE --yes` requires an empty
 destination. `rer reset --yes` removes local data and settings. `rer deploy`
@@ -52,6 +54,10 @@ is over 36. Use nice -n 15 and at most two workers, one heavy job at a time.
 Stop only processes you started. Never read ~/.env or print secrets.
 Keep research outside this public repository. Run Base's publication scan
 on the exact tree before every public push; no exclusions or force pushes.
+From a clean checkout with the pinned package installed, run
+`node node_modules/@runeditrun/rer/scripts/publish-check.mjs --repo . --ref HEAD --public-base 'https://github.com/just-every/run-lanyard.git#main'`.
+The scanner needs its pinned Gitleaks and uses the GitHub CLI for repository
+visibility checks.
 
 ## Contract documents
 

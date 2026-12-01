@@ -44,13 +44,20 @@ rer dev just-every/run-lanyard
 
 The installer puts rer in your home folder, with its own Node if you have no Node 22 or later. If its last line puts rer on your PATH, run that line before the second command. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-lanyard` does both steps in one line. To start it again later, run `cd run-lanyard && rer dev`. RER installs pinned dependencies and Node 22.20.0, prepares local D1, and starts the app. First launch can take several minutes. Open the private `RER_OPEN` link printed in the terminal and confirm the owner at **Finish setup**. Keep that link private. `RER_READY` is the ordinary app address. A compatible second `rer dev` reuses the running app. If interrupted, run it again.
 
-If the launcher cannot fetch the pinned pnpm or Node release, use the [npm registry recovery commands](RUN-LOCALLY.md#recover-pinned-downloads), then resume the launch.
+If pinned downloads fail or setup cannot finish in a Linux container, use the [local launch recovery commands](RUN-LOCALLY.md#recover-pinned-downloads), then resume the launch.
 
 For a fresh installation with your own email, run `rer install`, `rer setup --owner-email you@example.com` and `rer dev` from the checkout. Development email is silently suppressed. Reopen the private `RER_OPEN` link to sign in locally. If another checkout occupies the saved port, choose an available one explicitly, for example `rer dev --port 8899`; RER intentionally refuses to drift to another port. Stop with `rer dev --stop` or Ctrl-C. Never expose the development server publicly.
 
 ## Owner guides
 
 The [Lanyard guide](docs/README.md) is built into the public site's `/docs` pages from the same repository Markdown. Start with [getting started](docs/GETTING-STARTED.md), then follow [schedule, call-outs and time off](docs/SCHEDULE.md), [clock and timesheets](docs/TIME.md), and [payroll exports](docs/PAYROLL.md). There are also step-by-step guides for [moving in](docs/MOVE-IN.md) and [backup and restore](docs/BACKUP-RESTORE.md).
+
+## Adapt it for a business
+
+Follow the [adoption guide](docs/ADAPT.md) to set installed branding, add a
+searchable logbook category and configure clock-in rules. The
+[Fernleaf Field Services example](examples/fernleaf-field-services/README.md)
+shows those steps for three landscaping crews.
 
 ## First week
 

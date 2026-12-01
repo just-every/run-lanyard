@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {run} from './harness.mjs'
+import setup from '../examples/fernleaf-field-services/setup-answers.json' with {type:'json'}
+import lanyard from '../examples/fernleaf-field-services/customization.json' with {type:'json'}
 
 test('LOG-001: a cafe manager writes a closing entry and an incident with five 10 MB attachments, enforcing bounds and reader access, mentioning the opening manager and linking the shift and person; the opening manager reads and acknowledges it; a search by category and month finds the incident and it exports; another cafe’s manager and staff see nothing; a correction keeps the original', () => run(async h => {
   const first = new Date();first.setUTCDate(1);first.setUTCMonth(first.getUTCMonth()-1)
@@ -86,3 +88,75 @@ test('LOG-001: a cafe manager writes a closing entry and an incident with five 1
   assert.equal((await h.send(`/api/lanyard/logbook/${sales.id}/export`, undefined, priya.cookie)).status, 409)
 }))
 
+
+const fernleafNow = '2026-10-14T01:00:00Z'
+
+test('Fernleaf adoption: installed branding, crew logbook search and export, and reviewed call-out hours', () => run(async h => {
+  await h.finishSetup()
+  const lobby = await h.send('/')
+  const signIn = await h.send('/signin')
+  for (const page of [lobby, signIn]) {
+    assert.equal(page.status, 200)
+    assert.match(page.text, /Fernleaf Field Services/)
+    assert.match(page.text, /#254D3A/i)
+  }
+
+  const crews = ['North Portland Grounds', 'Eastside Landscape', 'Irrigation & Response']
+  const assign = (p, site) => h.cmd('staff.save', {
+    id: p.id, revision: p.revision, name: p.name, email: p.email,
+    payrollId: p.payrollId, role: p.role, active: true, site,
+  })
+  const lead = await h.person('Morgan', 'manager')
+  const otherLead = await h.person('Riley', 'manager')
+  const staff = await h.person('Casey')
+  await assign(lead, crews[0])
+  await assign(otherLead, crews[1])
+  await assign(staff, crews[2])
+  const people = await h.send('/app/people', undefined, h.owner)
+  assert.match(people.text, /Home crew/)
+  assert.match(people.text, /All crews/)
+  const app = await h.send('/app/time', undefined, lead.cookie)
+  assert.match(app.text, /<title>Time · Fernleaf Field Services<\/title>/)
+  assert.match(app.text, /--rer-brand-accent:#254D3A/i)
+  assert.match(app.text, /<label>Crew<select name="site">/)
+  assert.match(app.text, /<option value="site-access"[^>]*>Site access<\/option>/)
+
+  const date = '2026-10-13'
+  const input = {site: crews[0], date, category: 'site-access', text: 'West gate locked at Riverside Office Park'}
+  const saved = await h.mf.dispatchFetch(h.origin + '/app/action?name=log.save&returnTo=%2Fapp%2Ftime', {
+    method: 'POST', headers: {origin: h.origin, cookie: lead.cookie, 'x-test-now': String(Date.parse(fernleafNow))},
+    body: new URLSearchParams(input),
+  })
+  assert.match(await saved.text(), /Saved\./)
+  await h.cmd('log.save', {...input, category: 'maintenance', text: 'Blade replaced'}, lead.cookie)
+  await h.cmd('log.save', {...input, category: 'unknown'}, lead.cookie, 400)
+
+  const result = await h.send('/api/lanyard/logbook?category=site-access&month=2026-10', undefined, lead.cookie)
+  assert.deepEqual(result.value.map(r => r.text), [input.text])
+  const entry = result.value[0]
+  const search = await h.send('/app/time?logcat=site-access&logmonth=2026-10', undefined, lead.cookie)
+  assert.match(search.text, /North Portland Grounds · Site access/)
+  assert.match(search.text, /West gate locked/)
+  assert.doesNotMatch(search.text, /Blade replaced/)
+  assert.match(search.text, /Export entry/)
+  const exportPath = `/api/lanyard/logbook/${entry.id}/export`
+  const exported = await h.send(exportPath, undefined, lead.cookie)
+  assert.equal(exported.status, 200)
+  assert.match(exported.headers.get('content-disposition'), /lanyard-logbook-site-access-/)
+  assert.match(exported.text, /Fernleaf Field Services logbook entry\r\nCrew: North Portland Grounds\r\nCategory: Site access/)
+  assert.match(exported.text, /West gate locked/)
+  assert.equal((await h.send(exportPath, undefined, otherLead.cookie)).status, 404)
+  assert.equal((await h.send(exportPath, undefined, staff.cookie)).status, 404)
+  assert.deepEqual((await h.send('/api/lanyard/logbook?category=site-access', undefined, otherLead.cookie)).value, [])
+
+  for (const site of crews) {
+    await h.cmd('clockrule.save', {site, position: '', early: 'flag', earlyMinutes: 30, unscheduled: 'pending'})
+  }
+  const clock = (name, capturedAt, input = {}) => h.cmd(name, {commandId: crypto.randomUUID(), capturedAt, ...input}, staff.cookie)
+  await clock('clock.in', date + 'T15:00:00Z')
+  const {timesheet} = await clock('clock.out', date + 'T19:00:00Z', {breakMinutes: 0})
+  assert.deepEqual(timesheet.exceptions, ['unscheduled punch'])
+  const bulk = await h.cmd('time.approveMany', {items: [{id: timesheet.id, revision: timesheet.revision}]})
+  assert.deepEqual(bulk.approved, [])
+  assert.deepEqual(bulk.skipped.map(x => x.reason), ['Exception: unscheduled punch'])
+}, {now: fernleafNow, customization: {branding: {name: setup.APP_NAME, primaryColor: setup.PRIMARY_COLOR}, lanyard}}))

@@ -79,7 +79,7 @@ import {attendance,board} from './attendance'
 import {offerRules,accessToHours} from './offerorder'
 import {cutoffCommand,cutoffReports} from './cutoff'
 import {periodFor,periods,guardPeriods,signoffCurrent,signoffSources} from './periods'
-import {logbook,logFor,searchLog,incidentText,logFile} from './logbook'
+import {logbook,logFor,searchLog,logEntryText,logFile} from './logbook'
 import {dashboard} from './dashboard'
 import {contacts,mayRead,contactCard} from './contacts'
 import {sales,salesSite,salesWeek} from './sales'
@@ -430,7 +430,7 @@ export async function noteAttachment(db:D1Database,identity:Actor,noteId:string,
 export async function logbookRead(db:D1Database,identity:Actor,kind:'search'|'export'|'file',id='',q:{site?:string;category?:string;month?:string;fileId?:string}={},files?:R2Bucket) {
  const a=await live(db,identity),s=await load(db),f=fresh(a,s)
  if(kind==='search')return searchLog(s,f,q)
- if(kind==='export')return incidentText(s,f,id)
+ if(kind==='export')return logEntryText(s,f,id)
  return logFile(db,s,f,id,q.fileId??'',files)
 }
 /** DASH-001: the operations dashboard as of an instant, for the owner (every cafe or one) and a manager (their cafe). */
