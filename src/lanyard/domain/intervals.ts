@@ -34,14 +34,17 @@ function forecastShare(plan:Row,hour:number,size:number) {
 }
 const live=(t:Row)=>['submitted','approved','returned'].includes(t.status)
 const at=(v:string)=>Date.parse(v)
-export function intervalReport(s:State,site:string,date:string,size:number,now:string) {
+export function intervalReport(s:State,site:string,date:string,size:number,now:string,departmentId?:string) {
  need(/^\d{4}-\d{2}-\d{2}$/.test(date),'Choose a day (YYYY-MM-DD)');need([15,30,60].includes(size),'Intervals are 15, 30 or 60 minutes')
  const tz=s.timezone,person=(id:string)=>s.staff.find(p=>p.id===id),role=(id:string)=>person(id)?.position||'Team'
- const scheduled=s.shifts.filter(x=>x.status==='published'&&siteOf(s,x)===site).flatMap(x=>x.rateBasis?.workSegments?.length?x.rateBasis.workSegments.map((p:any)=>({...x,...p})):x)
+ const members=departmentId?new Set(s.orgmemberships.filter(m=>m.departmentIds.includes(departmentId)).map(m=>m.staffId)):null
+ const inScope=(x:Row)=>siteOf(s,x)===site&&(!members||members.has(x.staffId))
+ const scheduled=s.shifts.filter(x=>x.status==='published'&&siteOf(s,x)===site).flatMap(x=>x.rateBasis?.workSegments?.length?x.rateBasis.workSegments.map((p:any)=>({...x,...p})):x).filter(inScope)
  // Job segments count at their own cafe (CLOCK-008 cafe changes included), open punches by their recorded changes.
- const worked=[...s.timesheets.filter(t=>live(t)&&!s.timesheets.some(x=>x.corrects===t.id&&live(x))).flatMap(t=>t.workSegments?.length?t.workSegments.map((p:any)=>({...t,...p})):t),...s.clocks.filter(k=>k.status==='open'&&k.start<now).flatMap(k=>openPieces(s,k,now))].filter(x=>siteOf(s,x)===site)
- const sales=s.sales.filter(r=>r.site===site&&r.date===date&&r.metric==='sales'&&r.hour!==null)
- const parts=s.dayparts.filter(r=>r.site===site&&!r.removed),plan=savedVersions(s,site,date)[0]??null
+ const worked=[...s.timesheets.filter(t=>live(t)&&!s.timesheets.some(x=>x.corrects===t.id&&live(x))).flatMap(t=>t.workSegments?.length?t.workSegments.map((p:any)=>({...t,...p})):t),...s.clocks.filter(k=>k.status==='open'&&k.start<now).flatMap(k=>openPieces(s,k,now))].filter(inScope)
+ // Sales, forecasts and daypart targets are cafe-wide.
+ const sales=departmentId?[]:s.sales.filter(r=>r.site===site&&r.date===date&&r.metric==='sales'&&r.hour!==null)
+ const parts=departmentId?[]:s.dayparts.filter(r=>r.site===site&&!r.removed),plan=departmentId?null:savedVersions(s,site,date)[0]??null
  const count=(list:Row[],a:number,b:number)=>{
   const out={minutes:0,cents:0,byPosition:{} as Record<string,{minutes:number;cents:number}>}
   for(const x of list){const span=at(x.end)-at(x.start),overlap=Math.min(b,at(x.end))-Math.max(a,at(x.start));if(span<=0||overlap<=0)continue

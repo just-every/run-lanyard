@@ -33,6 +33,7 @@ html.rer-themed .lanyard-app pre.csv{white-space:pre-wrap;overflow-wrap:anywhere
 html.rer-themed .lanyard-app dl.command-docs{display:block}
 .command-docs dt{font-weight:600;margin-top:14px}
 .command-docs dd{margin:4px 0 0;color:var(--muted)}
+.department-intervals tfoot{font-weight:600}
 
 @media(max-width:1100px){
  .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -57,6 +58,9 @@ html.rer-themed .lanyard-app dl.command-docs{display:block}
  table.list.stack td[data-label]::before{content:attr(data-label);display:block;margin:0 0 2px;font-size:13px;font-weight:500;line-height:1.3;color:var(--muted)}
  table.list.stack td.who{display:flex;gap:10px;align-items:center;align-self:center}
  table.list.stack .row-actions{justify-content:flex-end}
+ .department-intervals tfoot{display:block}
+ table.list.department-intervals tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+ table.list.department-intervals td:first-child{grid-column:1/-1}
  .time-list tr:not(.band){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"who who day" "span meal hrs" "src src src" "st act act"}
  /* An open correction form takes the whole row under the status. */
  .time-list tr:has(.act details[open]){grid-template-areas:"who who day" "span meal hrs" "src src src" "st st st" "act act act"}

@@ -189,18 +189,71 @@ export async function organizationBrowser(){
   const reviewer=await h.person('synthetic-lanyard-2'),payroller=await h.person('synthetic-lanyard-3'),analyst=await h.person('synthetic-lanyard-4')
   for(const person of [reviewer,payroller,analyst])await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'staff',active:true,site:'Ocean Beach'})
   const roleLevels=(await h.send('/api/lanyard/access',undefined,h.owner)).value.levels
-  for(const [person,role,permissions] of [[reviewer,'Time approver',['time.approve']],[payroller,'Payroll administrator',['payroll.export','wages.view']],[analyst,'Read-only analyst',['reports.view']]]){
+  for(const [person,role,permissions] of [[reviewer,'Time approver',['time.approve']],[payroller,'Payroll administrator',['payroll.export','wages.view']]]){
    const level=roleLevels.find(l=>l.defaultRole===role)
    await h.cmd('access.level.save',{...pin(level),name:level.name,site:level.site,permissions})
    await h.cmd('access.grant',{levelId:level.id,staffId:person.id,site:'Ocean Beach'})
   }
+  const [counter]=state.departments
+  const kitchen=await h.cmd('organization.department.save',{name:'Kitchen',locationId:counter.locationId})
+  await h.cmd('organization.member.save',{staffId:reviewer.id,locationIds:[counter.locationId],departmentIds:[kitchen.id]})
+  const grantCounter=async(name,permission)=>{
+   const level=await h.cmd('access.level.save',{name,departmentId:counter.id,permissions:[permission]})
+   return h.cmd('access.grant',{levelId:level.id,staffId:analyst.id,site:'Ocean Beach'})
+  }
+  const reportGrant=await grantCounter('Counter analyst','reports.view')
+  await h.cmd('staff.save',{...pin(alex),name:alex.name,email:alex.email,payrollId:alex.payrollId,role:'staff',active:true,site:'Ocean Beach',hourlyRate:'20.00'})
+  const scheduled={staffId:alex.id,start:'2026-10-12T09:00:00Z',end:'2026-10-12T11:00:00Z'}
+  await h.cmd('availability.save',scheduled)
+  const reportRoster=await h.cmd('roster.prepare',{week:'2026-10-12',shifts:[{...scheduled,site:'Ocean Beach',breakMinutes:0}]})
+  await h.cmd('roster.publish',pin(reportRoster))
   const sign=async person=>{await context.clearCookies();const [name,...value]=person.cookie.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin,secure:true}]);await page.setViewportSize({width:1440,height:1000});await page.goto(h.origin+'/app/access')}
   const screens=async label=>{for(const width of [1440,390]){await page.setViewportSize({width,height:1000});if(width===1440)assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(process.env.ORGANIZATION_SCREENS)await page.screenshot({path:join(process.env.ORGANIZATION_SCREENS,`${label}-${width}.png`),fullPage:true})}}
   const sheet=await h.cmd('time.prepare',{staffId:alex.id,start:'2026-10-12T09:00:00Z',end:'2026-10-12T12:00:00Z',breakMinutes:0,reason:'Recorded missed clock',site:'Ocean Beach'})
   await sign(reviewer);await screens('organization-approver');await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Approve time',exact:true}).click();assert.equal((await h.state()).timesheets.find(t=>t.id===sheet.id).status,'approved')
   await sign(payroller);await page.getByRole('button',{name:'Prepare payroll',exact:true}).click();const exportForm=page.locator('form[action*="name=payroll.export"]');await exportForm.locator('input[type=checkbox]').check();await exportForm.getByRole('button',{name:'Export payroll',exact:true}).click()
   const file=await context.request.get(h.origin+await page.getByRole('link',{name:'Download payroll',exact:true}).getAttribute('href'));assert.equal(file.status(),200);assert.ok((await file.text()).includes(alex.payrollId));await screens('organization-payroll')
-  await sign(analyst);await page.locator('input[name=date]').fill('2026-10-12');await page.getByRole('button',{name:'Open interval report',exact:true}).click();assert.deepEqual(await page.locator('td[data-label="Actual hours"]').allTextContents(),['1.00','1.00','1.00']);assert.equal(await page.locator('td[data-label="Actual labor %"]').first().innerText(),'—');await screens('organization-report')
+  const cafeLevel=roleLevels.find(l=>l.defaultRole==='Read-only analyst')
+  await h.cmd('access.level.save',{...pin(cafeLevel),name:cafeLevel.name,site:cafeLevel.site,permissions:['reports.view']})
+  const cafeGrant=await h.cmd('access.grant',{levelId:cafeLevel.id,staffId:analyst.id,site:'Ocean Beach'})
+  await sign(analyst)
+  await page.locator('form').filter({has:page.getByRole('button',{name:'Open interval report',exact:true})}).getByLabel('Day',{exact:true}).fill('2026-10-12')
+  await page.getByRole('button',{name:'Open interval report',exact:true}).click()
+  assert.deepEqual(await page.locator('td[data-label="Actual hours"]').allTextContents(),['1.00','1.00','1.00'])
+  assert.equal(await page.locator('td[data-label="Actual labor %"]').first().innerText(),'—')
+  await screens('organization-cafe-report')
+  await h.cmd('access.revoke',pin(cafeGrant))
+  await h.cmd('time.prepare',{staffId:reviewer.id,start:'2026-10-12T09:00:00Z',end:'2026-10-12T11:00:00Z',breakMinutes:0,reason:'Kitchen missed clock',site:'Ocean Beach'})
+  await sign(analyst)
+  const options=page.locator('select[name="departmentId"]')
+  await options.waitFor()
+  assert.deepEqual(await options.locator('option').allTextContents(),['Counter · Ocean Beach'])
+  await page.getByLabel('Day',{exact:true}).fill('2026-10-12')
+  await page.getByRole('button',{name:'Open department report',exact:true}).click()
+  await page.getByRole('heading',{name:'Labor by interval · Counter · Ocean Beach',exact:true}).waitFor()
+  assert.deepEqual(await page.locator('tbody td[data-label="Worked hours"]').allTextContents(),['1.00','1.00','1.00'])
+  assert.equal(await page.locator('tfoot td[data-label="Scheduled hours"]').innerText(),'2.00')
+  assert.equal(await page.locator('tfoot td[data-label="Worked hours"]').innerText(),'3.00')
+  assert.equal(await page.locator('td[data-label="Worked wage cost"]').count(),0)
+  await screens('organization-report')
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+  const wageGrant=await grantCounter('Counter wages','wages.view')
+  await page.locator('select[name="size"]').selectOption('30')
+  await page.getByRole('button',{name:'Show',exact:true}).click()
+  assert.equal(new URL(page.url()).searchParams.get('departmentId'),counter.id)
+  assert.equal(await page.locator('tbody td[data-label="Worked hours"]').count(),6)
+  assert.equal(await page.locator('tfoot td[data-label="Scheduled wage cost"]').innerText(),'$40.00')
+  assert.equal(await page.locator('tfoot td[data-label="Worked wage cost"]').innerText(),'$60.00')
+  await screens('organization-report-wages')
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+  const reportUrl=page.url()
+  await h.cmd('access.revoke',pin(wageGrant))
+  await page.reload()
+  assert.equal(await page.locator('td[data-label="Worked wage cost"]').count(),0)
+  await h.cmd('access.revoke',pin(reportGrant))
+  assert.equal((await page.goto(reportUrl)).status(),403)
+  await page.goto(h.origin+'/app/access')
+  assert.equal(await page.getByRole('button',{name:'Open department report',exact:true}).count(),0)
   assert.deepEqual(errors,[])
   await context.close()
  }finally{await browser?.close();await h.close()}
@@ -319,4 +372,89 @@ export async function organizationAccessApi(h){
  for(const assignment of [businessGrant,departmentGrant])assert.ok(revokedState.events.some(e=>e.action==='access.revoke'&&e.entityId===assignment.id&&e.actorRole==='owner'))
  assert.ok((await h.state()).events.some(e=>e.action==='access.defaults.create'&&e.actorRole==='owner'))
  assert.ok(grant.id)
+}
+
+export async function departmentReportApi(h){
+ await h.cmd('settings.save',{timezone:'UTC'})
+ const worker=await h.person('synthetic-lanyard-1'),other=await h.person('synthetic-lanyard-2'),analyst=await h.person('synthetic-lanyard-3')
+ const business=await h.cmd('organization.business.save',{name:'Service group'})
+ const cafe=await h.cmd('organization.location.save',{name:'Ocean Beach',site:'Ocean Beach',timezone:'UTC',businessId:business.id})
+ const counter=await h.cmd('organization.department.save',{name:'Counter',locationId:cafe.id})
+ const kitchen=await h.cmd('organization.department.save',{name:'Kitchen',locationId:cafe.id})
+ const foreignBusiness=await h.cmd('organization.business.save',{name:'Second service group'})
+ const foreignCafe=await h.cmd('organization.location.save',{name:'Mission',site:'Mission',timezone:'UTC',businessId:foreignBusiness.id})
+ const foreignCounter=await h.cmd('organization.department.save',{name:'Counter',locationId:foreignCafe.id})
+ const date='2026-10-12',start=date+'T09:00:00Z',shifts=[]
+ for(const [person,department,position,hourlyRate,shiftEnd,workEnd] of [
+  [worker,counter,'Cashier','18.00','11:00','10:30'],
+  [other,kitchen,'Cook','24.00','12:00','11:00'],
+ ]){
+  await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'staff',active:true,site:cafe.site,position,hourlyRate})
+  const locations=person===worker?[cafe.id,foreignCafe.id]:[cafe.id]
+  const departments=person===worker?[department.id,foreignCounter.id]:[department.id]
+  await h.cmd('organization.member.save',{staffId:person.id,locationIds:locations,departmentIds:departments})
+  const work={staffId:person.id,site:cafe.site,start,breakMinutes:0}
+  shifts.push({...work,end:date+'T'+shiftEnd+':00Z'})
+  await h.cmd('availability.save',{staffId:person.id,start,end:date+'T12:00:00Z'})
+  const sheet=await h.cmd('time.prepare',{...work,end:date+'T'+workEnd+':00Z',reason:'Recorded missed clock'})
+  await h.cmd('time.approve',pin(sheet))
+ }
+ const foreignShift={staffId:worker.id,site:foreignCafe.site,start:date+'T13:00:00Z',end:date+'T14:00:00Z',breakMinutes:0}
+ await h.cmd('availability.save',{staffId:worker.id,start:foreignShift.start,end:foreignShift.end})
+ shifts.push(foreignShift)
+ const draft=await h.cmd('roster.prepare',{week:date,shifts})
+ await h.cmd('roster.publish',pin(draft))
+ const publishedForeignShift=(await h.state()).shifts.find(x=>x.site===foreignCafe.site&&x.status==='published')
+ const punch=await h.cmd('clock.in',{commandId:'foreign-cafe-shift',capturedAt:foreignShift.start},worker.cookie)
+ assert.equal(punch.shiftId,publishedForeignShift.id)
+ await h.cmd('sales.save',{site:cafe.site,date,hour:9,metric:'sales',value:'250'})
+ await h.cmd('daypart.save',{site:cafe.site,name:'Morning',start:'09:00',end:'12:00',targetPercent:'20'})
+ const grant=async(department,name,permission)=>{
+  const level=await h.cmd('access.level.save',{name,departmentId:department.id,permissions:[permission]})
+  return h.cmd('access.grant',{levelId:level.id,staffId:analyst.id,site:cafe.site})
+ }
+ const reportGrant=await grant(counter,'Read-only analyst','reports.view')
+ await grant(kitchen,'Kitchen wages','wages.view')
+ const base='/api/lanyard/intervals?date='+date
+ const path=base+'&departmentId='+counter.id
+ const read=async(url,cookie=analyst.cookie,status=200)=>{
+  const response=await h.send(url,undefined,cookie)
+  assert.equal(response.status,status,response.text)
+  return response.value
+ }
+ const totals=(report,key)=>['scheduled','actual'].map(group=>report.intervals.reduce((sum,x)=>sum+x[group][key],0))
+ const wholeCafe=await read(base+'&site=Ocean%20Beach',h.owner)
+ assert.deepEqual(totals(wholeCafe,'minutes'),[300,210])
+ assert.equal(wholeCafe.intervals.find(x=>x.time==='09:00').salesCents,25000)
+ assert.equal(wholeCafe.dayparts.length,1)
+ const access=await read('/api/lanyard/access')
+ assert.deepEqual(access.reportDepartments,[{id:counter.id,name:counter.name,site:cafe.site}])
+ assert.deepEqual(access.reportSites,[])
+ const hidden=await read(path)
+ assert.deepEqual(hidden.department,{id:counter.id,name:counter.name})
+ assert.equal(hidden.wagesVisible,false)
+ assert.deepEqual(totals(hidden,'minutes'),[120,90])
+ assert.deepEqual(hidden.intervals.find(x=>x.time==='09:00').actual.byPosition,{Cashier:{minutes:60,cents:null}})
+ assert.ok(hidden.intervals.every(x=>x.actual.cents===null&&x.scheduled.cents===null&&x.actual.laborPercent===null&&x.exceeded===null))
+ await read(base+'&site=Ocean%20Beach',analyst.cookie,403)
+ await read(base+'&departmentId='+kitchen.id,analyst.cookie,403)
+ await read(base+'&departmentId='+foreignCounter.id,analyst.cookie,403)
+ await read(path+'&site=Mission',analyst.cookie,403)
+ await h.cmd('roster.prepare',{week:date,shifts},analyst.cookie,403)
+ const wages=await grant(counter,'Counter wages','wages.view')
+ const visible=await read(path+'&site=Ocean%20Beach')
+ assert.equal(visible.wagesVisible,true)
+ assert.deepEqual(totals(visible,'cents'),[3600,2700])
+ assert.ok(visible.intervals.every(x=>x.salesCents===null&&x.forecast===null&&x.daypart===null))
+ const foreignReport=await read(base+'&departmentId='+foreignCounter.id,h.owner)
+ assert.deepEqual(totals(foreignReport,'minutes'),[60,60],'the open punch belongs to its matched shift at the second business')
+ assert.deepEqual(totals(foreignReport,'cents'),[1800,1800])
+ await h.cmd('access.revoke',pin(wages))
+ assert.deepEqual(await read(path),hidden,'revoking wages immediately hides costs while retaining the same hours')
+ const membership=(await h.state()).orgmemberships.find(m=>m.staffId===worker.id)
+ await h.cmd('organization.member.save',{...pin(membership),staffId:worker.id,locationIds:membership.locationIds,departmentIds:[foreignCounter.id]})
+ assert.deepEqual(totals(await read(path),'minutes'),[0,0],'the next report uses current department membership')
+ await h.cmd('access.revoke',pin(reportGrant))
+ await read(path,analyst.cookie,403)
+ assert.deepEqual((await read('/api/lanyard/access')).reportDepartments,[])
 }

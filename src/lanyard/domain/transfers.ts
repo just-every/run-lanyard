@@ -39,8 +39,9 @@ export function transfers(c:Context,name:string,p:Record<string,any>) {
 export function openPieces(s:State,k:Row,now:string):Row[] {
  now=provisional(s,k,now)?.end??now
  const whole=(a:string,b:string)=>Math.max(0,Math.floor((Date.parse(b)-Date.parse(a))/60000))
- if(!k.transfers?.length)return [{...k,end:now,minutes:whole(k.start,now)}]
- const at=[k.start,...k.transfers.map((t:any)=>t.at).filter((v:string)=>v<now),now],who=[startOf(s,k),...k.transfers]
+ const origin=startOf(s,k)
+ if(!k.transfers?.length)return [{...k,...origin,end:now,minutes:whole(k.start,now)}]
+ const at=[k.start,...k.transfers.map((t:any)=>t.at).filter((v:string)=>v<now),now],who=[origin,...k.transfers]
  return at.slice(0,-1).map((start:string,i:number)=>({...k,job:who[i].job,site:who[i].site,start,end:at[i+1],minutes:whole(start,at[i+1])})).filter((p:any)=>p.end>p.start)
 }
 /** Recorded changes replace a pinned SCHEDULE-004 area plan for their punch, so each payable minute counts once. */

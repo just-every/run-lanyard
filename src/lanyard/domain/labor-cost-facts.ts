@@ -14,7 +14,7 @@ export const liveTime=(t:Row)=>['submitted','approved','returned'].includes(t.st
 export function workedRows(s:State,asOf:string,approved=false,completedOnly=false):Row[] {
  const eligible=(t:Row)=>t.start<asOf&&(!completedOnly||t.end<=asOf)
  const times=s.timesheets.filter(t=>eligible(t)&&(approved?t.status==='approved':liveTime(t)&&!s.timesheets.some(x=>x.corrects===t.id&&liveTime(x)&&(!completedOnly||eligible(x)))))
- const open=approved||completedOnly?[]:s.clocks.filter(k=>k.status==='open'&&k.start<asOf).flatMap(k=>openPieces(s,{...k,...startOf(s,k)},asOf).map((p,i)=>{
+ const open=approved||completedOnly?[]:s.clocks.filter(k=>k.status==='open'&&k.start<asOf).flatMap(k=>openPieces(s,k,asOf).map((p,i)=>{
   const meal=(k.breaks??[]).filter((b:any)=>b.kind==='meal').reduce((n:number,b:any)=>n+Math.max(0,Math.floor((Math.min(Date.parse(b.end??asOf),Date.parse(p.end))-Math.max(Date.parse(b.start),Date.parse(p.start)))/60000)),0)
   return {...p,id:`${k.id}:${i}`,clockId:k.id,status:'open',minutes:Math.max(0,p.minutes-meal)}
  })).filter(p=>p.minutes>0)

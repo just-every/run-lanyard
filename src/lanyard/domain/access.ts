@@ -8,16 +8,27 @@ export function levelSite(s:State,l:Row,site:string){
  if(l.businessId)return s.locations.some(x=>x.site===site&&x.businessId===l.businessId)
  return l.site===site
 }
+function activeLevels(s:State,a:Actor,site:string){
+ return s.accessgrants.flatMap(g=>{
+  if(g.staffId!==a.staffId||g.site!==site||g.revoked||g.archivedAt)return []
+  const level=s.accesslevels.find(l=>l.id===g.levelId)
+  return level&&levelSite(s,level,site)?[level]:[]
+ })
+}
 export function permissions(s:State,a:Actor,site:string,staffId?:string):string[]{
  if(a.role==='owner')return [...catalog]
  if(a.role==='agent')return []
  if(!restricted(s,a))return a.role==='manager'&&s.staff.some(p=>p.id===a.staffId&&p.site===site)?managerDefault:[]
- return [...new Set(s.accessgrants.filter(g=>g.staffId===a.staffId&&g.site===site&&!g.revoked&&!g.archivedAt).flatMap(g=>{const l=s.accesslevels.find(l=>l.id===g.levelId);return l&&levelSite(s,l,site)&&(!l.departmentId||!staffId||s.orgmemberships.some(m=>m.staffId===staffId&&m.departmentIds.includes(l.departmentId)))?l.permissions:[]}))] as string[]
+ return [...new Set(activeLevels(s,a,site).flatMap(l=>(!l.departmentId||!staffId||s.orgmemberships.some(m=>m.staffId===staffId&&m.departmentIds.includes(l.departmentId)))?l.permissions:[]))] as string[]
 }
 export function wholeSiteAllowed(s:State,a:Actor,permission:string,site:string){
  if(a.role==='owner')return true
  if(!restricted(s,a))return allowed(s,a,permission,site)
- return s.accessgrants.some(g=>g.staffId===a.staffId&&g.site===site&&!g.revoked&&!g.archivedAt&&s.accesslevels.some(l=>l.id===g.levelId&&!l.departmentId&&levelSite(s,l,site)&&l.permissions.includes(permission)))
+ return activeLevels(s,a,site).some(l=>!l.departmentId&&l.permissions.includes(permission))
+}
+export function departmentAllowed(s:State,a:Actor,permission:string,site:string,departmentId:string){
+ if(!restricted(s,a))return wholeSiteAllowed(s,a,permission,site)
+ return activeLevels(s,a,site).some(l=>(!l.departmentId||l.departmentId===departmentId)&&l.permissions.includes(permission))
 }
 export function allowed(s:State,a:Actor,permission:string,site:string,staffId?:string){return permissions(s,a,site,staffId).includes(permission)}
 function administerSite(c:Context,site:string,staffId?:string){
