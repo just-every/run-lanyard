@@ -1982,7 +1982,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "5912669bc6c1f7307b410f653f0e02145242cb93d30ebcf22ff056cd5a1e8e84",
+      "sha256": "aa9ed3b185a2bc9b9a78ee6b5df08fbe8c5a23add421e0c4946cd0a9279b1596",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {

@@ -309,7 +309,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         const result = await execute(request, env, who, name, input), { token, ...shown } = result as Record<string, unknown>
         if (name === 'import.journal' && typeof input.downloadOriginal === 'string') {
           const file = (shown.originals as RetainedOriginal[]).find(original => original.key === input.downloadOriginal)
-          if (!file || file.original.status !== 'retained') fail('Original file is unavailable', 404)
+          if (!file || file.original.status !== 'retained') return fail('Original file is unavailable', 404)
           const bytes = Uint8Array.from(atob(file.original.base64), char => char.charCodeAt(0))
           return new Response(bytes, { headers: { ...headers, 'content-type': 'application/octet-stream',
             'content-disposition': `attachment; filename="${file.name.replace(/[^\w.-]/g, '_')}"` } })
