@@ -51,7 +51,7 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
   if (!owner) throw new ImportError('owner_required', 403)
   try {
     if (name === 'import.preview' || name === 'import.apply') {
-      const { format, source } = staffSource(input.csv)
+      const { format, source, unmappedColumns } = staffSource(input.csv)
       const context = importContext(db, actor, name, format)
       const plan = await planD1Import(source, { version: format.mappingVersion, map: mapStaff }, context)
       const staff = staffValues(plan)
@@ -59,7 +59,7 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
         const completed = await ownerJobs(db, actor, "AND fingerprint=? AND state='completed'", plan.fingerprint).first<{ id: string }>()
         return {
           format: format.label, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
-          staff, conflicts: completed ? [] : await nativeConflicts(db, staff), completedJobId: completed?.id,
+          staff, unmappedColumns, conflicts: completed ? [] : await nativeConflicts(db, staff), completedJobId: completed?.id,
         }
       }
       const reviewedFingerprint = requiredText(input.fingerprint, 'fingerprint')

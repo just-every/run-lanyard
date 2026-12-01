@@ -11,6 +11,7 @@ export const deputyFormat = {
 }
 
 export const isDeputyCsv = (headers: string[]) => mapped.some(column => headers.includes(column))
+export const unmappedDeputyColumns = (headers: string[]) => headers.filter(column => !mapped.includes(column))
 
 export function deputyColumns(headers: string[]) {
   if (headers.some(column => !column) || new Set(headers).size !== headers.length) {

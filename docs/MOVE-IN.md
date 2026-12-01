@@ -6,7 +6,7 @@ Bring staff details into Lanyard with a Deputy team-member export or a Lanyard S
 
 In Deputy, open **People** → **Add People** → **Bulk import and update** → **Update team members** → **Download** and choose **CSV**. Upload that file under **Import staff** in Lanyard and preview it. This Deputy download covers active team members. [Deputy export instructions](https://help.deputy.com/hc/en-au/articles/5898002694287-Bulk-import-or-bulk-update-team-member-data#h_01GY6CYBY9PKBJ1M41B4TKC30D)
 
-Lanyard uses **Deputy ID** as the stable source identifier, joins **First Name** and **Last Name**, and carries over **Email** and optional **Payroll ID**. Other columns, including hire dates and locations, stay in the private original CSV. Shifts, leave, timesheets and payroll history are outside this staff import. The preview reports missing required values and duplicate IDs, emails or payroll IDs by line. Fix those rows before applying.
+Lanyard uses **Deputy ID** as the stable source identifier, joins **First Name** and **Last Name**, and carries over **Email** and optional **Payroll ID**. The preview lists every column kept only in the private original CSV, including any custom columns. Review locations, roles, rates and missing payroll IDs in **People** before activating staff. Export shifts, leave, timesheets and payroll history separately from Deputy. The preview reports missing required values and duplicate IDs, emails or payroll IDs by line. Fix those rows before applying.
 
 ## Prepare a Lanyard staff file
 

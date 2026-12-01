@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index.ts'
 import type { SourceBundle, SourceRecord } from '../../modules/import-kit/src/types.ts'
-import { deputyColumns, deputyFormat, isDeputyCsv } from './deputy'
+import { deputyColumns, deputyFormat, isDeputyCsv, unmappedDeputyColumns } from './deputy'
 import { ImportError, requiredText } from './errors'
 
 const staffFormat = {
@@ -52,7 +52,7 @@ export function parse(text: string): { cells: string[]; line: number }[] {
   return rows
 }
 
-export function staffSource(value: unknown): { source: SourceBundle; format: typeof staffFormat } {
+export function staffSource(value: unknown): { source: SourceBundle; format: typeof staffFormat; unmappedColumns?: string[] } {
   const csv = requiredText(value, 'csv'), bytes = Buffer.from(csv, 'utf8')
   if (bytes.length > staffCsvLimit) throw new ImportError('csv_too_large', 413, 'Staff CSV is limited to 100,000 UTF-8 bytes')
   if (csv.includes('\0')) throw new ImportError('invalid_csv', 422)
@@ -88,5 +88,5 @@ export function staffSource(value: unknown): { source: SourceBundle; format: typ
     message: 'Imports Deputy ID, first and last name, email and payroll ID. Other columns stay in the original CSV only.',
   }] : []
   const artifacts = [{ name: format.artifact, sha256: artifactHash, size: bytes.length, original: { status: 'available' as const, base64: bytes.toString('base64') } }]
-  return { format, source: { records, diagnostics, artifacts } }
+  return { format, source: { records, diagnostics, artifacts }, unmappedColumns: deputy ? unmappedDeputyColumns(headers) : undefined }
 }

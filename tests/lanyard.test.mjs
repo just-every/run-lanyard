@@ -1816,6 +1816,8 @@ test('MIGRATE-002: Deputy team-member CSV uploads, reviews, resumes and replays 
   assert.equal(preview.format, 'Deputy team members')
   assert.equal(preview.counts.mapped, 13)
   assert.match(preview.diagnostics[0].message, /Other columns stay in the original CSV only/)
+  assert.deepEqual(preview.unmappedColumns, fixture.split('\n')[0].split(',')
+    .filter(column => !['Deputy ID', 'First Name', 'Last Name', 'Email', 'Payroll ID'].includes(column)))
   assert.deepEqual((await h.state()).staff, [])
 
   await h.finishSetup()
@@ -1832,6 +1834,9 @@ test('MIGRATE-002: Deputy team-member CSV uploads, reviews, resumes and replays 
   const html = await page.text()
   assert.ok(html.includes('Ana María Vega, Jr.'), html.match(/role="alert">([^<]+)/)?.[1] ?? 'Deputy rows appear in the preview')
   assert.ok(html.includes('Renée &quot;Ren&quot; D’Amato'))
+  assert.ok(html.includes('Columns kept only in the original CSV'))
+  assert.ok(html.includes('Mobile, Location Name, Location Code'))
+  assert.ok(html.includes('Export schedules, time, leave and payroll history separately from Deputy.'))
   const fingerprint = html.match(/name="fingerprint" value="([^"]+)"/)[1]
   const reviewedCsv = html.match(/name="reviewedCsv" value="([^"]+)"/)[1]
   assert.equal(fingerprint, preview.fingerprint)
