@@ -247,6 +247,15 @@
       },
       "modes": {
         "ONBOARDING.md": "100644"
+      },
+      "adapted": {
+        "ONBOARDING.md": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "ONBOARDING.md": {
+          "sha256": "c5a754933a5848d0f6f99abc5713e7f0fc1649e5c910fb3f54fed11e61bab4ef",
+          "mode": "100644"
+        }
       }
     },
     {
@@ -543,6 +552,15 @@
       },
       "modes": {
         "scripts/installer/seed.mjs": "100644"
+      },
+      "adapted": {
+        "scripts/installer/seed.mjs": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "scripts/installer/seed.mjs": {
+          "sha256": "1835965f9a03de7c93178a760f4ea6689a089d9fc9430d94e1dedd40e1cbda4e",
+          "mode": "100644"
+        }
       }
     },
     {
