@@ -20,6 +20,14 @@ export function wall(instant:string|number,tz:string) {
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(instant)).map(x=>[x.type,x.value]))
  return {date:`${p.year}-${p.month}-${p.day}`,time:`${p.hour}:${p.minute}`}
 }
+/** All real offsets around a local date, including half-hour changes. */
+export function localCandidates(value:unknown,tz:string):string[] {
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return []
+ const target=Date.parse(value+':00Z');if(!Number.isFinite(target)||new Date(target).toISOString().slice(0,16)!==value)return []
+ const offsets=new Set<number>()
+ for(let h=-36;h<=36;h+=6){const at=target+h*3600000,w=wall(at,tz);offsets.add(Date.parse(`${w.date}T${w.time}:00Z`)-at)}
+ return [...offsets].map(offset=>new Date(target-offset).toISOString()).filter(at=>{const w=wall(at,tz);return `${w.date}T${w.time}`===value}).sort()
+}
 /** The UTC instant of a venue wall date and time (the later instant when a DST change repeats it). */
 export function instantAt(day:string,time:string,tz:string) {
  const target=Date.parse(`${day}T${time}:00Z`);let guess=target

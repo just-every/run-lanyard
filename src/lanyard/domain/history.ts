@@ -1,7 +1,7 @@
 // SCHEDULE-006: shift change history and week revision compare. Every published shift row carries
 // a lineage: the shift it continues across week revisions. A manager's move, reassignment or
 // cancellation of one shift publishes a new revision of the week with a reason; swaps, call-out
-// cover and overtime substitutes change the published row in place. A shift's history is read from
+// cover, overtime substitutes and live extensions change the published row in place. A shift's history is read from
 // its rows across revisions; two revisions compare by lineage; the week's change log exports as CSV.
 import {historyNoticeState} from './notices'
 import {rateBasis} from './workforce'
@@ -21,6 +21,16 @@ function swapsFor(s:State,row:Row) {
 }
 export const confirmations=(row:Row):Record<string,any>[]=>row.confirmations??(row.confirmedAt?[{staffId:row.staffId,at:row.confirmedAt}]:[])
 const NOTICE='not sent: in-app schedule only until NOTICE-001'
+
+/** Keep the published shift ID because the live clock and its captured facts refer to it. */
+export function publishExtension(c:Context,r:Row,change:ReturnType<typeof work>) {
+ const {confirmedAt,confirmedBy,...rest}=r
+ const reason='Live shift extension'
+ const event={from:{start:r.start,end:r.end,breakMinutes:r.breakMinutes},end:change.end,breakMinutes:change.breakMinutes,
+  rosterId:r.rosterId,staffId:r.staffId,at:c.now,by:c.a.id,byName:actorName(c),reason}
+ return put(c,'shifts',{...rest,...change,rateBasis:rateBasis(c.s,r.staffId,{...r,...change}),
+  confirmations:confirmations(r),extensions:[...(r.extensions??[]),event]},r)
+}
 
 /** On publish: each draft row continues an unclaimed row of the week's current published revision with the same person, times and cafe; otherwise it starts a new line. */
 export function link(s:State,week:string,rows:Row[]) {
@@ -74,12 +84,15 @@ function events(s:State,week:string,lineage:string):Event[] {
  for(const R of revisions) {
   const row=s.shifts.find(y=>y.rosterId===R.id&&lineageOf(y)===lineage&&['published','superseded'].includes(y.status))??null
   const mine=R.change?.lineage===lineage,why=mine?R.change.reason:R.reason??'',by=(mine?R.change.byName:R.publishedByName)??'A manager'
-  const base=(x:Row)=>({by,reason:why,staffId:x.staffId,start:x.start,end:x.end,site:siteOf(s,x),revisionId:R.id,notice:NOTICE,at:R.publishedAt})
+  const extensions=(row?.extensions??[]).filter((e:any)=>e.rosterId===R.id)
+  const originalEnd=extensions[0]?.from.end??row?.end
+  const base=(x:Row)=>({by,reason:why,staffId:x.staffId,start:x.start,end:x===row?originalEnd:x.end,site:siteOf(s,x),revisionId:R.id,notice:NOTICE,at:R.publishedAt})
   const staffNow=row?asPublished(s,row,R):null
   if(row&&!prev)add('c'+R.id,{action:'created',...base(row),staffId:staffNow})
-  else if(row&&prev)add('r'+R.id,{action:mine?R.change.action:row.start!==prev.start||row.end!==prev.end?'moved':staffNow!==prev.staffId?'reassigned':'republished',...base(row),staffId:staffNow,from:{staffId:prev.staffId,start:prev.start,end:prev.end}})
+  else if(row&&prev)add('r'+R.id,{action:mine?R.change.action:row.start!==prev.start||originalEnd!==prev.end?'moved':staffNow!==prev.staffId?'reassigned':'republished',...base(row),staffId:staffNow,from:{staffId:prev.staffId,start:prev.start,end:prev.end}})
   else if(!row&&prev)add('x'+R.id,{action:'canceled',...base(prev),staffId:null,from:{staffId:prev.staffId,start:prev.start,end:prev.end}})
   if(row) {
+   for(const e of extensions)add('e'+row.id+e.end,{action:'extended',...base(row),end:e.end,at:e.at,by:e.byName,reason:e.reason,staffId:e.staffId,from:e.from})
    for(const swap of swapsFor(s,row))add('s'+swap.id,{action:'swapped',at:swap.at,by:swap.approvedByName??'A manager',reason:swap.reason??'',staffId:swap.to,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:swap.from}})
    if(row.callout?.coveredBy)for(const a of row.callout.approvals??[{staffId:row.staffId,fromStaffId:row.callout.staffId,approvedAt:row.callout.approvedAt}]){
     add('o'+(a.offerId??a.approvedAt),{action:'covered',at:a.approvedAt,by:a.approvedByName??'A manager',reason:row.callout.note??'',staffId:a.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:a.fromStaffId??row.callout.staffId}})

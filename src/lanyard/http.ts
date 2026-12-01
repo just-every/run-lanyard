@@ -10,6 +10,7 @@ import {retainedAuditRead} from './domain/audit-retention'
 import {operationalReport,operationalCsv,reportSites} from './domain/reports'
 import {auditRead} from './domain/audit-report'
 import {laborCostReport} from './domain/labor-cost'
+import {extensionPreview} from './domain/shift-extensions'
 import {aiSource} from './domain/ai-schedules'
 import {type AiConfiguration} from './domain/ai-provider'
 import {policyForm} from './policy-form'
@@ -214,14 +215,18 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         const view:any=await state(request,env,who)
         if(path==='/app/calendar'&&who.staffId)view.calendar=await calendarStatus(env,who)
         if(path==='/app/schedule'&&!custom&&['owner','manager'].includes(who.role)) {
-          const {weekModel}=await import('./ui/week'),w=weekModel(view,Date.now(),url.searchParams,true)
+          const now=new Date().toISOString(),{weekModel}=await import('./ui/week'),w=weekModel(view,Date.parse(now),url.searchParams,true)
           const site=who.role==='manager'?view.staff.find((p:any)=>p.id===view.actor.staffId)?.site??'':w.site
           const weeks=Number(url.searchParams.get('fairWeeks')??8),fairness=await fairnessRead(env.DB,who,w.week,site,weeks)
-          let comparison,generation,demandComparison,comparisonError:string|undefined
+          const source=await load(env.DB)
+          let comparison,generation,demandComparison,extension,comparisonError:string|undefined
+          if(url.searchParams.has('extensionEnd'))try{
+            extension=await extensionPreview(source,who,now,url.searchParams.get('extensionSite')??site,url.searchParams.get('extensionEnd')??'',url.searchParams.get('extensionBreak')??'',env.SESSION_SECRET)
+          }catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('fairCompare'))try{comparison=await fairnessCompare(env.DB,who,w.week,site,weeks)}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandGenerate'))try{generation=await demandGenerationRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandCompare'))try{demandComparison=await demandComparisonRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
-          return renderApp(view,path+url.search,{error:comparisonError,result:{demandComparison,generation,fairness,fairnessCompare:comparison,cost:url.searchParams.get('site')==='all'?undefined:laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')}})
+          return renderApp(view,path+url.search,{error:comparisonError,result:{demandComparison,generation,fairness,fairnessCompare:comparison,extension,cost:url.searchParams.get('site')==='all'?undefined:laborCostReport(source,who,w.week,site,now,w.view==='draft')}})
         }
         return renderApp(view,path+url.search)
       }
@@ -322,7 +327,8 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           displayed={demand,learning:await learnProposalRead(env.DB,who,demand.site,8)}
         }
         if(new URL(back,url.origin).pathname==='/app/access')displayed={access:await customAccessRead(env.DB,who)}
-        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='policy.preview'?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
+        const message=name==='policy.preview'?'Preview ready. Review the changes below before applying.':name==='shift.extend'?'Shift extension published.':'Saved.'
+        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message, result: displayed }), name.startsWith('clockbrowser.') ? result : null)
         if(name==='kiosk.enroll')response.headers.append('set-cookie',String((result as any).cookie))
         return response
       }

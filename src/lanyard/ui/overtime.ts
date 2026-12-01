@@ -1,8 +1,10 @@
 // COST-002 on the schedule: managers' overtime risk card for the week shown (recorded plus remaining
 // scheduled hours, the premium estimate and qualified substitutes for each remaining shift), and the
 // projected-overtime line shown on a pending pickup or swap before approval.
-import {h,rows,form,hidden,card,person} from './shared'
-import {dateKey,day,hours,money,span} from './format'
+import {type extensionPreview} from '../domain/shift-extensions'
+import {h,rows,form,hidden,card,person,field,staffOf} from './shared'
+import {type Week} from './week'
+import {clock,dateKey,day,hours,money,span,mondayOf} from './format'
 
 const premiumHours=(c:any)=>`${hours(c.overtimeMinutes)} hr overtime${c.policy?` · ${hours(c.doubleMinutes)} hr double time`:''}`
 /** Policy inputs stay on manager cost views and are folded beside their estimate. */
@@ -21,4 +23,21 @@ export function overtimeCard(s:any,week:string,tz:string,back:string) {
  const policy=list.some(a=>a.policy)
  const items=list.map(a=>`<li><strong>${h(a.name)}</strong> · ${h(hours(a.projectedMinutes))} hrs projected (${h(hours(a.actualMinutes))} recorded + ${h(hours(a.scheduledMinutes))} scheduled) · ${h(premiumHours(a))} · ${a.premiumCents===null?(a.policy?.classificationIncomplete?'policy inputs need review before a premium estimate':'no hourly rate on file for an estimate'):`est. premium ${h(money(a.premiumCents))}`}${policyTrace(a)}${a.remaining.map((r:any)=>`<div class="request">${h(day(dateKey(r.start,tz)))} · ${h(span(r.start,r.end,tz))}${r.site?` · ${h(r.site)}`:''} · ${r.substitutes.length?r.substitutes.map((x:any)=>form('overtime.substitute',back,hidden('shiftId',r.shiftId)+hidden('revision',r.revision)+hidden('staffId',x.staffId),`Give to ${x.name} (${hours(x.projectedMinutes)} hrs)`,'','secondary small')).join(''):(a.policy?'no qualified substitute avoids policy overtime and double time':'no substitute stays under 40 hours')}</div>`).join('')}</li>`).join('')
  return card('Overtime risk',`<p class="note">${policy?'Recorded time plus remaining published shifts at every cafe, against effective daily, consecutive-hours, seventh-day and weekly rules for each person’s configured workweek. Premiums use the weighted-average regular rate as an estimate.':'Recorded time plus remaining published shifts at every cafe, against a 40-hour workweek. The premium estimate is half the hourly rate for each overtime hour.'}</p><ul class="swap-list">${items}</ul>`,`<p class="card-note">${h(list.length)} ${policy?'projected into overtime or double time':'projected over 40 hrs'}</p>`,'overtime')
+}
+
+export function extensionCard(s:any,w:Week,q:URLSearchParams,preview?:Awaited<ReturnType<typeof extensionPreview>>) {
+ if(w.week!==mondayOf(w.today)||w.view!=='published')return ''
+ const owner=s.actor.role==='owner',home=staffOf(s,s.actor.staffId)?.site??''
+ const unlabelled=w.shifts.some(x=>!x.site&&!staffOf(s,x.staffId)?.site)
+ const sites=unlabelled?['',...w.sites]:w.sites
+ const site=preview?.site??q.get('extensionSite')??(owner?w.site:home)
+ const cafe=owner?`<label>Cafe<select name="extensionSite">${sites.map(v=>`<option value="${h(v)}"${v===site?' selected':''}>${h(v||'Home cafe')}</option>`).join('')}</select></label>`:hidden('extensionSite',home)
+ const controls=`<form class="offer-actions" method="get" action="/app/schedule#shift-extensions">${hidden('week',w.week)}${w.site?hidden('site',w.site):''}${cafe}${field('extensionEnd','New end time today',q.get('extensionEnd')??'','time','required')}${field('extensionBreak','Extra unpaid break (min)',q.get('extensionBreak')??'0','number','min="0" max="1440" step="1"')}<button class="secondary" type="submit">Compare extensions</button></form>`
+ const back='/app/schedule?'+new URLSearchParams({week:w.week,...(site?{site}:{})})
+ const items=preview?.candidates.map(x=>`<li><strong>${h(x.name)}</strong>${x.job?` · ${h(x.job)}`:''} · ${h(clock(x.previousEnd,w.tz))} → ${h(clock(x.end,w.tz))}
+ <p>${h(x.addedMinutes)} added paid min · ${h(hours(x.dayMinutes))} hrs today · ${h(hours(x.weekMinutes))} hrs this workweek</p>
+ <p>${h(x.dailyOvertimeMinutes)} min ${x.consecutiveBasis?'daily or consecutive overtime':'daily overtime'} · ${h(x.weeklyOvertimeMinutes)} min weekly overtime · ${h(x.doubleMinutes)} min double time added</p>
+ <p>${x.totalCents===null?(x.classificationIncomplete?'Policy inputs need review before a wage estimate':'Wage estimate unavailable without rates'):`Est. added wages ${h(money(x.totalCents))} (${h(money(x.baseCents!))} straight time + ${h(money(x.premiumCents!))} premium)`}</p>
+ ${form('shift.extend',back,hidden('id',x.shiftId)+hidden('revision',x.revision)+hidden('end',x.end)+hidden('breakMinutes',x.breakMinutes)+hidden('review',x.review),`Approve extension for ${x.name}`,'','primary small')}</li>`).join('')
+ return card('Live shift extensions',`<p class="note">Compare clocked-in staff at one cafe. Estimates use recorded punches and remaining scheduled work. Added wages include overtime premiums.</p>${controls}${preview?(items?`<ul class="swap-list">${items}</ul>`:'<p>No clocked-in staff can extend to that time.</p>'):''}`,'','shift-extensions')
 }

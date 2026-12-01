@@ -2490,3 +2490,8 @@ test('MAILOFF-001: with MAIL_PROVIDER=none email sign-in refuses plainly, nothin
   assert.deepEqual(h.mailbox, [])
  } finally { await h.close() }
 })
+
+test('COST-002 live extensions: California punches distinguish daily overtime, and Schedule publishes only the reviewed worker’s extension',async()=>{
+ const {extensionNow,shiftExtensions}=await import('./shift-extensions-journey.mjs')
+ await run(shiftExtensions,{now:extensionNow})
+})
