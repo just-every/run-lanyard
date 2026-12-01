@@ -56,7 +56,7 @@ Generated from [CONTRACT.md](../CONTRACT.md). Each status carries the evidence a
 | CLOCK-001 | Shared kiosk clocks and device authority | partial |
 | CLOCK-002 | Durable offline capture and reconnect reconciliation | done |
 | CLOCK-003 | Geofenced mobile clocking with privacy controls | partial |
-| CLOCK-004 | Live attendance and late or no-show alerts | partial |
+| CLOCK-004 | Live attendance and late or no-show alerts | done |
 | CLOCK-005 | Punch photo verification | partial |
 | CLOCK-006 | Clock-in and clock-out questions and attestations | done |
 | CLOCK-007 | Browser time clock on approved networks | done |
