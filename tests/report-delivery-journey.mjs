@@ -83,7 +83,7 @@ export async function reportsDeliveryApi(){
   const newSession=await h.signIn(manager.email)
   const newlyApproved=await h.cmd('report.schedule.save',{...input,...pin((await h.state()).reportschedules[0])})
   await tick(at)
-  const currentMessage=h.mailbox.findLast(m=>m.subject==='Your scheduled Lanyard report'),currentLink=new URL(currentMessage.text.match(/https?:\/\/\S+/)[0]),currentPath=currentLink.pathname+currentLink.search
+  const currentMessage=h.mailbox.findLast(m=>m.text.includes('/api/lanyard/report-deliveries/')),currentLink=new URL(currentMessage.text.match(/https?:\/\/\S+/)[0]),currentPath=currentLink.pathname+currentLink.search
   assert.equal((await h.send(currentPath,undefined,newSession)).status,200)
   const move=async site=>{const p=(await h.state()).staff.find(p=>p.id===manager.id);return h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:p.role,active:true,site})}
   await move('West');assert.equal((await h.send(currentPath,undefined,newSession)).status,403)
@@ -135,7 +135,7 @@ export async function reportsDeliveryBrowser(browser){
     if(process.env.REPORT_SCREENS){await mkdir(process.env.REPORT_SCREENS,{recursive:true});await page.screenshot({path:join(process.env.REPORT_SCREENS,`accepted-report-link-${width}.png`)})}
    }
    await page.setViewportSize({width:1440,height:1000})
-   const message=h.mailbox.findLast(m=>m.subject==='Your scheduled Lanyard report'),link=new URL(message.text.match(/https?:\/\/\S+/)[0]),path=link.pathname+link.search
+   const message=h.mailbox.findLast(m=>m.text.includes('/api/lanyard/report-deliveries/')),link=new URL(message.text.match(/https?:\/\/\S+/)[0]),path=link.pathname+link.search
    await signIn(manager.cookie)
    const download=page.waitForEvent('download')
    await page.goto(h.origin+path).catch(error=>assert.match(error.message,/ERR_ABORTED|Download is starting/))

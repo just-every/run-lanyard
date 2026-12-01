@@ -11,7 +11,7 @@
  }
  function localize(language){
   window.LanyardStaff.setLanguage(language);phase=''
-  document.title=t('Shared clock')+' · Lanyard'
+  document.title=t('Shared clock')+' · '+document.body.dataset.brandName
   for(const [selector,source] of Object.entries(copy))document.querySelector(selector).textContent=t(source)
   form.querySelectorAll('button').forEach((button,i)=>button.textContent=t(labels[i]))
   form.querySelectorAll('[name=photoFailure] option').forEach((option,i)=>option.textContent=t(['Take a still now','Camera permission denied','Camera unavailable or failed','I decline a photo'][i]))

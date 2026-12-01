@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {h,rows,owner,person,card,disclosure,form,field,hidden,exact,moment,venue,empty} from './shared'
 const sourceNames:Record<string,string>={periods:'Pay period',clocks:'Punch',timesheets:'Time record',clockissues:'Offline capture',shifts:'Assignment',paytemplates:'Export template',cutoffs:'Cutoff review'}
 const range=(p:any)=>`${p.start} to ${p.end}`
@@ -33,5 +34,5 @@ export function cutoffSettings(s:any){
   const fields=hidden('periodId',p.id)+hidden('periodRevision',p.revision)+hidden('revision',c?.revision??0)+field('cutoffAt','Cutoff instant in UTC',c?.cutoffAt??'','text','required placeholder="2026-11-02T01:30:00Z"')+`<label>Owner-approved export template<select name="cutoffTemplate" required><option value="">Choose a reviewed template</option>${options}</select></label>`+field('reason','Review reason','','text','required maxlength="500"')+'<label class="check"><input name="reviewed" type="checkbox" required> I reviewed this exact UTC instant, period revision and export template revision.</label>'
   return `<article><h3>${h(range(p))} · revision ${h(p.revision)}</h3>${c?`<p>Current cutoff <code>${h(c.cutoffAt)}</code> · review revision ${h(c.revision)} · ${h(c.reason)}</p>`:''}${disclosure(c?'Review cutoff again':'Review payroll cutoff',form('cutoff.save','/app/settings#pay-cutoffs',fields,'Save reviewed cutoff','','secondary'))}</article>`
  }).join('')
- return card('Payroll cutoffs',`<p>Use an explicit UTC instant, including across daylight saving changes. Lanyard does not infer a provider deadline or send reminders outside the app.</p>${forms||empty('Define a pay period in Payroll first.')}<p><a class="text-link" href="/app/payroll#pay-cutoff-monitor">Open cutoff monitoring</a></p>`,'','pay-cutoffs')+rows(s,'paytemplates').map(t=>mappingSettings(s,t)).join('')
+ return card('Payroll cutoffs',`<p>Use an explicit UTC instant, including across daylight saving changes. ${h(branding.name)} does not infer a provider deadline or send reminders outside the app.</p>${forms||empty('Define a pay period in Payroll first.')}<p><a class="text-link" href="/app/payroll#pay-cutoff-monitor">Open cutoff monitoring</a></p>`,'','pay-cutoffs')+rows(s,'paytemplates').map(t=>mappingSettings(s,t)).join('')
 }

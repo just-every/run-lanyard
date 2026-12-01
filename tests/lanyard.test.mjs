@@ -1814,7 +1814,8 @@ test('unused identity erasure removes personal values and fences recreation; use
 
 // The public state changes at owner claim, before the separate first-run review.
 test('PUBLIC-001: installed Lobby follows the durable owner claim before first-run confirmation while private product data stays session-protected', async () => {
-  const h = await harness({ unclaimed: true })
+  const brandName = 'Ashgrove Hospitality and Catering Group'
+  const h = await harness({ unclaimed: true, brandName })
   const sealed = async (cookie = '') => {
     assert.equal((await h.send('/api/lanyard/state', undefined, cookie)).status, 401)
     const app = await h.send('/app/schedule', undefined, cookie)
@@ -1841,6 +1842,11 @@ test('PUBLIC-001: installed Lobby follows the durable owner claim before first-r
     assert.equal(lobby.headers.get('x-rer-document'), 'lobby'); assert.match(lobby.text, /href="\/signin(\?login_hint=[^"]+)?"/)
     await sealed(); await sealed('rer_session=forged')
     assert.equal((await h.send('/api/lanyard/state', undefined, claimed.cookie)).status, 200)
+    const { status, text } = await h.send('/app/schedule', undefined, claimed.cookie)
+    const title = text.match(/<title>([^<]+)<\/title>/)?.[1].split(' · ').at(-1)
+    const wordmark = text.match(/class="brand"[^>]*><img[^>]*><span>([^<]+)<\/span>/)?.[1]
+    const navigation = text.match(/class="tabs" aria-label="([^"]+)"/)?.[1]
+    assert.deepEqual([status, wordmark, navigation, title], [200, brandName, brandName, brandName])
   } finally { await h.close() }
 })
 

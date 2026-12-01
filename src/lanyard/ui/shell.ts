@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {localDay,localWeekday,html,t as tr} from '../localization'
 // One white top bar on every app screen: the apron mark and wordmark, the cafe picker,
 // the four tabs, the week stepper, the week's publish state and the signed-in person.
@@ -27,7 +28,7 @@ function me(s:any) {
 }
 export function topbar(s:any,tabs:Tab[],tab:string,w:Week,q:URLSearchParams) {
  const path=`/app/${tab==='roster'?'schedule':tab}`,dated=['schedule','time'].includes(tab)
- return html(s)`<header class="topbar"><a class="brand" href="${s.auditOnly?h(path+'?'+q):'/app'}"><img src="/brand/mark.svg" alt="" width="50" height="38"><span>Lanyard</span></a>${['schedule','time','people'].includes(tab)?sitePicker(s,w.sites,w.site,path,q):''}<nav class="tabs" aria-label="Lanyard">${tabs.map(tabItem=>html(s)`<a href="/app/${h(tabItem.key)}${s.auditOnly?'?'+h(q.toString()):''}"${tabItem.key===tab?' aria-current="page"':''}>${h(tr(s,tabItem.label))}${tabItem.key==='time'&&s.notices?.length?' · '+h(s.notices.length):''}</a>`).join('')}</nav>${dated?weekStepper(s,w,path,q):''}${tab==='schedule'?publishState(s,w):''}${me(s)}</header>`
+ return html(s)`<header class="topbar"><a class="brand" href="${s.auditOnly?h(path+'?'+q):'/app'}"><img src="/brand/mark.svg" alt="" width="50" height="38"><span>${h(branding.name)}</span></a>${['schedule','time','people'].includes(tab)?sitePicker(s,w.sites,w.site,path,q):''}<nav class="tabs" aria-label="${h(branding.name)}">${tabs.map(tabItem=>html(s)`<a href="/app/${h(tabItem.key)}${s.auditOnly?'?'+h(q.toString()):''}"${tabItem.key===tab?' aria-current="page"':''}>${h(tr(s,tabItem.label))}${tabItem.key==='time'&&s.notices?.length?' · '+h(s.notices.length):''}</a>`).join('')}</nav>${dated?weekStepper(s,w,path,q):''}${tab==='schedule'?publishState(s,w):''}${me(s)}</header>`
 }
 /** Readable draft conflicts: who, when and why. */
 export function conflictList(s:any,list:any[],tz:string,shifts:any[]) {
