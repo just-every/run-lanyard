@@ -6,7 +6,7 @@ import {scheduledHolidayCost} from './holidays'
 import {priced,profileOf} from './workforce'
 import {acaReports} from './aca-report'
 import {conflicts} from './roster'
-import {localDate} from './settings'
+import {localDate,scheduleDate,siteTimezone} from './settings'
 import {coverageCase} from './coverage'
 import {laborCosts} from './labor-cost'
 
@@ -41,6 +41,7 @@ export function scheduleReview(s:State,week:string,reader?:Actor) {
  const shifts=s.shifts.filter(x=>x.rosterId===draft.id&&x.status==='draft')
  const prior=published?s.shifts.filter(x=>x.rosterId===published.id&&x.status==='published'):[]
  const dates=Array.from({length:7},(_,i)=>dateAfter(week,i)),end=dateAfter(week,7)
+ const dayOf=(x:Row)=>scheduleDate(x.start,siteTimezone(s,siteOf(s,x)),s.timezone,week,end)
  const gaps:{id:string;kind:'open shift'|'call-out';site:string;date:string;start:string;end:string;position:string}[]=[]
  for(const o of s.openshifts.filter(o=>(o.status==='draft'&&o.rosterId===draft.id)||(o.status==='open'&&o.week===week))) {
   gaps.push({id:o.id,kind:'open shift',site:o.site??'',date:localDate(o.start,s.timezone),start:o.start,end:o.end,position:o.position??o.label??''})
@@ -48,7 +49,7 @@ export function scheduleReview(s:State,week:string,reader?:Actor) {
  // A current call-out remains a review warning until coverage is actually resolved.
  // It is not treated as a second enclosing shift or counted twice in labor.
  for(const x of prior.filter(x=>x.callout&&(!x.callout.coveredBy||coverageCase(s,x,new Date().toISOString()).status==='reopened'))) {
-  gaps.push({id:x.id,kind:'call-out',site:siteOf(s,x),date:localDate(x.start,s.timezone),start:x.start,end:x.end,position:x.label??''})
+  gaps.push({id:x.id,kind:'call-out',site:siteOf(s,x),date:dayOf(x),start:x.start,end:x.end,position:x.label??''})
  }
  const totals=(list:Row[])=>{
   let costCents=0
@@ -61,7 +62,6 @@ export function scheduleReview(s:State,week:string,reader?:Actor) {
   }
   return {headcount:new Set(list.map(x=>x.staffId)).size,shifts:list.length,minutes:list.reduce((n,x)=>n+x.minutes,0),costCents,unrated:unrated.size}
  }
- const dayOf=(x:Row)=>localDate(x.start,s.timezone)
  const days=dates.map(date=>({date,...totals(shifts.filter(x=>dayOf(x)===date)),gaps:gaps.filter(g=>g.date===date).length}))
  const cafes=[...new Set([...shifts.map(x=>siteOf(s,x)),...gaps.map(g=>g.site),...s.forecasts.filter(f=>f.week===week).map(f=>f.site??'')])].sort()
  const warnings:{kind:string;site:string;date?:string;message:string}[]=policyWarnings(s,shifts,week)

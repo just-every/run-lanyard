@@ -18,12 +18,12 @@ Managers set **Time-off rules** under the week: **Add blackout dates** (such as 
 
 ## Build the week
 
-1. Check the venue time zone. New installations start on the zone given at setup (US Pacific unless you chose another); the owner can change it in **People** before the first schedule is published.
+1. For each cafe with its own time zone, the owner creates a location in **Settings → Organization → Locations**. Use the same cafe identifier that appears in Schedule and enter a named zone such as `America/New_York`. Cafes without a configured zone use the venue time zone in **People**. The owner can change that default before the first schedule is published.
 2. Use the arrows in the top bar to reach the week, for example the week of Mon Oct 19, 2026. **Schedule** opens on this week, or on next week when only next week has a call-out still waiting for cover. On a phone it opens on the day of that call-out, and its day is marked in the day picker.
 3. In **Build this week** (or **Edit this week**), add the person, start, end, unpaid meal minutes, position label and cafe for each shift. Use **Add another shift** as needed. The editor includes all current shifts. Drag a card to another day, resize its duration, or edit the fields directly. Select shifts to copy, remove, assign a person, or bulk-change their day, meal, position and cafe. **Undo last edit** restores the last unsaved edit. The day selector and the same fields work on phones. Review live conflicts, known unfilled/open-shift gaps, headcounts and estimated scheduled cost; prepare the draft, inspect its employee-facing change preview and then publish the exact revision. Reloading retains saved review warnings; unsaved edits stay in the page. Building the week on this screen needs JavaScript; agents send the same shifts to `roster.prepare` (see **Agent access**).
 4. Select **Prepare draft**. The draft shows in the calendar with dashed blocks, and any conflicts are named above it.
 
-Enter dates and times in the venue's local time. A shift must start within the selected week. Times that are skipped or repeated when daylight saving time starts or ends are refused; choose a time that happens once.
+Enter start and end dates and times in the zone shown on the shift row. A shift must start within the selected week in its cafe’s local time. For an overnight shift, enter the next date as the end date. If clocks skip or repeat a time, choose a boundary that occurs once. Schedule displays each shift in its cafe’s time zone, and conflict checks compare the stored UTC instants.
 
 Preparing the same week again replaces its current draft. It does not publish it or replace the published week yet.
 

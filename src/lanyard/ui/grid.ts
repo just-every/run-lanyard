@@ -3,13 +3,13 @@ import {localDay,localWeekday,html,t as tr} from '../localization'
 // position, the call-out handled in its own cell, and the labor footer.
 import {h,avatar,manager,self,form,exact,field,rows,person} from './shared'
 import {type Week,type Row} from './week'
-import {clock,dateKey,day,dollars,hours,money,percent,span,weekday} from './format'
+import {clock,dateKey,dollars,hours,money,percent,weekday,zoneName} from './format'
 import {coverPopover,calloutNote,coverageFor} from './callout'
 import {contactLink} from './contacts'
 
 const keyOf=(date:string)=>weekday(date).toLowerCase()
 export const link=(w:Week,extra:Record<string,string|null>={})=>{
- const q=new URLSearchParams();q.set('week',w.week);if(w.site)q.set('site',w.site);if(w.view==='draft'&&w.published)q.set('view','draft')
+ const q=new URLSearchParams();q.set('week',w.week);q.set('site',w.site||'all');if(w.view==='draft'&&w.published)q.set('view','draft')
  for(const [k,v] of Object.entries(extra)){if(v===null)q.delete(k);else q.set(k,v)}
  return '/app/schedule?'+q.toString()
 }
@@ -21,7 +21,9 @@ function startsIn(s:any,x:any,now:number,tz:string) {
 }
 /** One shift block; published blocks the viewer can act on open a small menu. */
 function block(s:any,w:Week,x:any,now:number,back:string,guest:boolean) {
- const tz=w.tz,time=html(s)`<span class="t">${h(span(x.start,x.end,tz))}</span>`,label=x.label?html(s)`<span class="l">${h(x.label)}</span>`:''
+ const tz=w.shiftTimezone(x),start=dateKey(x.start,tz),end=dateKey(x.end,tz)
+ const range=`${start!==w.shiftDate(x)?localDay(s,start)+' ':''}${clock(x.start,tz)} – ${end!==start?localDay(s,end)+' ':''}${clock(x.end,tz)}`
+ const time=html(s)`<span class="t${end!==start?' overnight':''}">${h(range)}${tz!==w.tz?' '+h(zoneName(tz)):''}</span>`,label=x.label?html(s)`<span class="l">${h(x.label)}</span>`:''
  if(x.ghost) {
   const cover=x.callout.coveredBy,coverage=coverageFor(s,x),inAt=coverage?.clock
   const state=coverage?.status==='reopened'?tr(s,' · coverage reopened'):coverage?.status==='expired'?tr(s,' · expired without a recorded clock-in'):inAt?html(s)` · <span class="done">in ${h(clock(inAt.start,tz))} ✓</span>`:tr(s,' · closes at clock-in')
@@ -29,12 +31,12 @@ function block(s:any,w:Week,x:any,now:number,back:string,guest:boolean) {
  }
  const coverage=coverageFor(s,x),reopened=coverage?.status==='reopened',open=x.callout&&(!x.callout.coveredBy||reopened)&&x.end>new Date(now).toISOString()
  const tone=open?' alert':w.view==='draft'?' draft':guest||(w.site&&x.site&&x.site!==w.site)?' cross':''
- const where=w.site&&x.site&&x.site!==w.site?html(s)`<span class="where">at ${h(x.site)}</span>`:''
+ const where=x.site&&x.site!==w.site?html(s)`<span class="where">at ${h(x.site)}</span>`:''
  const summary=html(s)`${time}${label}${where}${open?html(s)`<span class="state">${reopened?tr(s,'Coverage reopened'):tr(s,'Uncovered')} · ${h(startsIn(s,x,now,tz))}</span><span class="mark" aria-hidden="true">!</span>`:''}`
  const mine=self(s)&&x.staffId===s.actor.staffId,canCall=x.status==='published'&&!x.callout&&x.end>new Date(now).toISOString()&&(mine||manager(s))
  const actions=[mine&&x.status==='published'&&!x.confirmedAt&&!x.callout?form('shift.confirm',back,exact(x),tr(s,'Confirm shift')):'',
   canCall?form('shift.callout',back,exact(x)+field('note',mine?tr(s,'Note for your manager (optional)'):tr(s,'Note from the call (optional)'),'','text','maxlength="280"'),mine?tr(s,'I can’t make this shift'):tr(s,'Record a call-out'),'','quiet'):''].filter(Boolean)
- const facts=html(s)`<p class="menu-head">${h(person(s,x.staffId))} · ${h(localDay(s,dateKey(x.start,tz)))}</p><p>${h(span(x.start,x.end,tz))}${x.breakMinutes?html(s)` · ${h(x.breakMinutes)} min meal`:''} · ${h(hours(x.minutes))} hrs${x.site?` · ${h(x.site)}`:''}</p><p>${x.status==='draft'?tr(s,'Draft, not published'):x.confirmedAt?html(s)`<span class="done">Confirmed ✓</span>`:tr(s,'Not confirmed yet')}</p>${x.status==='published'&&contactLink(s,x.staffId)?html(s)`<p>${contactLink(s,x.staffId)}</p>`:''}`
+ const facts=html(s)`<p class="menu-head">${h(person(s,x.staffId))} · ${h(localDay(s,start))}</p><p>${h(range+' '+zoneName(tz))}${x.breakMinutes?html(s)` · ${h(x.breakMinutes)} min meal`:''} · ${h(hours(x.minutes))} hrs${x.site?` · ${h(x.site)}`:''}</p><p>${x.status==='draft'?tr(s,'Draft, not published'):x.confirmedAt?html(s)`<span class="done">Confirmed ✓</span>`:tr(s,'Not confirmed yet')}</p>${x.status==='published'&&contactLink(s,x.staffId)?html(s)`<p>${contactLink(s,x.staffId)}</p>`:''}`
  const note=open?calloutNote(x,tz):''
  return html(s)`<details class="shift${tone}"><summary>${summary}</summary><div class="shift-menu">${facts}${actions.join('')}</div></details>${note}`
 }
@@ -76,7 +78,7 @@ export function grid(s:any,w:Week,now:number,back:string,q:URLSearchParams) {
  if(w.extraCount||q.has('all'))parts.push(html(s)`<div class="wk-row more" role="row"><div class="wk-cell" role="cell"><a href="${h(link(w,{all:q.has('all')?null:'1'}))}" data-more="${w.extraCount}"><span class="chev" aria-hidden="true"></span>${q.has('all')?tr(s,'Show fewer staff'):html(s)`+ ${h(w.extraCount)} more staff`}</a></div></div>`)
  if(manager(s)&&w.roster)parts.push(footer(s,w))
  // Phones open on the day an uncovered call-out needs a decision, else today, else Monday; that day's tab is marked.
- const uncovered=(d:string)=>w.callouts.filter(x=>dateKey(x.start,w.tz)===d).length
+ const uncovered=(d:string)=>w.callouts.filter(x=>w.shiftDate(x)===d).length
  const asked=q.get('day')??'',first=w.days.find(uncovered)
  const show=keyOf(w.days.includes(asked)?asked:first??(w.days.includes(w.today)?w.today:w.week))
  const picker=html(s)`<nav class="day-picker" aria-label="Day">${w.days.map(d=>{const n=uncovered(d);return html(s)`<a href="${h(link(w,{day:d}))}" data-show="${keyOf(d)}"${keyOf(d)===show?' aria-current="true"':''}${n?` class="uncovered" aria-label="${h(localDay(s,d))}, ${h(n)} uncovered"`:''}><strong>${h(localWeekday(s,d))}</strong><small>${h(localDay(s,d,false))}</small>${n?html(s)`<i class="flag" aria-hidden="true"></i>`:''}</a>`}).join('')}</nav>`

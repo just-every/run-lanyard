@@ -31,6 +31,6 @@ export function topbar(s:any,tabs:Tab[],tab:string,w:Week,q:URLSearchParams) {
  return html(s)`<header class="topbar"><a class="brand" href="${s.auditOnly?h(path+'?'+q):'/app'}"><img src="/brand/mark.svg" alt="" width="50" height="38"><span>${h(branding.name)}</span></a>${['schedule','time','people'].includes(tab)?sitePicker(s,w.sites,w.site,path,q):''}<nav class="tabs" aria-label="${h(branding.name)}">${tabs.map(tabItem=>html(s)`<a href="/app/${h(tabItem.key)}${s.auditOnly?'?'+h(q.toString()):''}"${tabItem.key===tab?' aria-current="page"':''}>${h(tr(s,tabItem.label))}${tabItem.key==='time'&&s.notices?.length?' · '+h(s.notices.length):''}</a>`).join('')}</nav>${dated?weekStepper(s,w,path,q):''}${tab==='schedule'?publishState(s,w):''}${me(s)}</header>`
 }
 /** Readable draft conflicts: who, when and why. */
-export function conflictList(s:any,list:any[],tz:string,shifts:any[]) {
- return html(s)`<ul class="conflicts">${list.map(c=>{const x=shifts.find(v=>v.id===c.shiftId)??rows(s,'shifts').find(v=>v.id===c.shiftId);return html(s)`<li><strong>${h(staffOf(s,c.staffId)?.name??tr(s,'Former staff'))}</strong>${x?` · ${h(when(x.start,tz))}`:''} · ${h(c.reason)}</li>`}).join('')}</ul>`
+export function conflictList(s:any,list:any[],w:Week,shifts:any[]) {
+ return html(s)`<ul class="conflicts">${list.map(c=>{const x=shifts.find(v=>v.id===c.shiftId)??rows(s,'shifts').find(v=>v.id===c.shiftId);return html(s)`<li><strong>${h(staffOf(s,c.staffId)?.name??tr(s,'Former staff'))}</strong>${x?` · ${h(when(x.start,w.shiftTimezone(x)))}`:''} · ${h(c.reason)}</li>`}).join('')}</ul>`
 }

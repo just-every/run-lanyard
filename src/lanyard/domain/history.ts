@@ -8,7 +8,7 @@ import {rateBasis} from './workforce'
 import {type Actor,type Context,type Row,type State,keys,text,need,manager,get,exact,put,work,staff,fail} from './model'
 import {conflicts} from './roster'
 import {siteOf} from './team'
-import {localDate} from './settings'
+import {endOfScheduleWeek,localDate,siteTimezone} from './settings'
 
 export const lineageOf=(x:Row)=>x.lineage??x.id
 /** Who made a decision, by name: the staff record behind the session, else the owner. */
@@ -55,7 +55,7 @@ export function history(c:Context,name:string,p:Record<string,any>) {
   const w=p.start===undefined&&p.end===undefined?{start:r.start,end:r.end,breakMinutes:r.breakMinutes,minutes:r.minutes}:work({start:p.start,end:p.end,breakMinutes:r.breakMinutes})
   const to=p.staffId===undefined||p.staffId===''?r.staffId:staff(c,p.staffId).id,week=c.s.rosters.find(x=>x.id===r.rosterId)?.week??''
   need(w.start!==r.start||w.end!==r.end||to!==r.staffId,'Change the time or the person',400);need(w.start>c.now,'Move a shift to a time that has not started')
-  const date=localDate(w.start,c.s.timezone),end=new Date(Date.parse(week+'T00:00:00Z')+7*86400000).toISOString().slice(0,10);need(date>=week&&date<end,'A moved shift stays in its week')
+  const date=localDate(w.start,siteTimezone(c.s,siteOf(c.s,r)));need(w.start===r.start||(date>=week&&date<endOfScheduleWeek(week)),'A moved shift stays in its week')
   const action=w.start!==r.start||w.end!==r.end?'moved':'reassigned'
   return revise(c,r,action,reason,x=>{const {confirmedAt,confirmedBy,confirmations,swap,swapHistory,substitute,callout,...rest}=x;return {...rest,...w,staffId:to,rateBasis:rateBasis(c.s,to,{...x,...w})}})
  }

@@ -1,4 +1,13 @@
-import {type Context,keys,text,need,fail} from './model'
+import {type Context,type State,keys,text,need,fail} from './model'
+
+export const siteTimezone=(s:Pick<State,'locations'|'timezone'>,site:string):string=>s.locations.find(l=>l.site===site)?.timezone??s.timezone
+export const endOfScheduleWeek=(week:string)=>new Date(Date.parse(week+'T00:00:00Z')+7*86400000).toISOString().slice(0,10)
+
+/** A pre-configuration shift may still belong to the week in which it was saved. */
+export function scheduleDate(start:string,zone:string,venue:string,week:string,end=endOfScheduleWeek(week)) {
+ const date=localDate(start,zone)
+ return zone!==venue&&(date<week||date>=end)?localDate(start,venue):date
+}
 
 export function timezone(value:unknown):string {
  const name=text(value,'timezone',80)

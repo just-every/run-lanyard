@@ -33,14 +33,15 @@
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTip() })
   window.addEventListener('scroll', () => { const focused = document.activeElement; if (focused?.matches('[data-tooltip]')) showTip(focused); else hideTip() }, true)
   const timezone = document.body.dataset.timezone
-  const wallFormat = new Intl.DateTimeFormat('en-GB-u-ca-gregory-nu-latn', {
-    timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
-  })
-  const wallAt = instant => {
-    const parts = Object.fromEntries(wallFormat.formatToParts(new Date(instant)).filter(p => p.type !== 'literal').map(p => [p.type,p.value]))
+  const wallFormats = new Map()
+  const wallAt = (instant,zone=timezone) => {
+    if (!wallFormats.has(zone)) wallFormats.set(zone,new Intl.DateTimeFormat('en-GB-u-ca-gregory-nu-latn', {
+      timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
+    }))
+    const parts = Object.fromEntries(wallFormats.get(zone).formatToParts(new Date(instant)).filter(p => p.type !== 'literal').map(p => [p.type,p.value]))
     return `${parts.year.padStart(4,'0')}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`
   }
-  function localToUTC(value) {
+  function localToUTC(value,zone=timezone) {
     const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2})(\.\d{1,3})?)?$/.exec(value)
     if (!match) throw new Error(t('Enter a complete local date and time.'))
     const wall = `${match[1]}:${match[2] || '00'}`
@@ -52,11 +53,11 @@
     const anchor = Math.floor(naive / 1000) * 1000
     for (let hours = -48; hours <= 48; hours += 6) {
       const sample = anchor + hours * 3600000
-      offsets.add(Date.parse(`${wallAt(sample)}Z`) - sample)
+      offsets.add(Date.parse(`${wallAt(sample,zone)}Z`) - sample)
     }
-    const candidates = [...offsets].map(offset => naive - offset).filter(candidate => wallAt(candidate) === wall)
-    if (!candidates.length) throw new Error(text`This time does not exist in ${timezone} because the clocks move forward. Choose a valid time outside the daylight-saving transition.`)
-    if (candidates.length !== 1) throw new Error(text`This time occurs twice in ${timezone} because the clocks move back. Choose an unambiguous boundary outside the daylight-saving transition.`)
+    const candidates = [...offsets].map(offset => naive - offset).filter(candidate => wallAt(candidate,zone) === wall)
+    if (!candidates.length) throw new Error(text`This time does not exist in ${zone} because the clocks move forward. Choose a valid time outside the daylight-saving transition.`)
+    if (candidates.length !== 1) throw new Error(text`This time occurs twice in ${zone} because the clocks move back. Choose an unambiguous boundary outside the daylight-saving transition.`)
     return new Date(candidates[0]).toISOString()
   }
   const toAPI = input => input.dataset.utc && input.value === input.dataset.initialLocal ? new Date(input.dataset.utc).toISOString() : localToUTC(input.value)
@@ -121,7 +122,7 @@
       }
     })
   })
-  window.LanyardSchedule?.start({localToUTC})
+  window.LanyardSchedule?.start({localToUTC,wallAt})
   // The pay-week checkboxes choose the timesheets; the hidden `ids` field carries them.
   const payroll = document.querySelector('[data-payroll-form]')
   if (payroll) {

@@ -1,6 +1,7 @@
 // The schedule week as data: which revision is shown, the cafe, its people grouped by
 // position, each person's shifts by day and week hours, and the labor footer's figures.
 import {scheduledHolidayCost} from '../domain/holidays'
+import {endOfScheduleWeek,scheduleDate} from '../domain/settings'
 import {manager,rows,staffOf,venue} from './shared'
 import {addDays,dateKey,isMonday,mondayOf} from './format'
 
@@ -8,9 +9,13 @@ export const VISIBLE_ROWS=7
 export type Row={person:any;guest:boolean;cells:any[][];minutes:number;extra:boolean;cover?:any}
 export type Group={name:string;rate:number|null;rows:Row[]}
 
-/** Cafes come from people's home cafe and the cafes shifts were scheduled at. */
+/** Cafes come from configured locations, home cafes and scheduled work. */
 export function sitesOf(s:any):string[] {
- return [...new Set([...rows(s,'staff').filter(p=>p.active).map(p=>p.site),...rows(s,'shifts').map(x=>x.site)].filter(Boolean))].sort()
+ return [...new Set([...Object.keys(s.settings?.siteTimezones??{}),...rows(s,'staff').filter(p=>p.active).map(p=>p.site),...rows(s,'shifts').map(x=>x.site)].filter(Boolean))].sort()
+}
+export function cafeTimezone(s:any,site:string):string {
+ const zones=s.settings?.siteTimezones??{}
+ return Object.hasOwn(zones,site)?zones[site]:venue(s)
 }
 function defaultSite(s:any,sites:string[]) {
  const mine=staffOf(s,s.actor.staffId)?.site
@@ -25,20 +30,22 @@ export function siteOf(s:any,q:URLSearchParams,sites=sitesOf(s)) {
 }
 /** `focus` (the Schedule) lets the default week follow an open call-out; other screens stay on this week. */
 export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
- const tz=venue(s),today=dateKey(now,tz),thisWeek=mondayOf(today),at=new Date(now).toISOString()
+ const tz=venue(s),sites=sitesOf(s),site=siteOf(s,q,sites)
+ const today=dateKey(now,focus?cafeTimezone(s,site):tz),thisWeek=mondayOf(today),at=new Date(now).toISOString()
+ const homeOf=(x:any)=>x.site||staffOf(s,x.staffId)?.site||''
+ const shiftTimezone=(x:any)=>cafeTimezone(s,homeOf(x))
+ const here=(x:any)=>!site||homeOf(x)===site
  const open=(x:any)=>x.callout&&(!x.callout.coveredBy||rows(s,'coverageCases').some(c=>c.shiftId===x.id&&c.status==='reopened'))&&x.end>at
  // The Schedule opens on this week, or on next week when only next week holds a call-out still waiting for cover.
- const waiting=(monday:string)=>rows(s,'shifts').some(x=>x.status==='published'&&open(x)&&mondayOf(dateKey(x.start,tz))===monday)
+ const waiting=(monday:string)=>rows(s,'shifts').some(x=>x.status==='published'&&here(x)&&open(x)&&rows(s,'rosters').find(r=>r.id===x.rosterId)?.week===monday)
  const week=isMonday(q.get('week'))?q.get('week')!:focus&&manager(s)&&!waiting(thisWeek)&&waiting(addDays(thisWeek,7))?addDays(thisWeek,7):thisWeek
- const days=[0,1,2,3,4,5,6].map(i=>addDays(week,i)),sites=sitesOf(s)
- const site=siteOf(s,q,sites)
+ const days=[0,1,2,3,4,5,6].map(i=>addDays(week,i)),weekEnd=endOfScheduleWeek(week)
  const rosters=rows(s,'rosters').filter(r=>r.week===week),published=rosters.find(r=>r.status==='published'),draft=rosters.find(r=>r.status==='draft')
  const view:'published'|'draft'|null=q.get('view')==='draft'&&draft?'draft':published?'published':draft?'draft':null
  const roster=view==='draft'?draft:view==='published'?published:null
  const shifts=roster?rows(s,'shifts').filter(x=>x.rosterId===roster.id&&x.status===roster.status):[]
- const homeOf=(x:any)=>x.site||staffOf(s,x.staffId)?.site||''
- const here=(x:any)=>!site||homeOf(x)===site
- const dayOf=(x:any)=>days.indexOf(dateKey(x.start,tz))
+ const shiftDate=(x:any)=>scheduleDate(x.start,shiftTimezone(x),tz,week,weekEnd)
+ const dayOf=(x:any)=>days.indexOf(shiftDate(x))
  // A shift someone called out of and a manager has covered stays visible in their row as a ghost.
  const ghosts=shifts.filter(x=>x.callout?.coveredBy&&x.callout.staffId)
  const callouts=shifts.filter(x=>open(x)&&here(x))
@@ -72,6 +79,6 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const unrated=new Set(atSite.filter(x=>basis(x)?basis(x).costCents===null:typeof staffOf(s,x.staffId)?.hourlyRateCents!=='number').map(x=>x.staffId)).size
  const people=new Set(shifts.map(x=>x.staffId)),confirmed=[...people].filter(id=>shifts.filter(x=>x.staffId===id).every(x=>x.confirmedAt)).length
  const headcount=rows(s,'staff').filter(p=>p.active&&(!site||p.site===site)).length
- return {tz,today,week,days,sites,site,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
+ return {tz,today,week,days,sites,site,shiftTimezone,shiftDate,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
 }
 export type Week=ReturnType<typeof weekModel>
