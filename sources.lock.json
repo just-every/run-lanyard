@@ -1402,7 +1402,7 @@
       "executable": false
     },
     "src/lanyard/archive-policy.mjs": {
-      "sha256": "89d07cb27bc9801c917266b7eaf7b4ff921a0622e47974e24064929dc6aefcf5",
+      "sha256": "091d25481a833a125eb7fc0b7c3a49d7573528e0c0ad7c7c22f65e8266581a9e",
       "executable": false
     },
     "src/lanyard/calendar-events.ts": {
@@ -1874,7 +1874,7 @@
       "executable": false
     },
     "src/lanyard/domain/roster.ts": {
-      "sha256": "6a070e013a00cab411589e28c623fc3606ab90ae917efcb95d4791723300dc2d",
+      "sha256": "92d1e5ee41b3263f335f1d7da20e3c10b939e392071e365a52707bbb1c56640c",
       "executable": false
     },
     "src/lanyard/domain/rounding.ts": {
@@ -1982,7 +1982,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "051728715ad559aa55cb854cff54961dc321fe5631d1e25dacb19d46174e888a",
+      "sha256": "f70605a11d524f3d88cd664feee07f7bcd57669d838db0ec8c8c4a5712064070",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -2038,7 +2038,7 @@
       "executable": false
     },
     "src/lanyard/scheduled.ts": {
-      "sha256": "38e10426c425fb838070912d16897d072304cd1fc651c8752edef5e6240979b7",
+      "sha256": "882e314615c469303d33b92554c988eeaff293ef7658e7f5f295c6e26509d372",
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
@@ -2054,7 +2054,7 @@
       "executable": false
     },
     "src/lanyard/ui/admin.ts": {
-      "sha256": "8e4dac5b352cca99f47db51f25841b9286f2a68a50cd6ae2c7f6f5a4e5dacaf9",
+      "sha256": "bef3c9e1d2dbcc0b403c5f1a374d8e2a88b8d3407f8367fe6c85c73e2330a260",
       "executable": false
     },
     "src/lanyard/ui/ai-schedule.ts": {
@@ -4774,7 +4774,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "50e7938bff3c127b47c8d4b3af62ac232932b28942c65c58df3e872a4aa40e53",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4874,7 +4874,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "3e33111f9735b68d4123f2076a5a5f78d99cfb59421427178c6012f190cca62c",
+      "sha256": "b6d116391448c4e836a6129c8daeb23dbfe2106c97d676581a95d8db9f529d09",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "cf5d30bd338ae355ce302f0a0b70f87c6d8f5050a8101a36b2642adb82f7516d",
+      "sha256": "62bb4641b69e5d5d5c0408a5b67aa7ad4d42f2720dd4065a03aebafe4f2883c6",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -4962,7 +4962,7 @@
       "executable": false
     },
     "tests/partner-api-journey.mjs": {
-      "sha256": "0697ed00321e75ca8d0fae390f5d81af7360bb2730c6c083074a37ea7510fea4",
+      "sha256": "9bba64eda473a7a2aed32539f255ca295f9aa08bcfb94512dcbabec0c6fb648b",
       "executable": false
     },
     "tests/payiif-journey.mjs": {

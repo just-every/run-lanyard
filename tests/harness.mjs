@@ -18,6 +18,10 @@ export async function harness(options = {}) {
   // Fake only the paid mail provider; native invitation and session routes stay real.
   const outboundService = async request => {
     options.observeOutbound?.(request)
+    if(options.webhookReceiver && new URL(request.url).origin===options.webhookReceiver){
+      const headers=Object.fromEntries([...request.headers].filter(([name])=>name==='content-type'||name.startsWith('x-lanyard-')))
+      return fetch(request.url,{method:request.method,headers,body:await request.arrayBuffer(),redirect:'manual'})
+    }
     if(new URL(request.url).hostname==='api.openai.com'&&options.modelOutbound)return options.modelOutbound(request)
     if(request.url==='https://api.sendgrid.com/v3/mail/send'){
       const message=await request.json()

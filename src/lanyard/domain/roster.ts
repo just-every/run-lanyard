@@ -6,6 +6,8 @@ import {localDate} from './settings'
 import {patternFit,weeklyMaximumConflicts} from './patterns'
 import {link,actorName,confirmations} from './history'
 import {offerLog,draftOpenShift} from './openshifts'
+import {queueSchedulePublication} from './webhook-events'
+import {siteOf} from './team'
 // Glove's prepare/approve split and Dial's occurrence fences: publication acts
 // on the exact draft and all conflicts are checked inside its state version.
 /** An AVAIL-001 unavailable block wins; else the effective pattern's blocks or dated windows cover the whole time (adjacent ones chain). */
@@ -58,8 +60,11 @@ export function roster(c:Context,name:string,p:Record<string,any>) {
   for(const old of c.s.rosters.filter(x=>x.week===r.week&&x.status==='published')){put(c,'rosters',{...old,status:'superseded'},old);for(const s of c.s.shifts.filter(s=>s.rosterId===old.id&&s.status==='published'))put(c,'shifts',{...s,status:'superseded'},s)}
   shifts.forEach((s,i)=>put(c,'shifts',{...s,status:'published',lineage:lines[i]},s))
   // COVER-002: the draft's position-only rows are posted as open shifts with it.
-  for(const o of c.s.openshifts.filter(o=>o.rosterId===r.id&&o.status==='draft'))put(c,'openshifts',{...o,order:'all',status:'open',postedBy:c.a.id,postedAt:c.now,...offerLog(c.s,{...o,order:'all'},c.now)},o)
-  return put(c,'rosters',{...r,status:'published',publishedBy:c.a.id,publishedByName:actorName(c),publishedAt:c.now,reason:text(p.reason,'reason',280,true)},r)
+  const openShifts=c.s.openshifts.filter(o=>o.rosterId===r.id&&o.status==='draft')
+  for(const o of openShifts)put(c,'openshifts',{...o,order:'all',status:'open',postedBy:c.a.id,postedAt:c.now,...offerLog(c.s,{...o,order:'all'},c.now)},o)
+  const published=put(c,'rosters',{...r,status:'published',publishedBy:c.a.id,publishedByName:actorName(c),publishedAt:c.now,reason:text(p.reason,'reason',280,true)},r)
+  queueSchedulePublication(c,published,new Set([...shifts,...openShifts].map(shift=>siteOf(c.s,shift))))
+  return published
  }
  if(name==='shift.confirm') {
   keys(p,['id','revision']);const r=get(c.s,'shifts',p.id);need(r.staffId===self(c.a),'Only your own shift',403);exact(r,p);need(r.status==='published','Shift is no longer published',409);return put(c,'shifts',{...r,confirmations:[...confirmations(r),{staffId:r.staffId,at:c.now}],confirmedAt:c.now,confirmedBy:c.a.id},r)
