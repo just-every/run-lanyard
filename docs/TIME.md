@@ -71,11 +71,13 @@ Owners configure phone, browser and shared-kiosk requirements in **People → Pu
 Photo-required native and kiosk captures use the encrypted offline queue. Reconciliation preserves their stills; a rejected or revoked capture sent for manager review omits image bytes and consent details. The owner can place a hold or explicitly erase only expired eligible images while keeping punch facts; nothing deletes automatically.
 
 
-### Native punch location API
+### Site geofences
 
-The native command API supports an initial geofence workflow. The owner explicitly saves a site circle with `geofence.save` and enrolls the clock device. With a site policy enabled, `clock.in` and `clock.out` accept a `location` object containing `latitude`, `longitude`, `accuracyMeters`, `observedAt`, `noticeSeen: true` and `consent: true`. An observation must be within one minute of the punch. A named `failure` may instead be `permission denied`, `unavailable` or `consent declined`, with no coordinates. Missing evidence keeps time with an exception. Standard phone controls do not yet request browser location; an enabled site therefore needs a native API client for coordinate capture.
+As the owner, open **Settings → Site geofences → Add a site geofence**. Choose a cafe, enter its center latitude and longitude, the radius and maximum location uncertainty in meters, and the retention period in days from the punch. Set **Punch location** to **On**, check the policy approval box, and save. Open the saved cafe in the same card to edit or turn off its policy. Earlier punches keep the policy used at capture.
 
-The employee and owner can read the captured evidence. The owner sees each event, accuracy and outside flag beside time; bulk approval skips any location exception. `location.review` adds a reason without rewriting the event. `location.hold` requires a reason to place or release a hold; `location.erase` requires explicit consent, expired retained-policy days and no hold. Erasure removes coordinates while preserving captured time, flags and review history, and advances the archive fence. Nothing tracks between punches or deletes automatically. These conservative defaults await contract policy approval; broader supervisor access and dedicated controls remain open.
+Enroll each clock device in **People → Web time clock** for the same cafe. The browser requests one position when an employee acknowledges the notice and consents at clock-in or clock-out. The reported position and its entire uncertainty circle must fit inside the radius for the punch to count as inside. If location is denied, unavailable or outside the radius, the punch stays on the timesheet with a named exception. The owner sees the event, accuracy and flag in **Time**. Bulk approval skips punches with location exceptions.
+
+The employee and owner can read captured coordinates. The native `location.review` command adds a reason without rewriting the event, and `location.hold` places or releases a hold with a reason. `location.erase` requires explicit consent, expired retention and no hold. Erasure removes coordinates while preserving captured time, flags and review history, and advances the archive fence. There is no tracking between punches or automatic erasure.
 
 
 ## Audit records

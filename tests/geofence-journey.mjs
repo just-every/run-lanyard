@@ -4,11 +4,11 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {harness} from './harness.mjs'
 const pin=r=>({id:r.id,revision:r.revision})
-export async function geofenceFixture(h){
+export async function geofenceFixture(h,savePolicy=policy=>h.cmd('geofence.save',policy)){
  const alex=await h.person('Alex'),ben=await h.person('Ben'),lead=await h.person('Lead','manager')
  for(const p of [alex,ben,lead])await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:p.role,active:true,site:'Ocean Beach',hourlyRate:'20.00'})
  const policy={site:'Ocean Beach',latitude:37.76,longitude:-122.5,radiusMeters:200,maxAccuracyMeters:50,retentionDays:30,enabled:true,consent:true}
- const rule=await h.cmd('geofence.save',policy)
+ const rule=await savePolicy(policy)
  const device=await h.send('/api/lanyard/command',{name:'clockbrowser.enroll',input:{site:policy.site,label:'Location phone',type:'phone'}},h.owner)
  assert.equal(device.status,200,device.text)
  const cookie=alex.cookie+'; '+device.cookie
@@ -80,10 +80,11 @@ export async function geofenceApi(h){
 export async function geofenceBrowser(){
  const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
  try{for(const width of [1440,390]){const h=await harness({secure:true}),context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true})
- try{const f=await geofenceFixture(h),page=await context.newPage()
- await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
+ try{const page=await context.newPage()
+ await h.finishSetup()
  await context.route('**/*',async route=>{const path=new URL(route.request().url()).pathname;if(path.startsWith('/fonts/')||path.startsWith('/brand/')||/\.(css|js)$/.test(path))try{return await route.fulfill({body:await readFile(join(process.cwd(),'public',path.slice(1))),contentType:path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':path.endsWith('.svg')?'image/svg+xml':'font/woff2'})}catch{}await route.continue()})
  const [name,...value]=h.owner.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
+ const f=await geofenceFixture(h,policy=>configureGeofence(h,page,policy))
  await page.goto(h.origin+'/app/time?week=2025-05-26',{waitUntil:'networkidle'})
  const review=page.locator('#approve .punch-locations');assert.match(await review.innerText(),/inside geofence/);assert.match(await review.innerText(),/out-of-zone punch/);assert.match(await review.innerText(),/accuracy 5 m/)
  await review.scrollIntoViewIfNeeded();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
@@ -95,6 +96,52 @@ export async function geofenceBrowser(){
  await page.goto(h.origin+'/app/agent',{waitUntil:'networkidle'});await page.getByText('Human command reference',{exact:true}).click();const command=page.locator('dt').filter({hasText:'geofence.save'});await command.scrollIntoViewIfNeeded();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(process.env.C37_SCREENS)await page.screenshot({path:join(process.env.C37_SCREENS,`location-command-reference-${width}.png`)})
  await locationCaptureBrowser(h,context,page,f,width)
  }finally{await context.close();await h.close()}}}finally{await browser.close()}
+}
+
+async function configureGeofence(h,page,policy){
+ await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+ const settings=page.locator('#site-geofences')
+ await settings.getByText('Add a site geofence',{exact:true}).click()
+ await settings.getByLabel('Cafe',{exact:true}).selectOption(policy.site)
+ await settings.getByLabel('Punch location',{exact:true}).selectOption('true')
+ for(const [label,value] of [
+  ['Latitude',policy.latitude],['Longitude',policy.longitude],
+  ['Clock-in radius (meters)',policy.radiusMeters],
+  ['Maximum location uncertainty (meters)',policy.maxAccuracyMeters],
+  ['Location retention (days from punch)',policy.retentionDays],
+ ])await settings.getByLabel(label,{exact:true}).fill(String(value))
+ const consent=settings.getByLabel('I approve this site’s punch location policy.')
+ const save=settings.getByRole('button',{name:'Save geofence'})
+ await consent.check()
+ await save.click()
+ assert.equal(await page.getByRole('status').filter({hasText:'Saved.'}).innerText(),'Saved.')
+ const original=(await h.state()).geofences.find(r=>r.site===policy.site)
+
+ await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+ await settings.getByText('Ocean Beach · On · 200 m · 30 days',{exact:true}).click()
+ assert.equal(await settings.getByLabel('Latitude',{exact:true}).inputValue(),'37.76')
+ assert.equal(await settings.getByLabel('Longitude',{exact:true}).inputValue(),'-122.5')
+ const changes=[
+  ['Clock-in radius (meters)',200,120],
+  ['Maximum location uncertainty (meters)',50,40],
+  ['Location retention (days from punch)',30,21],
+ ]
+ for(const [label,previous,value] of changes){
+  const field=settings.getByLabel(label,{exact:true})
+  assert.equal(await field.inputValue(),String(previous))
+  await field.fill(String(value))
+ }
+ assert.equal(await consent.isChecked(),false)
+ await consent.check()
+ await save.click()
+ assert.equal(await page.getByRole('status').filter({hasText:'Saved.'}).innerText(),'Saved.')
+ await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+ await settings.getByText('Ocean Beach · On · 120 m · 21 days',{exact:true}).click()
+ for(const [label,,value] of changes)assert.equal(await settings.getByLabel(label,{exact:true}).inputValue(),String(value))
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+ const edited=(await h.state()).geofences.find(r=>r.site===policy.site)
+ assert.deepEqual([edited.id,edited.revision,edited.radiusMeters,edited.maxAccuracyMeters,edited.retentionDays],[original.id,original.revision+1,120,40,21])
+ return edited
 }
 
 async function locationCaptureBrowser(h,context,page,f,width){
@@ -132,12 +179,19 @@ async function locationCaptureBrowser(h,context,page,f,width){
  const inside=await capture('Clock in');assert.deepEqual([inside.latitude,inside.longitude,inside.accuracyMeters,inside.consent],[37.76,-122.5,5,true])
  // Payable whole minutes require real elapsed time, as in the photo journey.
  await page.waitForTimeout(61000)
- await context.setGeolocation({latitude:37.76,longitude:-122.51,accuracy:5})
- const outside=await capture('Clock out');assert.equal(outside.longitude,-122.51)
+ // About 176 m from center, this punch is outside the edited 120 m radius.
+ await context.setGeolocation({latitude:37.76,longitude:-122.502,accuracy:5})
+ const outside=await capture('Clock out');assert.equal(outside.longitude,-122.502)
  let receipts=(await h.state()).georeceipts.filter(r=>r.staffId===f.alex.id&&![f.inside.locationReceiptId,f.outside.locationReceiptId].includes(r.id))
  assert.deepEqual(receipts.map(r=>r.status).sort(),['inside geofence','out-of-zone punch'].sort())
- await context.setGeolocation({latitude:37.76,longitude:-122.5,accuracy:100})
- assert.equal((await capture('Clock in')).accuracyMeters,100)
+ const outReceipt=receipts.find(r=>r.status==='out-of-zone punch')
+ assert.deepEqual([outReceipt.policyId,outReceipt.policyRevision,outReceipt.geofence.radiusMeters,outReceipt.geofence.maxAccuracyMeters,outReceipt.retentionDays],[f.rule.id,f.rule.revision,120,40,21])
+ await as(h.owner);await page.goto(h.origin+'/app/time',{waitUntil:'networkidle'})
+ const outsideReview=page.locator('#approve .punch-locations p').filter({hasText:`Location 37.76, ${outside.longitude} · accuracy 5 m`})
+ await outsideReview.getByText('Clock out · out-of-zone punch',{exact:true}).waitFor()
+ await as(f.alex.cookie);await page.goto(h.origin+'/app/time',{waitUntil:'networkidle'})
+ await context.setGeolocation({latitude:37.76,longitude:-122.5,accuracy:45})
+ assert.equal((await capture('Clock in')).accuracyMeters,45)
  await page.waitForTimeout(61000)
  await context.clearPermissions();const cdp=await context.newCDPSession(page),{targetInfo}=await cdp.send('Target.getTargetInfo')
  await cdp.send('Browser.setPermission',{permission:{name:'geolocation'},setting:'denied',origin:h.origin,browserContextId:targetInfo.browserContextId})

@@ -145,6 +145,14 @@ async function inputBody(request: Request): Promise<Record<string, unknown>> {
     for(const key of ['periodDays','cadenceDays'])if(key in input)input[key]=Number(input[key])
     input.consent=input.consent==='on'
   }
+  if(new URL(request.url).searchParams.get('name')==='geofence.save'){
+    for(const key of ['latitude','longitude','radiusMeters','maxAccuracyMeters','retentionDays']){
+      const value=params.get(key)?.trim()
+      if(value)input[key]=Number(value)
+    }
+    if(input.enabled==='true'||input.enabled==='false')input.enabled=input.enabled==='true'
+    input.consent=input.consent==='on'
+  }
   if ('active' in input) input.active = input.active === 'on' || input.active === 'true' || input.active === '1'
   return input
 }
