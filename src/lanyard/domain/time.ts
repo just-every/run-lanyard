@@ -28,7 +28,7 @@ export function approve(c:Context,submitted:Row) {
  if(old)need(old.status==='approved','Correction source changed',409)
  need(!c.s.holidaypay.some(p=>p.staffId===r.staffId&&p.minutes>0&&p.date>=localDate(r.start,c.s.timezone)&&p.date<=localDate(new Date(Date.parse(r.end)-1).toISOString(),c.s.timezone)),'Correct non-work holiday pay to zero before approving worked holiday time',409)
  const exported=c.s.claims.filter(cl=>cl.root_id===r.rootId).reduce((n,cl)=>n+cl.minutes,0)
- const clock=c.s.clocks.find(k=>k.id===r.clockId),shift=c.s.shifts.find(x=>x.id===clock?.shiftId),job=r.job??shift?.job??'',site=r.site??shift?.site??''
+ const clock=c.s.clocks.find(k=>k.id===r.clockId),shift=c.s.shifts.find(x=>x.id===clock?.shiftId),job=r.job??old?.job??shift?.job??'',site=r.site??shift?.site??''
  const plan=r.segmentPlan===undefined?segmentPlan(c.s,r.staffId,r,clock?.shiftId):r.segmentPlan,workSegments=reconcileSegments(c.s,r.staffId,r,plan)
  // A correction reprices changed minutes from its approved source, not today's wages.
  const retained=(basis:any,job:string,area?:string)=>{const source=old?.workSegments?.find((w:any)=>w.job===job&&w.area===area)?.rateBasis??old?.rateBasis;if(!source)return basis;const segments=basis.segments.map((p:any)=>{const original=source.segments.find((q:any)=>q.date===p.date)??source.segments.at(-1);return {...p,...original,minutes:p.minutes,date:p.date}});return {...basis,segments,costCents:segments.some((p:any)=>p.cents===null)?null:segments.reduce((n:number,p:any)=>n+Math.round(p.minutes*p.cents/60),0)}}

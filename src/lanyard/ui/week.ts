@@ -31,19 +31,23 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const waiting=(monday:string)=>rows(s,'shifts').some(x=>x.status==='published'&&open(x)&&mondayOf(dateKey(x.start,tz))===monday)
  const week=isMonday(q.get('week'))?q.get('week')!:focus&&manager(s)&&!waiting(thisWeek)&&waiting(addDays(thisWeek,7))?addDays(thisWeek,7):thisWeek
  const days=[0,1,2,3,4,5,6].map(i=>addDays(week,i)),sites=sitesOf(s)
- const site=siteOf(s,q,sites)
+ const asked=q.get('site'),home=staffOf(s,s.actor.staffId)?.site??''
+ const hasDefaultCafe=focus&&manager(s)&&(rows(s,'staff').some(p=>p.active&&!p.site)||rows(s,'forecasts').some(f=>!f.site&&f.week===week))
+ const defaultCafe=hasDefaultCafe&&(asked===''||asked!=='all'&&(!sites.length||!asked&&s.actor.role==='manager'&&!home))
+ const site=defaultCafe?'':siteOf(s,q,sites),scoped=Boolean(site)||defaultCafe
  const rosters=rows(s,'rosters').filter(r=>r.week===week),published=rosters.find(r=>r.status==='published'),draft=rosters.find(r=>r.status==='draft')
  const view:'published'|'draft'|null=q.get('view')==='draft'&&draft?'draft':published?'published':draft?'draft':null
  const roster=view==='draft'?draft:view==='published'?published:null
  const shifts=roster?rows(s,'shifts').filter(x=>x.rosterId===roster.id&&x.status===roster.status):[]
  const homeOf=(x:any)=>x.site||staffOf(s,x.staffId)?.site||''
- const here=(x:any)=>!site||homeOf(x)===site
+ const here=(x:any)=>!scoped||homeOf(x)===site
  const dayOf=(x:any)=>days.indexOf(dateKey(x.start,tz))
  // A shift someone called out of and a manager has covered stays visible in their row as a ghost.
  const ghosts=shifts.filter(x=>x.callout?.coveredBy&&x.callout.staffId)
  const callouts=shifts.filter(x=>open(x)&&here(x))
  const accepted=rows(s,'offers').filter(o=>o.status==='accepted'&&callouts.some(x=>x.id===o.shiftId))
- const members=rows(s,'staff').filter(p=>(p.active&&(!site||p.site===site))||shifts.some(x=>x.staffId===p.id&&here(x)&&(!site||p.site===site)))
+ const atHome=(p:any)=>!scoped||(p.site??'')===site
+ const members=rows(s,'staff').filter(p=>atHome(p)&&(p.active||shifts.some(x=>x.staffId===p.id&&here(x))))
  const guests=rows(s,'staff').filter(p=>!members.includes(p)&&(shifts.some(x=>x.staffId===p.id&&here(x))||accepted.some(o=>o.staffId===p.id)))
  // The people an open call-out names (the caller, the qualified, and the two the shortlist names as left out) stay in view.
  // So do the caller and the cover of a call-out decided this week, so the decision stays on screen.
@@ -71,7 +75,7 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const laborMinutes=days.map((_,i)=>atSite.filter(x=>dayOf(x)===i).reduce((n,x)=>n+x.minutes,0))
  const unrated=new Set(atSite.filter(x=>basis(x)?basis(x).costCents===null:typeof staffOf(s,x.staffId)?.hourlyRateCents!=='number').map(x=>x.staffId)).size
  const people=new Set(shifts.map(x=>x.staffId)),confirmed=[...people].filter(id=>shifts.filter(x=>x.staffId===id).every(x=>x.confirmedAt)).length
- const headcount=rows(s,'staff').filter(p=>p.active&&(!site||p.site===site)).length
- return {tz,today,week,days,sites,site,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
+ const headcount=rows(s,'staff').filter(p=>p.active&&atHome(p)).length
+ return {tz,today,week,days,sites,site,hasDefaultCafe,defaultCafe,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
 }
 export type Week=ReturnType<typeof weekModel>

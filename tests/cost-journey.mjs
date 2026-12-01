@@ -218,6 +218,19 @@ async function overrunApi(){
   const defaultReview=await h.cmd('cost.overrun.review',{week,site:'',basis:defaultOverrun.basis,reason:'Covered an extra service'},defaultManager.cookie)
   assert.ok((await h.state(defaultManager.cookie)).events.some(e=>e.entityId===defaultReview.id))
   for(const p of [manager,foreign,worker])assert.equal((await h.state(p.cookie)).events.some(e=>e.entityId===defaultReview.id),false)
+  const landing=await h.send(`/app?week=${week}`,undefined,defaultManager.cookie)
+  assert.equal(landing.status,200)
+  assert.match(landing.text,/Labor cost · Default cafe/)
+  assert.match(landing.text,/Covered an extra service/)
+  const east=await h.send(`/app/schedule?week=${week}&site=East`,undefined,h.owner)
+  assert.match(east.text,/href="\/app\/schedule\?[^" ]*site="[^>]*>Default cafe<\/a>/)
+  const defaultSchedule=await h.send(`/app/schedule?week=${week}&site=`,undefined,h.owner)
+  assert.equal(defaultSchedule.status,200)
+  assert.match(defaultSchedule.text,/Labor cost · Default cafe/)
+  assert.match(defaultSchedule.text,/Covered an extra service/)
+  assert.doesNotMatch(defaultSchedule.text,/Labor cost · East/)
+  const foreignSchedule=await h.send(`/app/schedule?week=${week}&site=`,undefined,foreign.cookie)
+  assert.doesNotMatch(foreignSchedule.text,/Covered an extra service|Worked budget overruns/)
  }finally{await h.close()}
 }
 
@@ -232,7 +245,7 @@ export async function costBrowser(width=1440){
    await h.cmd('payroll.input.save',{staffId:f.alex.id,date:f.week,kind:'PTO',minutes:120,amountCents:4000,reference:'synthetic-lanyard-20',reason:'Approved paid hours for cost review'})
    const page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message))
    const shot=async label=>{await iconTooltips(page);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(process.env.COST_SCREENS){await mkdir(process.env.COST_SCREENS,{recursive:true});await page.screenshot({path:join(process.env.COST_SCREENS,`${label}-${width}.png`)})}}
-   await page.goto(h.origin+`/app/schedule?site=East&week=${f.week}`,{waitUntil:'networkidle'})
+   await page.goto(h.origin+`/app?site=East&week=${f.week}`,{waitUntil:'networkidle'})
    const card=page.locator('#labor-cost');assert.match(await card.innerText(),/Worked estimate/);assert.match(await card.innerText(),/\$1,116\.38/);assert.match(await card.innerText(),/Approved paid non-work: 2\.0 hours/);assert.match(await card.innerText(),/\$1,162\.38/)
    const overruns=card.getByRole('region',{name:'Worked budget overruns'})
    const daily=overruns.getByRole('listitem').filter({hasText:'Barista · Daily cap'})

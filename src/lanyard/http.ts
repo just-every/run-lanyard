@@ -214,7 +214,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       if (pages.has(path)) {
         const view:any=await state(request,env,who)
         if(path==='/app/calendar'&&who.staffId)view.calendar=await calendarStatus(env,who)
-        if(path==='/app/schedule'&&!custom&&['owner','manager'].includes(who.role)) {
+        if((path==='/app'||path==='/app/schedule')&&!custom&&['owner','manager'].includes(view.actor.role)) {
           const w=weekModel(view,Date.now(),url.searchParams,true)
           const site=who.role==='manager'?view.staff.find((p:any)=>p.id===view.actor.staffId)?.site??'':w.site
           const weeks=Number(url.searchParams.get('fairWeeks')??8),fairness=await fairnessRead(env.DB,who,w.week,site,weeks)
@@ -222,7 +222,8 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           if(url.searchParams.has('fairCompare'))try{comparison=await fairnessCompare(env.DB,who,w.week,site,weeks)}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandGenerate'))try{generation=await demandGenerationRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandCompare'))try{demandComparison=await demandComparisonRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
-          return renderApp(view,path+url.search,{error:comparisonError,result:{demandComparison,generation,fairness,fairnessCompare:comparison,cost:url.searchParams.get('site')==='all'?undefined:await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')}})
+          const cost=url.searchParams.get('site')!=='all'&&w.site===site?await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft'):undefined
+          return renderApp(view,path+url.search,{error:comparisonError,result:{demandComparison,generation,fairness,fairnessCompare:comparison,cost}})
         }
         return renderApp(view,path+url.search)
       }
@@ -345,10 +346,10 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       if(url.searchParams.get('name')==='cost.overrun.review'){
         const view:any=await state(request,env,who),target=new URL(back,url.origin),q=target.searchParams
         let cost
-        if(['owner','manager'].includes(view.actor.role)&&target.pathname==='/app/schedule'&&q.get('site')!=='all'){
+        if(['owner','manager'].includes(view.actor.role)&&(target.pathname==='/app'||target.pathname==='/app/schedule')&&q.get('site')!=='all'){
           const w=weekModel(view,Date.now(),q,true)
           const site=who.role==='manager'?view.staff.find((p:any)=>p.id===view.actor.staffId)?.site??'':w.site
-          cost=await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')
+          if(w.site===site)cost=await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')
         }
         const page=await renderApp(view,back,{error:message,result:{cost}})
         return new Response(page.body,{status,headers:page.headers})
