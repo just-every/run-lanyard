@@ -11,7 +11,7 @@ import {checkClockIn} from './clockrules'
 import {mealAtClockOut} from './mealrules'
 import {roundAtCapture,roundAtApproval} from './rounding'
 import {provisional} from './closerules'
-import {cutoffCaseFor} from './cutoff-followup'
+import {cutoffCaseFor,cutoffEligibility} from './cutoff-followup'
 import {checkNetwork,siteByNetwork} from './clocknets'
 import {siteOf} from './team'
 import {answer,attach} from './questions'
@@ -103,6 +103,8 @@ export function time(c:Context,name:string,p:Record<string,any>) {
    attach(c,asked.injuries,clock.id);c.entity=clock.id;return clock
   }
   need(open,'No open clock to stop',409);need(!open.breaks?.some((b:any)=>!b.end),'End your break before clocking out',409)
+  const followup=cutoffCaseFor(c.s,open.id)
+  if(followup)need(at<cutoffEligibility(c.s,open,followup),'Answer your missed clock-out follow-up in Time',409)
   // TIME-007: a clock-out captured after the provisional close cannot end the punch; its end is confirmed or corrected instead.
   need(!provisional(c.s,open,at),'Your clock was provisionally closed; confirm or correct your end time',409)
   need((open.transfers??[]).every((t:any)=>at>t.at),'Clock-out follows your last job change',409)

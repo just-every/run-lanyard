@@ -32,7 +32,7 @@ The entry becomes submitted and still needs approval. Worked time cannot end in 
 
 In **Settings → Payroll cutoffs**, the owner reviews the cutoff for an open pay period and selects an approved export template. Every 15 minutes, Lanyard checks for missed clock-outs before that deadline. It uses the cafe's forgotten clock-out rule. Without a cafe rule, it waits 15 minutes after the scheduled end, up to 12 hours from clock-in. For an unscheduled punch it waits 12 hours.
 
-The employee sees the private English and Spanish prompt in **Time**. Enter the actual end time and the minutes of unpaid break you took, confirm the facts, and send them for approval. A manager reviews the reply under **To approve** and can return it for clarification. The case stays open until an authorized manager approves the current reply. An employee can still answer a prompt after the cutoff.
+The employee opens the private English and Spanish prompt from the **Activity inbox** or directly in **Time**. Enter the actual end time and the minutes of unpaid break you took, confirm the facts, and send them for approval. A manager reviews the reply under **To approve** and can return it for clarification. The case stays open until an authorized manager approves the current reply. An employee can still answer a prompt after the cutoff. If an offline clock-out captured before the grace deadline syncs first, Lanyard keeps the original capture and sends it for manager approval.
 
 ## Clock-in rules
 
