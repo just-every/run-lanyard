@@ -28,6 +28,12 @@ A manager or the owner opens **Time**, then **Record worked time**. Choose the p
 
 The entry becomes submitted and still needs approval. Worked time cannot end in the future or overlap another current submitted or approved entry for the same person.
 
+## Reply to a missed clock-out before payroll
+
+In **Settings → Payroll cutoffs**, the owner reviews the cutoff for an open pay period and selects an approved export template. Every 15 minutes, Lanyard checks for missed clock-outs before that deadline. It uses the cafe's forgotten clock-out rule. Without a cafe rule, it waits 15 minutes after the scheduled end, up to 12 hours from clock-in. For an unscheduled punch it waits 12 hours.
+
+The employee sees the private English and Spanish prompt in **Time**. Enter the actual end time and the minutes of unpaid break you took, confirm the facts, and send them for approval. A manager reviews the reply under **To approve** and can return it for clarification. The case stays open until an authorized manager approves the current reply. An employee can still answer a prompt after the cutoff.
+
 ## Clock-in rules
 
 The owner sets **Clock-in rules** in **People**, per cafe and optionally per position (a position's rule replaces its cafe's). **Early clock-in** allows any time, refuses a clock-in before the window (the phone shows when clock-in opens) or accepts it and flags it for approval. **Clock-in without a shift** is allowed, accepted pending approval (flagged) or refused. A clock-in belongs to the shift in progress, else the next published shift starting within 12 hours; with none it is unscheduled. Flagged time keeps the captured clock times, shows **Flagged** in **To approve**, and is paid only after a manager approves it on its own.

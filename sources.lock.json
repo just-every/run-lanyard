@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "e6fed1bb74b24b0344ec0993350f1e5dd6f3cadb9d66504dfd757c47a84fa58f",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "d9684174f67710e2f1d21d5f866e1656bcd912874e23653770ba6795bac60127",
       "executable": false
     },
     "DEMO.md": {
@@ -462,7 +462,7 @@
       "executable": false
     },
     "docs/TIME.md": {
-      "sha256": "1698eecdcce1e6cf24d4006318154e70d0ac58843e5c782b74ef67f23a32a127",
+      "sha256": "8cffce6a16a786691a8de49857dc520ae3b13d7144018b72fcf3ca5246b0bb15",
       "executable": false
     },
     "docs/WORKFORCE.md": {
