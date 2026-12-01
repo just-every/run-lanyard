@@ -51,6 +51,7 @@ export function templateSnapshot(c:Context,id:unknown){
 export function templateMappingIssues(t:Row,lines:any[]) {
  const issues:{kind:string;key:string;staffId:string;timeId?:string;message:string}[]=[]
  const add=(kind:string,key:string,l:any,message:string)=>{if(!issues.some(x=>x.kind===kind&&x.key===key))issues.push({kind,key,staffId:l.staffId,timeId:l.timeId,message})}
+ const columns=new Set(t.columns.map((col:any)=>col.field))
  for(const l of lines){
   const e=own(t.employees,l.staffId),code=l.earningCode??l.payCode??'regular',job=l.job??l.rateBasis?.job??'',site=l.site??l.rateBasis?.site??''
   if(!e)add('employee',l.staffId,l,'Unmapped employee; update the template')
@@ -58,6 +59,11 @@ export function templateMappingIssues(t:Row,lines:any[]) {
   if(!own(t.codes,code))add('code',code,l,`Unmapped earning code: ${code}`)
   if(job&&!own(t.jobs,job))add('job',job,l,'Unmapped job; update the template')
   if(site&&!own(t.locations,site)&&t.format!=='iif')add('location',site,l,'Unmapped location; update the template')
+  if(l.weightedOvertime){
+   if(!columns.has('amount'))add('amount',code,l,'Mixed-rate overtime needs an Amount column to export the weekly premium')
+   if(!columns.has('employee')||!columns.has('code'))add('columns',code,l,'Mixed-rate overtime needs Employee and Earning code columns to identify the weekly premium')
+   if(Object.entries(t.codes).some(([source,mapped])=>source!==code&&mapped===own(t.codes,code)))add('code',code,l,'Map the weekly overtime premium to its own provider earning code')
+  }
  }
  return issues
 }
@@ -65,7 +71,8 @@ function escaped(v:any,delimiter:string,numeric=false){
  let value=String(v??'');if(!numeric&&/^[\s]*[=+\-@\t\r]/.test(value))value="'"+value
  return value.includes(delimiter)||/["\r\n]/.test(value)?'"'+value.replaceAll('"','""')+'"':value
 }
-/** Separate workflows and retained rates never collapse into a blended amount.
+/** Straight-time earnings retain their job rates; a weighted weekly premium
+ * carries only additional pay.
  * Contractor exports support worked regular time only; no tax treatment is applied. */
 function mappedTable(c:Context,lines:any[],t:Row){
  const groups=new Map<string,any>()
@@ -89,7 +96,7 @@ function mappedTable(c:Context,lines:any[],t:Row){
   need(!columns.includes('amount')||amount!==null,'Missing retained earnings amount',409)
   const time=(v:string)=>t.timeFormat==='utc-minute'?v.slice(0,16).replace('T',' '):t.timeFormat==='utc-time'?v.slice(11,19):v
   const r={periodId:l.periodId??'',week:l.week??'',rateCents:l.rateCents??'',multiplier:l.multiplier??'',employee:employee.id,workflow:employee.workflow,code,date:formatted,start:time(l.sourceStart??l.start),end:time(l.sourceEnd??l.end),minutes:l.minutes,amount,job:mappedJob,location:mappedLocation,timeId:l.timeId,revision:l.revision}
-  const key=canonical([r.employee,r.workflow,sourceCode,...t.groupBy.map((k:string)=>k==='date'?date:r[k as keyof typeof r]),...columns.filter((k:string)=>!['minutes','hours','amount'].includes(k)).map((k:string)=>r[k as keyof typeof r])])
+  const key=canonical([r.employee,r.workflow,sourceCode,l.weightedOvertime?r.week:null,...t.groupBy.map((k:string)=>k==='date'?date:r[k as keyof typeof r]),...columns.filter((k:string)=>!['minutes','hours','amount'].includes(k)).map((k:string)=>r[k as keyof typeof r])])
   const prior=groups.get(key);if(prior){prior.minutes+=r.minutes;prior.amount=prior.amount===null||r.amount===null?null:prior.amount+r.amount}else groups.set(key,r)
  }
  const rows=[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,r])=>r)
@@ -97,7 +104,10 @@ function mappedTable(c:Context,lines:any[],t:Row){
  return {headers:t.columns.map((x:any)=>x.header),fields:t.columns.map((x:any)=>x.field),rows:rows.map(r=>t.columns.map((x:any)=>x.field==='hours'?(r.minutes/60).toFixed(t.decimals):x.field==='amount'?(r.amount/100).toFixed(2):r[x.field]))}
 }
 export function mappedFile(c:Context,lines:any[],t:Row){
- if(t.format==='iif')return iifFile(c,lines,t)
+ if(t.format==='iif'){
+  need(!lines.some(l=>l.weightedOvertime),'QuickBooks IIF time exports cannot carry the mixed-rate weekly overtime amount',409)
+  return iifFile(c,lines,t)
+ }
  const table=mappedTable(c,lines,t)
  const render=(row:any[],header=false)=>row.map((value,i)=>escaped(value,t.delimiter,t.format==='xlsx'||!header&&['minutes','hours','amount','revision','rateCents','multiplier'].includes(table.fields[i]))).join(t.delimiter)
  return (t.header?render(table.headers,true)+'\r\n':'')+table.rows.map(row=>render(row)).join('\r\n')+'\r\n'

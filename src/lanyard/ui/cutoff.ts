@@ -14,7 +14,7 @@ function mappingSettings(s:any,t:any){
  if(t.preset)return ''
  const issues=rows(s,'cutoffReports').flatMap(r=>r.configuration?.templateId===t.id?r.issues.filter((i:any)=>i.kind==='mapping'):[])
  const staff=rows(s,'staff').filter(p=>p.active||Object.hasOwn(t.employees,p.id))
- const codeKeys=[...new Set(['regular',...Object.keys(t.codes),...issues.filter((i:any)=>i.message.startsWith('Unmapped earning code: ')).map((i:any)=>i.message.slice('Unmapped earning code: '.length))])]
+ const codeKeys=[...new Set(['regular',...(t.classification==='policy'&&t.columns.some((col:any)=>col.field==='amount')?['weekly overtime premium']:[]),...Object.keys(t.codes),...issues.filter((i:any)=>i.message.startsWith('Unmapped earning code: ')).map((i:any)=>i.message.slice('Unmapped earning code: '.length))])]
  const segments=rows(s,'timesheets').flatMap(t=>t.workSegments?.length?t.workSegments:[t])
  const jobKeys=[...new Set([...Object.keys(t.jobs),...rows(s,'jobs').map(j=>j.id),...segments.map(t=>t.job??'').filter(Boolean)])]
  const sites=[...new Set([...Object.keys(t.locations),...rows(s,'staff').map(p=>p.site??''),...segments.map(t=>t.site??'')])].filter(Boolean)

@@ -13,7 +13,7 @@ import {holidayLines,nonWorkLines} from './holiday-pay'
 import {priced} from './workforce'
 import {regularLines} from './segmentpay'
 import {provisional} from './closerules'
-import {overtimeInputs} from './payschedules'
+import {overtimeInputs,payPieces,weightedOvertimeWeeks,workweek} from './payschedules'
 import {heldByPeriod} from './periods'
 import {payrollTimesheets} from './payroll-selection'
 function cell(value:unknown,numeric=false) { let s=String(value??'');if(!numeric&&/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s }
@@ -46,14 +46,24 @@ export async function payroll(c:Context,name:string,p:Record<string,any>) {
   if(ids)for(const id of ids)need(selected.some(t=>t.id===id),unclaimed.some(t=>t.id===id)?'Selected time is in an open pay period; lock the period first':'Selected time is not approved or is already exported',409)
   // TIME-007: a provisionally closed punch is never exported; it is listed as held until confirmed or corrected and approved.
   const held=[...c.s.clocks.filter(k=>provisional(c.s,k,c.now)).map(k=>({clockId:k.id,staffId:k.staffId,start:k.start,reason:'provisional close'})),...unclaimed.filter(t=>heldByPeriod(c.s,t)).map(t=>({timeId:t.id,staffId:t.staffId,start:t.start,reason:'pay period open'}))]
-  const nonwork=[...(c.a.role==='owner'?sickLines(c):[]),...nonWorkLines(c),...arrivalLines(c),...(exportTemplate?[...payrollInputLines(c),...makeUpLines(c)]:[])],adjustments=await overtimeInputs(c)
+  const nonwork=[...(c.a.role==='owner'?sickLines(c):[]),...nonWorkLines(c),...arrivalLines(c),...(exportTemplate?[...payrollInputLines(c),...makeUpLines(c)]:[])]
+  let adjustments=await overtimeInputs(c)
+  if(exportTemplate?.classification==='policy'){
+   // Only the selected workweeks have their premiums included in classified pay.
+   const weeks=new Set(selected.flatMap(t=>payPieces(c.s,t).map(p=>t.staffId+'|'+workweek(c.s,t.staffId,p.date))))
+   adjustments=adjustments.filter(l=>weeks.has(l.overtimeKey))
+  }
   for(const l of adjustments)need(staff(c,l.staffId).payroll_id,'Set the staff payroll ID first',409)
   need((selected.length>0||adjustments.length>0||nonwork.length>0)&&selected.length<=500,`No approved unexported time, or too many entries${held.length?`; ${held.length} provisionally closed punch${held.length===1?'':'es'} held until confirmed`:''}`,409)
   const lines=selected.flatMap((t:Row)=>{const person=staff(c,t.staffId);need(person.payroll_id,'Set the staff payroll ID first',409);const base={timeId:t.id,revision:t.revision,site:siteOf(c.s,t),staffId:t.staffId,payrollId:person.payroll_id,start:t.start,end:t.end,sourceStart:t.start,sourceEnd:t.end,corrects:t.corrects,rootId:t.rootId,rateBasis:priced(c.s,t.staffId,t)};return [...regularLines(c,t,base),...breakPremiumLines(c,t,base),...holidayLines(c,t,base),...premiumLines(c,t,base),...differentialLines(c,t,base)]})
   for(const l of nonwork)need(l.payrollId,'Set the staff payroll ID first',409)
   lines.push(...adjustments,...nonwork)
   const classificationLines=exportTemplate?.classification==='policy'?classifiedLines(c,lines,exportTemplate):undefined
-  if(!classificationLines)need(!lines.some((l:any)=>!l.payCode&&c.s.batches.some(b=>['exported','acknowledged'].includes(b.status)&&(b.classificationLines??[]).some((x:any)=>x.classifiedWorked&&x.rootId===l.rootId))),'Use a policy-classified template for corrections to classified payroll',409)
+  if(!classificationLines){
+   const mixedWeeks=weightedOvertimeWeeks(c.s.batches)
+   need(!mixedWeeks.size||!selected.some(t=>payPieces(c.s,t).some(p=>mixedWeeks.has(t.staffId+'|'+workweek(c.s,t.staffId,p.date)))),'Use a policy-classified template for time in an exported mixed-rate workweek',409)
+   need(!lines.some((l:any)=>!l.payCode&&c.s.batches.some(b=>['exported','acknowledged'].includes(b.status)&&(b.classificationLines??[]).some((x:any)=>x.classifiedWorked&&x.rootId===l.rootId))),'Use a policy-classified template for corrections to classified payroll',409)
+  }
   const r=put(c,'batches',{status:'draft',lines,held,...(exportTemplate?{exportTemplate}:{}),...(classificationLines?{classificationLines}:{}),...(exportTemplate?.format==='xlsx'?{fileBase64:mappedWorkbook(c,classificationLines??lines,exportTemplate)}:{}),csvPreview:exportTemplate?mappedFile(c,classificationLines??lines,exportTemplate):csv(lines),preparedBy:c.a.id,preparedAt:c.now})
   return {...r,approvalRequired:'payroll.export',approval:{id:r.id,revision:r.revision}}
  }

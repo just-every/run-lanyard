@@ -161,11 +161,28 @@ new overtime classification. `classification: "policy"` uses the retained
 overtime-core policy after a complete, approved workweek closes. It preserves
 work-area and clock-transfer job rates, source revisions, period identity and
 policy references. Single-rate employee time splits into regular, overtime and
-double time. Supported `1099` output contains regular worked time only, with no
-employee overtime or tax treatment. Mixed-rate overtime and conversion of prior
-hours-only exports or legacy overtime premiums are refused; their applied
-provider treatment must be reconciled first. Corrections to classified work
-must continue through a policy-classified template.
+double time. For a mixed-rate W-2 week with federal weekly overtime, every
+worked minute earns straight time at its retained job rate. The template adds
+one **weekly overtime premium** line for half the workweek's weighted-average
+hourly rate times the hours over 40. Map the premium to its own provider earning
+code and include `employee`, `code` and `amount` columns. The premium carries
+zero worked minutes, so the file counts each hour once. Include all unexported
+time and corrections from that week in the batch. For a scheduled pay group,
+the workweek-end period receives the premium. When that period is closed, the
+next locked period receives the signed premium adjustment.
+
+Corrections export the signed differences in straight-time earnings and the
+weekly premium, including a full reversal when corrected time falls to 40 hours
+or less. Use a policy-classified template for late time in that same workweek.
+The retained batch records the premium's time revisions, rates and policy
+references. The file carries the template's selected columns. Confirm that the
+provider imports signed dollar-only lines and keeps the identifiers you map.
+
+Mixed-rate weeks with daily overtime, double time, differentials or tip credits
+require separate regular-rate review. IIF carries time only. Earlier hours-only
+exports or legacy overtime premiums require reconciliation before conversion.
+Corrections to classified work must continue through a policy-classified
+template. Supported `1099` output contains regular worked time only.
 
 The owner can record an employer-approved non-work source with
 `payroll.input.save`: `staffId`, `date`, `kind` (`PTO` or `tips`), `minutes`,
