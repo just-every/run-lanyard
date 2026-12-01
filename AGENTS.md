@@ -30,6 +30,11 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 Read README.md and ACCEPTANCE.md. This is package mode: use the exact pinned
 @runeditrun/rer and its exports. Do not add vendored CLI copies.
 
+For a business adaptation, start with [docs/ADAPTING.md](docs/ADAPTING.md).
+It names the file and settings entry points and links to a runnable example.
+For failed automatic Node or pnpm acquisition, use the pinned recovery commands
+in [RUN-LOCALLY.md](RUN-LOCALLY.md#recover-a-tool-download).
+
 For a real owner installation: `rer install`, `rer setup --owner-email EMAIL`,
 then `rer dev`. Local email stays in the development outbox. Stop dev before
 build, verification or archive transfer. `rer export --output exports/data.rer`
@@ -52,6 +57,12 @@ is over 36. Use nice -n 15 and at most two workers, one heavy job at a time.
 Stop only processes you started. Never read ~/.env or print secrets.
 Keep research outside this public repository. Run Base's publication scan
 on the exact tree before every public push; no exclusions or force pushes.
+The pinned package ships the scanner at
+`node_modules/@runeditrun/rer/scripts/publish-check.mjs`. Run it with `--repo`
+pointing at a clean copy of the tree, `--ref HEAD`, and `--public-base
+https://github.com/just-every/run-lanyard.git#main`. It also needs pinned
+Gitleaks and GitHub repository-visibility access. Treat `INCOMPLETE` as a
+partial result and report the missing check.
 
 ## Contract documents
 

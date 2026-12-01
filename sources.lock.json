@@ -358,7 +358,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "4b02617246dad0e93fa3ed0eda13af95fcae03740f09d4a7239df2adf7e93b52",
+      "sha256": "1f0228ffc7130075631368b1f38a5f0f85a871b4572cc35ea40c9591118b934c",
       "executable": false
     },
     "base-copies.json": {
@@ -399,6 +399,10 @@
     },
     "docs/ACCESS-CHAT-KIOSK.md": {
       "sha256": "166621dcddce1d3e7142b584fe683e9e6dbf2dfe0244e5004295cf7fd52f88c3",
+      "executable": false
+    },
+    "docs/ADAPTING.md": {
+      "sha256": "88a6968317ba008db9f83466b56a7c5a28584bfa89959115fe2cb792c47f4c47",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -471,6 +475,26 @@
     },
     "edition.json": {
       "sha256": "81dda4ea0abcadf963f00b2c3f559f34dc55da18fe3e05c3e11eee24268b15dd",
+      "executable": false
+    },
+    "examples/juniper-legal/branding.json": {
+      "sha256": "48dbf238f6ff36fde5cedca837d0d6bf0f929dd7027ee1a829967d95a414539a",
+      "executable": false
+    },
+    "examples/juniper-legal/clock-rule.json": {
+      "sha256": "19e2cc4d0649157bcfb193116058b694ac77d41e0003ccdce6a75d8b9b84008b",
+      "executable": false
+    },
+    "examples/juniper-legal/example.test.mjs": {
+      "sha256": "b9fbdc1784f7c497d991edb52fe11a0f38bb458e5cc70bcd1a2d32f0352975d3",
+      "executable": false
+    },
+    "examples/juniper-legal/logbook.config.json": {
+      "sha256": "bc7803853ec56013cce24fceabdd69c47bd1942f0d089a93908fccbccb84504f",
+      "executable": false
+    },
+    "examples/juniper-legal/README.md": {
+      "sha256": "67da121bfe57798fbe5a514b9cce19ee9270cdf338864d96bcfc747eac396066",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -678,7 +702,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "21d72fa05bab53cc84ab24143f632256c90af8dfffa157fee2e6f3e8296789e1",
+      "sha256": "f44743d84551a77aa51cd2fbf25b8db54e43145b366258b1b3ddc420b5826dfa",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -734,7 +758,7 @@
       "executable": false
     },
     "public/fonts/fonts.css": {
-      "sha256": "472504880c2ce459735a5bf66f1001d75998892b178ca4eedbf7db601411dd29",
+      "sha256": "2fc3aec77a898b0cb77c309cc7097a40e74372bac498ab827abe6a1270c162b1",
       "executable": false
     },
     "public/fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2": {
@@ -814,7 +838,7 @@
       "executable": false
     },
     "public/rer-theme.css": {
-      "sha256": "8580f38e5aea132c71b5b2fbf135e31baa7774cfe72b8e59cdcdb3a47ce5f169",
+      "sha256": "a0de4cf4f946c2fb07b1066ad52032c478ff8b022d92c402abb25ce56b4412b2",
       "executable": false
     },
     "public/schedule-editor.js": {
@@ -946,7 +970,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f147c3ad27a7492baa215a29603c0151ec128f2498f160d29ddb814ef9b4f55a",
+      "sha256": "f28ed10496e39cfca88bf3c48369e079fdf03c81534079b8422c02264c6aadce",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -982,7 +1006,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "165055d8ff65fb96da342003e43bcd5cf6da24b7a2ac4e47e979be7c69e10a27",
+      "sha256": "26dec502cf1a212a9a085dc8a75ee9a681c1a58c0f62339f9b3d2db3471cd48e",
       "executable": false
     },
     "scripts/build-agent-history.mjs": {
@@ -1330,7 +1354,7 @@
       "executable": false
     },
     "src/branding.json": {
-      "sha256": "0fa82f30bf3828e0fbbe387d8d345007f75bf6df4a0d4996a98e8e1332bcb385",
+      "sha256": "5ef9ad0946ae5735e38d278071034bcb52aa8b158983a541126aea5471315b01",
       "executable": false
     },
     "src/client.tsx": {
@@ -1614,7 +1638,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "72ec3427fd188cff4c613af02185e1025c81b21ff6ecc55327d82fafc5567e4f",
+      "sha256": "c2bceb8505d2f01ac4557fad36e34d788b7af3c3a43c58bb690390678a542acd",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -1654,7 +1678,7 @@
       "executable": false
     },
     "src/lanyard/domain/logbook.ts": {
-      "sha256": "5398ab771e75b1450e8ed4afc1b88146c64e685bde37d3a4ac1b94d9da7ff79e",
+      "sha256": "809cee1f8dd2ed5824f422390ec176af123ab683eaca0f1567731cdd1c93bb3d",
       "executable": false
     },
     "src/lanyard/domain/logfiles.ts": {
@@ -1993,6 +2017,14 @@
       "sha256": "4a318aafd53baf74439cc6132a5e56e4320c31f2839636e66f3dad35e19b20ca",
       "executable": false
     },
+    "src/lanyard/logbook-config.ts": {
+      "sha256": "e7b804ec5ba61a08bd0a7343f10052c8197216bbc9e8b5a78a3b89464695b185",
+      "executable": false
+    },
+    "src/lanyard/logbook.config.json": {
+      "sha256": "10da3e61ffb5d096b0970e0278955c9d15e963884b0a6f5c3c8222e77595ea41",
+      "executable": false
+    },
     "src/lanyard/movein/csv.ts": {
       "sha256": "3c183ade4f78a85850f895197bdd14ba9e0b96e86501d37b5c4209b2803c2e1c",
       "executable": false
@@ -2114,7 +2146,7 @@
       "executable": false
     },
     "src/lanyard/ui/commands.ts": {
-      "sha256": "b8330c7941274159974137a4c0fd14aea26178a4fefce30292fad702c85ea296",
+      "sha256": "47ff02c9cff3773d331912bf2432697575c5df401ff63b96e1a0eed1991dd60e",
       "executable": false
     },
     "src/lanyard/ui/contacts.ts": {
@@ -2182,7 +2214,7 @@
       "executable": false
     },
     "src/lanyard/ui/index.ts": {
-      "sha256": "90f8c0626a874954a7f74f48dac9b9173e18d448666354bb327baf59c089d353",
+      "sha256": "e718113e804915b17dc992f0af03c12528ed4afcfef1cf4e5c8fb904803e94e7",
       "executable": false
     },
     "src/lanyard/ui/intervals.ts": {
@@ -2194,7 +2226,7 @@
       "executable": false
     },
     "src/lanyard/ui/kiosk.ts": {
-      "sha256": "e521d3463c3867dda2c53a39ee78b377f47eda135eee3c39205b830acb10e1c3",
+      "sha256": "27704f9f90d06481574ffbd930c54b31c83f49773d7252e33fe2a2c20d80c1ea",
       "executable": false
     },
     "src/lanyard/ui/labor-cost.ts": {
@@ -2214,7 +2246,7 @@
       "executable": false
     },
     "src/lanyard/ui/logbook.ts": {
-      "sha256": "f4c0665630dd4dbcb99bb89d4aa1d926878766e02c7e7d31c89de5de0bc15672",
+      "sha256": "6b8f328a5158f5f85780ed9bde13e4854b21b9b3a35065ae393da2943628fc6e",
       "executable": false
     },
     "src/lanyard/ui/mealrules.ts": {
@@ -2350,7 +2382,7 @@
       "executable": false
     },
     "src/lanyard/ui/shell.ts": {
-      "sha256": "bc2f8a590205544c27acd8ad49027c942177de07c4840cb37bc556c94dfc6288",
+      "sha256": "bd590ec5e218fbfaee7851563e5dc8b407ed14e0f1823ce95f15fade3ffd5554",
       "executable": false
     },
     "src/lanyard/ui/shiftwork.ts": {

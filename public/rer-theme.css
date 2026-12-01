@@ -16,7 +16,7 @@
   /* A control edge needs 3:1 on white: --rule-strong #CFDAD6 is 1.43:1. */
   --rer-border:#8E9793; --rer-focus:#3F8A79; --rer-link:#981338;
   --rer-radius:10px;
-  --rer-accent:#9B1B3A; --rer-accent-text:#FFFFFF;
+  /* Installed primary actions take their accent from src/branding.json. */
   --rer-logo:url('/brand/mark.svg');
   /* Base's /contract page: done in sea-glass, partial in marigold, missing in quiet claret-grey. */
   --rer-done:#4FBFAE; --rer-done-ink:#2F6F61; --rer-on-done:#22252A;

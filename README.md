@@ -37,6 +37,10 @@ The installer puts rer in your home folder, with its own Node if you have no Nod
 
 For an installation with your own email, run `npx -y @runeditrun/rer install just-every/run-lanyard`, then `rer setup --owner-email you@example.com` and `rer dev` from the checkout. Development email is silently suppressed. Reopen the private `RER_OPEN` link to sign in locally. If another checkout occupies the saved port, choose an available one explicitly, for example `rer dev --port 8899`; RER intentionally refuses to drift to another port. Stop with `rer dev --stop` or Ctrl-C. Never expose the development server publicly.
 
+## Adapt the seed
+
+The [adaptation guide](docs/ADAPTING.md) and [Juniper Legal example](examples/juniper-legal/README.md) show how to set an installed app brand, add a logbook category and configure an owner-set clock rule.
+
 ## Owner guides
 
 The [Lanyard guide](docs/README.md) is built into the public site's `/docs` pages from the same repository Markdown. Start with [getting started](docs/GETTING-STARTED.md), then follow [schedule, call-outs and time off](docs/SCHEDULE.md), [clock and timesheets](docs/TIME.md), and [payroll exports](docs/PAYROLL.md). There are also step-by-step guides for [moving in](docs/MOVE-IN.md) and [backup and restore](docs/BACKUP-RESTORE.md).
@@ -89,7 +93,6 @@ Dry run validates/builds without provider requests. Real deploy provisions resou
 ## Develop
 
 `rer dev` also prints `RER_SITE`, the local marketing homepage, `/run` and on-site docs. `rer build --site` writes the checked static site to `dist/site`. Run-site publishing is opt-in through `RUN_SITE_DEPLOY`; its domain declaration remains separate from the installed app.
-
 
 [`package.json`](package.json) declares the exact `@runeditrun/rer`, Node and pnpm versions used for checkout operations. Foundation: `runeditrun/base@3478fc15bb18c2f74def8e8906bd308320c7953b`. Agent door and Business settings runtime: `runeditrun/base@e881e6f66ce7cd737d17dbeb945995aab83c30d8`. [Source reuse](docs/SOURCES.md), [operations](RUN-LOCALLY.md), [agent guide](AGENTS.md).
 

@@ -279,6 +279,23 @@ Use the same `npm exec` prefix for later RER or pnpm commands in a shell that
 still has a different system Node. These commands reuse the checkout's saved
 setup and keep the lockfile in effect.
 
+## Launch inside a Linux container without an init process
+
+If setup reaches “Your application is running locally” and then exits with
+`command_failed`, check the container's PID 1 and its unreaped child processes.
+Some job containers use `tail` as PID 1. RER can finish migrating and creating
+the owner there, then time out while waiting for the stopped helpers to be
+reaped. Use the container runtime's init option, or use Tini from your Linux
+distribution as a subreaper in the existing container:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+If using the npm Node recovery above, put `tini -s --` before `npm exec` and add
+`--foreground` after `rer dev`. The next launch resumes the saved local setup.
+Stop from a second shell with `rer dev --stop` before running verification.
+
 ## The front door (opt-in)
 
 With the installed `rer` command, one process on one port can serve every
