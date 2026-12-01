@@ -220,9 +220,9 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           const weeks=Number(url.searchParams.get('fairWeeks')??8),fairness=await fairnessRead(env.DB,who,w.week,site,weeks)
           const source=await load(env.DB)
           let comparison,generation,demandComparison,extension,comparisonError:string|undefined
-          if(url.searchParams.has('extensionEnd'))try{
+          if(w.view==='published'&&w.days.includes(w.today)&&url.searchParams.has('extensionEnd'))try{
             extension=await extensionPreview(source,who,now,url.searchParams.get('extensionSite')??site,url.searchParams.get('extensionEnd')??'',url.searchParams.get('extensionBreak')??'',env.SESSION_SECRET)
-          }catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
+          }catch(error){if(![400,409].includes(Number((error as any)?.status)))throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('fairCompare'))try{comparison=await fairnessCompare(env.DB,who,w.week,site,weeks)}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandGenerate'))try{generation=await demandGenerationRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandCompare'))try{demandComparison=await demandComparisonRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}

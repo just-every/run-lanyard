@@ -75,7 +75,7 @@ export function history(c:Context,name:string,p:Record<string,any>) {
  }
  return undefined
 }
-type Event={action:string;at:string;by:string;reason:string;staffId:string|null;start:string|null;end:string|null;site:string;revisionId:string;notice:string;from?:Record<string,any>}
+type Event={action:string;at:string;by:string;reason:string;staffId:string|null;start:string|null;end:string|null;site:string;revisionId:string;notice:string;breakMinutes?:number;from?:Record<string,any>}
 /** A shift line's events across the week's published revisions, oldest first, with the in-place swaps, covers, substitutes and acknowledgments on its rows. */
 function events(s:State,week:string,lineage:string):Event[] {
  const revisions=s.rosters.filter(r=>r.week===week&&r.publishedAt).sort((a,b)=>a.publishedAt.localeCompare(b.publishedAt)||a.revision-b.revision)
@@ -92,15 +92,16 @@ function events(s:State,week:string,lineage:string):Event[] {
   else if(row&&prev)add('r'+R.id,{action:mine?R.change.action:row.start!==prev.start||originalEnd!==prev.end?'moved':staffNow!==prev.staffId?'reassigned':'republished',...base(row),staffId:staffNow,from:{staffId:prev.staffId,start:prev.start,end:prev.end}})
   else if(!row&&prev)add('x'+R.id,{action:'canceled',...base(prev),staffId:null,from:{staffId:prev.staffId,start:prev.start,end:prev.end}})
   if(row) {
-   for(const e of extensions)add('e'+row.id+e.end,{action:'extended',...base(row),end:e.end,at:e.at,by:e.byName,reason:e.reason,staffId:e.staffId,from:e.from})
-   for(const swap of swapsFor(s,row))add('s'+swap.id,{action:'swapped',at:swap.at,by:swap.approvedByName??'A manager',reason:swap.reason??'',staffId:swap.to,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:swap.from}})
+   const endAt=(at:string)=>extensions.findLast((e:any)=>e.at<at)?.end??originalEnd
+   for(const e of extensions)add('e'+row.id+e.end,{action:'extended',...base(row),end:e.end,breakMinutes:e.breakMinutes,at:e.at,by:e.byName,reason:e.reason,staffId:e.staffId,from:e.from})
+   for(const swap of swapsFor(s,row))add('s'+swap.id,{action:'swapped',at:swap.at,by:swap.approvedByName??'A manager',reason:swap.reason??'',staffId:swap.to,start:row.start,end:endAt(swap.at),site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:swap.from}})
    if(row.callout?.coveredBy)for(const a of row.callout.approvals??[{staffId:row.staffId,fromStaffId:row.callout.staffId,approvedAt:row.callout.approvedAt}]){
-    add('o'+(a.offerId??a.approvedAt),{action:'covered',at:a.approvedAt,by:a.approvedByName??'A manager',reason:row.callout.note??'',staffId:a.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:a.fromStaffId??row.callout.staffId}})
-    if(a.acknowledgedAt)add('a'+a.staffId+a.acknowledgedAt,{action:'acknowledged',at:a.acknowledgedAt,by:s.staff.find(p=>p.id===a.staffId)?.name??'The employee',reason:'',staffId:a.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:''})
+    add('o'+(a.offerId??a.approvedAt),{action:'covered',at:a.approvedAt,by:a.approvedByName??'A manager',reason:row.callout.note??'',staffId:a.staffId,start:row.start,end:endAt(a.approvedAt),site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:a.fromStaffId??row.callout.staffId}})
+    if(a.acknowledgedAt)add('a'+a.staffId+a.acknowledgedAt,{action:'acknowledged',at:a.acknowledgedAt,by:s.staff.find(p=>p.id===a.staffId)?.name??'The employee',reason:'',staffId:a.staffId,start:row.start,end:endAt(a.acknowledgedAt),site:siteOf(s,row),revisionId:R.id,notice:''})
    }
-   if(row.substitute)add('u'+row.substitute.at,{action:'reassigned',at:row.substitute.at,by:'A manager',reason:row.substitute.reason,staffId:row.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:row.substitute.from}})
+   if(row.substitute)add('u'+row.substitute.at,{action:'reassigned',at:row.substitute.at,by:'A manager',reason:row.substitute.reason,staffId:row.staffId,start:row.start,end:endAt(row.substitute.at),site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:row.substitute.from}})
    // ROSTER-003: only the assignee confirms their own shift, so the acknowledgment is theirs.
-   for(const a of [...swapsFor(s,row).filter(swap=>swap.acknowledgedAt).map(swap=>({staffId:swap.to,at:swap.acknowledgedAt})),...confirmations(row)])add('a'+a.staffId+a.at,{action:'acknowledged',at:a.at,by:s.staff.find(p=>p.id===a.staffId)?.name??'The employee',reason:'',staffId:a.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:''})
+   for(const a of [...swapsFor(s,row).filter(swap=>swap.acknowledgedAt).map(swap=>({staffId:swap.to,at:swap.acknowledgedAt})),...confirmations(row)])add('a'+a.staffId+a.at,{action:'acknowledged',at:a.at,by:s.staff.find(p=>p.id===a.staffId)?.name??'The employee',reason:'',staffId:a.staffId,start:row.start,end:endAt(a.at),site:siteOf(s,row),revisionId:R.id,notice:''})
   }
   prev=row
  }

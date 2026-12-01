@@ -43,13 +43,16 @@ Publishing a replacement week supersedes the earlier published schedule and its 
 
 On the current published **Schedule**, open **Live shift extensions**. Enter
 today's new end time in the venue time zone and any extra unpaid break minutes.
-Managers compare their home cafe. Owners choose one cafe at a time.
+Compare before the scheduled shift end. Managers compare their home cafe.
+Owners choose one cafe at a time. Cafes with a covered fair-workweek policy
+require a separate consent and premium review and cannot use this approval.
 
 **Compare extensions** shows who is clocked in and available to stay. Each
 option shows added paid minutes, projected hours for the day and workweek,
 additional daily and weekly overtime or double time, and estimated wages.
-Estimates combine recorded work with remaining scheduled time. Extra unpaid
-break minutes apply to each option in the comparison.
+Estimates combine recorded work with remaining scheduled time. Owners and
+managers of the employee's home cafe can see wage estimates. Extra unpaid break
+minutes apply to each option in the comparison.
 
 Choose **Approve extension** for one person. Their published shift end updates,
 their open punch stays linked, and the change appears in **Schedule changes**
