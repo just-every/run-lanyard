@@ -12,6 +12,14 @@ export type Group={name:string;rate:number|null;rows:Row[]}
 export function sitesOf(s:any):string[] {
  return [...new Set([...rows(s,'staff').filter(p=>p.active).map(p=>p.site),...rows(s,'shifts').map(x=>x.site)].filter(Boolean))].sort()
 }
+
+/** The same cafe identifiers must be available for policy setup and device enrollment. */
+export function clockSites(s:any):string[] {
+ const named=sitesOf(s)
+ const sites=new Set<string>([...named,...rows(s,'locations').map(r=>r.site),...rows(s,'geofences').map(r=>r.site)])
+ if(!named.length||rows(s,'staff').some(p=>p.active&&!p.site))sites.add('')
+ return [...sites].sort()
+}
 function defaultSite(s:any,sites:string[]) {
  const mine=staffOf(s,s.actor.staffId)?.site
  if(mine&&sites.includes(mine))return mine

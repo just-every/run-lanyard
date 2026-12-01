@@ -57,7 +57,7 @@ export async function geofenceCommand(c:Context,name:string,p:any){
  need(c.a.role==='owner','Only the owner administers punch location evidence',403)
  if(name==='geofence.save'){
   keys(p,['site','latitude','longitude','radiusMeters','maxAccuracyMeters','retentionDays','enabled','consent','revision'])
-  const site=text(p.site,'site',80),old=c.s.geofences.find(r=>r.site===site)
+  const site=p.site===''?'':text(p.site,'site',80),old=c.s.geofences.find(r=>r.site===site)
   if(old)exact(old,p)
   need(p.consent===true&&typeof p.enabled==='boolean','Explicit employer location policy approval is required',403)
   const latitude=number(p.latitude,'latitude',-90,90),longitude=number(p.longitude,'longitude',-180,180),radiusMeters=number(p.radiusMeters,'radius',1,100000),maxAccuracyMeters=number(p.maxAccuracyMeters,'maximum accuracy',1,10000)

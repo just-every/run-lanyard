@@ -4,13 +4,13 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {harness} from './harness.mjs'
 const pin=r=>({id:r.id,revision:r.revision})
-export async function geofenceFixture(h,savePolicy=policy=>h.cmd('geofence.save',policy)){
- const alex=await h.person('Alex'),ben=await h.person('Ben'),lead=await h.person('Lead','manager')
- for(const p of [alex,ben,lead])await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:p.role,active:true,site:'Ocean Beach',hourlyRate:'20.00'})
+export async function geofenceFixture(h,savePolicy=policy=>h.cmd('geofence.save',policy),enrollDevice=site=>h.send('/api/lanyard/command',{name:'clockbrowser.enroll',input:{site,label:'Location phone',type:'phone'}},h.owner)){
  const policy={site:'Ocean Beach',latitude:37.76,longitude:-122.5,radiusMeters:200,maxAccuracyMeters:50,retentionDays:30,enabled:true,consent:true}
  const rule=await savePolicy(policy)
- const device=await h.send('/api/lanyard/command',{name:'clockbrowser.enroll',input:{site:policy.site,label:'Location phone',type:'phone'}},h.owner)
+ const device=await enrollDevice(policy.site)
  assert.equal(device.status,200,device.text)
+ const alex=await h.person('Alex'),ben=await h.person('Ben'),lead=await h.person('Lead','manager')
+ for(const p of [alex,ben,lead])await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:p.role,active:true,site:'Ocean Beach',hourlyRate:'20.00'})
  const cookie=alex.cookie+'; '+device.cookie
  const capture=async(name,at,location,status=200,using=cookie)=>h.cmd(name,{commandId:crypto.randomUUID(),capturedAt:at,...(name==='clock.out'?{breakMinutes:0}:{}),...(location!==undefined?{location}:{})},using,status)
  const coords=at=>({latitude:37.76,longitude:-122.5,accuracyMeters:5,observedAt:at,consent:true,noticeSeen:true})
@@ -76,6 +76,30 @@ export async function geofenceApi(h){
  assert.equal(rejected.capture.input.location,undefined)
  assert.ok(!JSON.stringify((await h.state(lead.cookie)).clockissues).includes('latitude'),'rejected-capture reports never expose coordinates to managers')
  assert.equal((await h.state()).georeceipts.length,8)
+ await locationAfterTransfer(h,f)
+}
+
+async function locationAfterTransfer(h,{policy,ben,lead}){
+ await h.finishSetup()
+ const home=(await h.state()).geofences.find(r=>r.site===policy.site)
+ await h.cmd('geofence.save',{...policy,enabled:false,revision:home.revision})
+ const site='Mission',destination=await h.cmd('geofence.save',{...policy,site})
+ const device=await h.send('/api/lanyard/command',{name:'clockbrowser.enroll',input:{site,label:'Mission phone',type:'phone'}},h.owner)
+ assert.equal(device.status,200)
+ const job=await h.cmd('job.save',{name:'Counter',skills:[],certifications:[]})
+ await h.cmd('workforce.save',{staffId:ben.id,jobs:[job.id],skills:[],certifications:[],sites:[policy.site,site],preferences:[],minHours:0,maxHours:40,classification:'Hourly',employmentType:'part-time',startDate:'2024-01-01',rates:[]})
+ const captureTime=minutesAgo=>new Date(Date.now()-minutesAgo*60000).toISOString()
+ const cookie=ben.cookie+'; '+device.cookie
+ await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:captureTime(4)},cookie)
+ assert.doesNotMatch((await h.send('/app/time',undefined,cookie)).text,/<fieldset data-punch-location>/)
+ await h.cmd('clock.transfer',{commandId:crypto.randomUUID(),capturedAt:captureTime(2),job:job.id,site},cookie)
+ assert.match((await h.send('/app/time',undefined,cookie)).text,/<fieldset data-punch-location>/)
+ assert.ok(!(await h.state(lead.cookie)).geofences.some(r=>r.id===destination.id))
+ const capturedAt=captureTime(1)
+ const result=await h.cmd('clock.out',{commandId:crypto.randomUUID(),capturedAt,breakMinutes:0,location:{latitude:policy.latitude,longitude:policy.longitude,accuracyMeters:5,observedAt:capturedAt,noticeSeen:true,consent:true}},cookie)
+ const receipt=(await h.state(ben.cookie)).georeceipts.find(r=>r.id===result.locationReceiptId)
+ assert.deepEqual([receipt.site,receipt.policyId,receipt.status],[site,destination.id,'inside geofence'])
+ assert.ok(!(await h.state(ben.cookie)).geofences.some(r=>r.id===destination.id))
 }
 export async function geofenceBrowser(){
  const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
@@ -84,7 +108,7 @@ export async function geofenceBrowser(){
  await h.finishSetup()
  await context.route('**/*',async route=>{const path=new URL(route.request().url()).pathname;if(path.startsWith('/fonts/')||path.startsWith('/brand/')||/\.(css|js)$/.test(path))try{return await route.fulfill({body:await readFile(join(process.cwd(),'public',path.slice(1))),contentType:path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':path.endsWith('.svg')?'image/svg+xml':'font/woff2'})}catch{}await route.continue()})
  const [name,...value]=h.owner.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
- const f=await geofenceFixture(h,policy=>configureGeofence(h,page,policy))
+ const f=await geofenceFixture(h,policy=>configureGeofence(h,page,policy),site=>enrollGeofenceDevice(page,site))
  await page.goto(h.origin+'/app/time?week=2025-05-26',{waitUntil:'networkidle'})
  const review=page.locator('#approve .punch-locations');assert.match(await review.innerText(),/inside geofence/);assert.match(await review.innerText(),/out-of-zone punch/);assert.match(await review.innerText(),/accuracy 5 m/)
  await review.scrollIntoViewIfNeeded();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
@@ -98,50 +122,107 @@ export async function geofenceBrowser(){
  }finally{await context.close();await h.close()}}}finally{await browser.close()}
 }
 
-async function configureGeofence(h,page,policy){
- await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
- const settings=page.locator('#site-geofences')
- await settings.getByText('Add a site geofence',{exact:true}).click()
- await settings.getByLabel('Cafe',{exact:true}).selectOption(policy.site)
- await settings.getByLabel('Punch location',{exact:true}).selectOption('true')
+async function fillGeofence(editor,policy){
  for(const [label,value] of [
   ['Latitude',policy.latitude],['Longitude',policy.longitude],
   ['Clock-in radius (meters)',policy.radiusMeters],
   ['Maximum location uncertainty (meters)',policy.maxAccuracyMeters],
   ['Location retention (days from punch)',policy.retentionDays],
- ])await settings.getByLabel(label,{exact:true}).fill(String(value))
- const consent=settings.getByLabel('I approve this site’s punch location policy.')
- const save=settings.getByRole('button',{name:'Save geofence'})
- await consent.check()
- await save.click()
- assert.equal(await page.getByRole('status').filter({hasText:'Saved.'}).innerText(),'Saved.')
+ ])await editor.getByLabel(label,{exact:true}).fill(String(value))
+}
+
+const approval=editor=>editor.getByLabel('I approve this site’s punch location policy.')
+const saveButton=editor=>editor.getByRole('button',{name:'Save geofence'})
+const savedStatus=page=>page.getByRole('status').filter({hasText:'Saved.'}).waitFor()
+
+async function configureGeofence(h,page,policy){
+ await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+ const settings=page.locator('#site-geofences')
+ const add=settings.locator('details').filter({has:page.getByText('Add a site geofence',{exact:true})})
+ await add.getByText('Add a site geofence',{exact:true}).click()
+ await add.getByLabel('Cafe',{exact:true}).selectOption({label:'Your cafe'})
+ assert.equal(await add.getByLabel('Punch location',{exact:true}).inputValue(),'false')
+ await fillGeofence(add,{...policy,latitude:0,longitude:0})
+ await saveButton(add).click()
+ assert.equal(await approval(add).evaluate(input=>input.validity.valueMissing),true)
+ assert.deepEqual((await h.state()).geofences,[])
+ await approval(add).check()
+ await saveButton(add).click()
+ await savedStatus(page)
+ const defaultPolicy=(await h.state()).geofences[0]
+ assert.deepEqual([defaultPolicy.site,defaultPolicy.enabled,defaultPolicy.latitude,defaultPolicy.longitude],['',false,0,0])
+
+ const business=await h.cmd('organization.business.save',{name:'Beach Cafes'})
+ await h.cmd('organization.location.save',{name:policy.site,site:policy.site,timezone:'America/Los_Angeles',businessId:business.id})
+ const otherBusiness=await h.cmd('organization.business.save',{name:'Second Cafes'})
+ await h.cmd('organization.location.save',{name:'Mission',site:'Mission',timezone:'America/Los_Angeles',businessId:otherBusiness.id})
+ await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+ await add.getByText('Add a site geofence',{exact:true}).click()
+ await add.getByLabel('Cafe',{exact:true}).selectOption(policy.site)
+ await add.getByLabel('Punch location',{exact:true}).selectOption('true')
+ await fillGeofence(add,policy)
+ await approval(add).check()
+ await saveButton(add).click()
+ await savedStatus(page)
  const original=(await h.state()).geofences.find(r=>r.site===policy.site)
 
  await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
- await settings.getByText('Ocean Beach · On · 200 m · 30 days',{exact:true}).click()
- assert.equal(await settings.getByLabel('Latitude',{exact:true}).inputValue(),'37.76')
- assert.equal(await settings.getByLabel('Longitude',{exact:true}).inputValue(),'-122.5')
+ const editor=settings.locator('details').filter({has:page.getByText('Ocean Beach · On · 200 m · 30 days',{exact:true})})
+ await editor.getByText('Ocean Beach · On · 200 m · 30 days',{exact:true}).click()
+ assert.equal(await editor.getByLabel('Latitude',{exact:true}).inputValue(),'37.76')
+ assert.equal(await editor.getByLabel('Longitude',{exact:true}).inputValue(),'-122.5')
  const changes=[
   ['Clock-in radius (meters)',200,120],
   ['Maximum location uncertainty (meters)',50,40],
   ['Location retention (days from punch)',30,21],
  ]
  for(const [label,previous,value] of changes){
-  const field=settings.getByLabel(label,{exact:true})
+  const field=editor.getByLabel(label,{exact:true})
   assert.equal(await field.inputValue(),String(previous))
   await field.fill(String(value))
  }
- assert.equal(await consent.isChecked(),false)
- await consent.check()
- await save.click()
- assert.equal(await page.getByRole('status').filter({hasText:'Saved.'}).innerText(),'Saved.')
+ assert.equal(await approval(editor).isChecked(),false)
+ await approval(editor).check()
+ await saveButton(editor).click()
+ await savedStatus(page)
  await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
- await settings.getByText('Ocean Beach · On · 120 m · 21 days',{exact:true}).click()
- for(const [label,,value] of changes)assert.equal(await settings.getByLabel(label,{exact:true}).inputValue(),String(value))
+ const saved=settings.locator('details').filter({has:page.getByText('Ocean Beach · On · 120 m · 21 days',{exact:true})})
+ await saved.getByText('Ocean Beach · On · 120 m · 21 days',{exact:true}).click()
+ for(const [label,,value] of changes)assert.equal(await saved.getByLabel(label,{exact:true}).inputValue(),String(value))
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
  const edited=(await h.state()).geofences.find(r=>r.site===policy.site)
  assert.deepEqual([edited.id,edited.revision,edited.radiusMeters,edited.maxAccuracyMeters,edited.retentionDays],[original.id,original.revision+1,120,40,21])
+ const outsideManager=await h.person('Other','manager')
+ await h.cmd('staff.save',{...pin(outsideManager),name:outsideManager.name,email:outsideManager.email,payrollId:outsideManager.payrollId,role:'manager',active:true,site:'Mission',hourlyRate:'20.00'})
+ assert.deepEqual((await h.state(outsideManager.cookie)).geofences,[])
+ assert.doesNotMatch((await h.send('/app/settings',undefined,outsideManager.cookie)).text,/id="site-geofences"/)
+ const submit=async (cookie,revision,consent)=>{
+  const response=await h.mf.dispatchFetch(h.origin+'/app/action?name=geofence.save&returnTo=/app/settings',{
+   method:'POST',headers:{origin:h.origin,cookie,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({...policy,revision,consent}),
+  })
+  return response.text()
+ }
+ assert.match(await submit(outsideManager.cookie,edited.revision,'on'),/Only the owner administers punch location evidence/)
+ assert.match(await submit(h.owner,edited.revision,''),/Explicit employer location policy approval is required/)
+ assert.match(await submit(h.owner,original.revision,'on'),/Revision changed/)
+ assert.deepEqual((await h.state()).geofences.find(r=>r.site===policy.site),edited)
  return edited
+}
+
+async function enrollGeofenceDevice(page,site){
+ await page.locator('#site-geofences').getByRole('link',{name:'enrolled clock device'}).click()
+ const card=page.locator('#clock-networks')
+ await card.getByText('Enrol this browser as a time clock',{exact:true}).click()
+ const form=card.locator('form').filter({has:page.getByRole('button',{name:'Enrol this browser',exact:true})})
+ await form.getByLabel('Cafe').selectOption(site)
+ await form.getByLabel('Label (e.g. Back office PC)',{exact:true}).fill('Location phone')
+ await form.getByLabel('Photo device type').selectOption('phone')
+ const [response]=await Promise.all([page.waitForResponse(r=>r.url().includes('name=clockbrowser.enroll')),form.getByRole('button',{name:'Enrol this browser',exact:true}).click()])
+ await savedStatus(page)
+ const cookie=(await response.headerValue('set-cookie'))?.split(';')[0]
+ assert.ok(cookie,'enrollment sets a clock-device cookie')
+ return {status:response.status(),cookie}
 }
 
 async function locationCaptureBrowser(h,context,page,f,width){

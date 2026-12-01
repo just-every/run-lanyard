@@ -44,7 +44,7 @@ import {handoverFile} from './shiftworkfiles'
 import {roster,draftWeek} from './roster'
 import {scheduleReview} from './schedule-review'
 import {time} from './time'
-import {transfers} from './transfers'
+import {currentOf,transfers} from './transfers'
 import {payroll} from './payroll'
 import {settings} from './settings'
 import {cover} from './cover'
@@ -278,7 +278,9 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  result.photoholds=a.role==='owner'?s.photoholds:[]
  result.policies=a.role==='owner'?s.policies:[]
  for(const k of ['fairworkpolicies','fairworkreviews'] as const)result[k]=a.role==='owner'?s[k]:[]
- result.geofences=a.role==='owner'?s.geofences:agent?[]:s.geofences.filter(p=>p.site===(s.staff.find(w=>w.id===a.staffId)?.site??'')||s.shifts.some(x=>x.staffId===a.staffId&&x.status==='published'&&x.site===p.site))
+ const openClock=s.clocks.find(k=>k.staffId===a.staffId&&k.status==='open')
+ const clockSite=openClock?currentOf(s,openClock).site:undefined
+ result.geofences=a.role==='owner'?s.geofences:agent?[]:s.geofences.filter(p=>p.site===clockSite||p.site===(s.staff.find(w=>w.id===a.staffId)?.site??'')||s.shifts.some(x=>x.staffId===a.staffId&&x.status==='published'&&x.site===p.site))
  result.georeceipts=agent?[]:s.georeceipts.filter(r=>a.role==='owner'||r.staffId===a.staffId)
  result.sickpolicies=a.role==='owner'?s.sickpolicies:agent?[]:s.sickpolicies.filter(p=>p.site===(s.staff.find(x=>x.id===a.staffId)?.site??'')||sickReports(s,localDate(new Date().toISOString(),s.timezone),a.staffId).some(r=>r.policyId===p.id&&r.sources.length)).map(({versions,coverage,workerCoverage,by,at,...p})=>p)
  result.sicktransfers=a.role==='owner'?s.sicktransfers:agent?[]:s.sicktransfers.filter(t=>t.donorId===a.staffId)

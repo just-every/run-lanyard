@@ -73,7 +73,7 @@ Photo-required native and kiosk captures use the encrypted offline queue. Reconc
 
 ### Site geofences
 
-As the owner, open **Settings → Site geofences → Add a site geofence**. Choose a cafe, enter its center latitude and longitude, the radius and maximum location uncertainty in meters, and the retention period in days from the punch. Set **Punch location** to **On**, check the policy approval box, and save. Open the saved cafe in the same card to edit or turn off its policy. Earlier punches keep the policy used at capture.
+As the owner, open **Settings → Site geofences → Add a site geofence**. Choose a cafe. Select **Your cafe** for the default location, or select a named cafe from Organization, People, or the schedule. Enter the center latitude and longitude, the radius and maximum location uncertainty in meters, and the retention period in days from the punch. Set **Punch location** to **On**, check the policy approval box, and save. Open the saved cafe in the same card to edit or turn off its policy. Earlier punches keep the policy used at capture.
 
 Enroll each clock device in **People → Web time clock** for the same cafe. The browser requests one position when an employee acknowledges the notice and consents at clock-in or clock-out. The reported position and its entire uncertainty circle must fit inside the radius for the punch to count as inside. If location is denied, unavailable or outside the radius, the punch stays on the timesheet with a named exception. The owner sees the event, accuracy and flag in **Time**. Bulk approval skips punches with location exceptions.
 

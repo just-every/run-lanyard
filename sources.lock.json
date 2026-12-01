@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "bf8eaed353697ea39a8ce639fe08ee1d5d210a6a84b526c87119588710696b09",
+      "sha256": "4099d5f97ebb8e7e5e8bbf25fa44a5806054b63ac0244fc4c417fd483b54f386",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "bbd0c03ff6bc60416d0ae80556e32b3c41fbc55d0efed1391ed0bf30389dbe30",
+      "sha256": "477ecc136dca7198d03c4af8c30fa139b5f938ba8202ef5d136a666297769222",
       "executable": false
     },
     "DEMO.md": {
@@ -462,7 +462,7 @@
       "executable": false
     },
     "docs/TIME.md": {
-      "sha256": "cbad4d2b53e3f8dddc1bf734568c383fa501ae98f152cbc23239c53f829c820a",
+      "sha256": "fd5121c7172dadeab2d313255bf670acce60d14273029a251eb239c808d44918",
       "executable": false
     },
     "docs/WORKFORCE.md": {
@@ -1594,7 +1594,7 @@
       "executable": false
     },
     "src/lanyard/domain/geofence.ts": {
-      "sha256": "687706c85420f0c39ba4e005a19abff38603bda089f7c1dca2ca1b0fd31e5952",
+      "sha256": "b6538360a3facf8d340485a21a07a9d002c8c667d8aca94705ba384f5c1ea761",
       "executable": false
     },
     "src/lanyard/domain/history.ts": {
@@ -1614,7 +1614,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "72ec3427fd188cff4c613af02185e1025c81b21ff6ecc55327d82fafc5567e4f",
+      "sha256": "9cd4265c69be7bdace3c3bf84a1127a4ca4f1c13d9fb61109005a1b1ccb85300",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -2102,7 +2102,7 @@
       "executable": false
     },
     "src/lanyard/ui/clocknets.ts": {
-      "sha256": "fd0b97e97b30327812ee1cfdd49f8fa62bc50b09a6b5d178822512c375568b21",
+      "sha256": "fecfe7f3573b67a626fdec12791930783aa4ffcb76f0f1a9af97c2740576079d",
       "executable": false
     },
     "src/lanyard/ui/clockrules.ts": {
@@ -2162,7 +2162,7 @@
       "executable": false
     },
     "src/lanyard/ui/geofence.ts": {
-      "sha256": "a7a6528825c078f72616161fb946265d4b679387ba645bc1cedb25bea8be5ecd",
+      "sha256": "d9d9f60d3ae78812b073d92a4b4dc48d32d53d728b379a8ce02ae8ae31ec44fa",
       "executable": false
     },
     "src/lanyard/ui/grid.ts": {
@@ -2398,7 +2398,7 @@
       "executable": false
     },
     "src/lanyard/ui/week.ts": {
-      "sha256": "323c33ff11d43f016e0883ccad26d15cd7ddeebe6ea769bb1953b492c1dbd834",
+      "sha256": "65ab291c2a7a19f9a1cfdc8ae107ce82eb580a77f2069b13e11ef01e8b4abd9b",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -4870,7 +4870,7 @@
       "executable": false
     },
     "tests/geofence-journey.mjs": {
-      "sha256": "e795e0e576ba9b314509d85aa8e041cc995f2301cf2bfec4c7e5be2f577c8025",
+      "sha256": "5e6e7175f9deccc6e71a375b6f9599bdb39875f2b6a2fc813c5993fdcf586098",
       "executable": false
     },
     "tests/harness.mjs": {
