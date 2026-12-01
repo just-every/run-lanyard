@@ -33,7 +33,7 @@ export default withDemo({
     if (agent) return agent
     const auth = await authResponse(request, env)
     if (auth) return auth
-    const app = await lanyardResponse(request, env)
+    const app = await lanyardResponse(request, env, execution)
     if (app) return app
     // The installed variant: the Lobby at / and the public claim state it reads.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
