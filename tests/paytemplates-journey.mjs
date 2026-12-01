@@ -174,6 +174,10 @@ export async function mixedRateOvertimeApi(h){
  await h.cmd('payroll.prepare',prepare,manager.cookie,403)
  const refused=await h.send('/api/lanyard/command',{name:'payroll.prepare',input:prepare},h.owner)
  assert.equal(refused.status,409);assert.match(refused.text,/needs an Amount column/)
+ template=await h.cmd('payroll.template.save',{...spec,...pin(template),columns:columns.filter(c=>c.field!=='code')})
+ assert.match((await h.cmd('payroll.prepare',prepare,h.owner,409)).error,/needs Employee and Earning code columns/)
+ template=await h.cmd('payroll.template.save',{...spec,...pin(template),codes:{regular:'REG','weekly overtime premium':'REG'}})
+ assert.match((await h.cmd('payroll.prepare',prepare,h.owner,409)).error,/own provider earning code/)
  template=await h.cmd('payroll.template.save',{...spec,...pin(template)})
  await h.cmd('payroll.prepare',{...prepare,ids:[shifts[0].id]},h.owner,409)
  const batch=await h.cmd('payroll.prepare',prepare)
@@ -185,6 +189,9 @@ export async function mixedRateOvertimeApi(h){
  ])
  assert.equal(batch.csvPreview,expected)
  assert.equal(batch.classificationLines.reduce((n,l)=>n+l.minutes,0),2700)
+ const premium=batch.classificationLines.find(l=>l.weightedOvertime)
+ assert.equal(premium.periodId,period.id)
+ assert.deepEqual(premium.trace.sources.map(s=>[s.timeId,s.revision,s.rateCents]),shifts.map((t,i)=>[t.id,t.revision,i<4?2000:2400]))
  const page=await h.send('/app/payroll',undefined,h.owner)
  assert.equal(page.status,200,new URL(page.headers.get('location')??'/',h.origin).pathname)
  assert.match(page.text,/Weighted-average weekly overtime premium/)
@@ -222,6 +229,44 @@ export async function mixedRateOvertimeApi(h){
   `synthetic-lanyard-1,${week},WOT,,,0,10.60`,
  ]))
  await h.cmd('payroll.export',pin(addition))
+ assert.equal((await h.send(path,undefined,h.owner)).text,expected)
+
+ // The first period is closed. An approved correction to it must stay out of
+ // an explicitly selected later week, and its premium goes to the next lock.
+ period=await h.cmd('period.close',{...pin(period),reference:'Synthetic provider receipt'})
+ const next=await approve(prepareTime(7,counter,8))
+ let nextPeriod=await h.cmd('paygroup.period',{groupId:group.id,date:days(week,7)})
+ for(const cookie of [alex.cookie,manager.cookie])nextPeriod=await h.cmd('period.signoff',pin(nextPeriod),cookie)
+ nextPeriod=await h.cmd('period.lock',pin(nextPeriod))
+ const underForty=await approve(prepareTime(5,kitchen,1,{corrects:shifts[5].id}))
+ const later=await h.cmd('payroll.prepare',{...prepare,ids:[next.id]})
+ assert.equal(later.csvPreview,text([`synthetic-lanyard-1,${days(week,7)},REG,COUNT,OB,480,160.00`]))
+ await h.cmd('payroll.export',pin(later))
+ const reversal=await h.cmd('payroll.prepare',{...prepare,ids:[underForty.id]})
+ assert.equal(reversal.csvPreview,text([
+  `synthetic-lanyard-1,${week},REG,COOK,OB,-360,-144.00`,
+  `synthetic-lanyard-1,${week},WOT,,,0,-53.33`,
+ ]))
+ assert.equal(reversal.classificationLines.find(l=>l.weightedOvertime).periodId,nextPeriod.id)
+ await h.cmd('payroll.export',pin(reversal))
+ const another=await approve(prepareTime(3,counter,1,{start:local(days(week,3),'16:00'),end:local(days(week,3),'17:00')}))
+ const atForty=await h.cmd('payroll.prepare',{...prepare,ids:[another.id]})
+ assert.equal(atForty.csvPreview,text([`synthetic-lanyard-1,${week},REG,COUNT,OB,60,20.00`]))
+ await h.cmd('payroll.export',pin(atForty))
+
+ // Both kitchen entries move outside the week. With 41 hours at a single
+ // remaining rate, the established straight-time-plus-premium ledger stays in use.
+ const moved=[]
+ for(const [offset,hours,original] of [[-2,8,shifts[4]],[-1,1,underForty]])moved.push(await approve(prepareTime(offset,kitchen,hours,{corrects:original.id})))
+ const more=await approve(prepareTime(6,counter,10,{start:local(days(week,6),'10:00'),end:local(days(week,6),'20:00')}))
+ const oneRate=await h.cmd('payroll.prepare',{...prepare,ids:[...moved.map(t=>t.id),more.id]})
+ assert.equal(oneRate.csvPreview,text([
+  `synthetic-lanyard-1,${days(week,-7)},REG,COOK,OB,540,216.00`,
+  `synthetic-lanyard-1,${week},REG,COOK,OB,-540,-216.00`,
+  `synthetic-lanyard-1,${week},REG,COUNT,OB,600,200.00`,
+  `synthetic-lanyard-1,${week},WOT,,,0,10.00`,
+ ]))
+ await h.cmd('payroll.export',pin(oneRate))
  assert.equal((await h.send(path,undefined,h.owner)).text,expected)
 }
 

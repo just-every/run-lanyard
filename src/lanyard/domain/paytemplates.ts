@@ -51,6 +51,7 @@ export function templateSnapshot(c:Context,id:unknown){
 export function templateMappingIssues(t:Row,lines:any[]) {
  const issues:{kind:string;key:string;staffId:string;timeId?:string;message:string}[]=[]
  const add=(kind:string,key:string,l:any,message:string)=>{if(!issues.some(x=>x.kind===kind&&x.key===key))issues.push({kind,key,staffId:l.staffId,timeId:l.timeId,message})}
+ const columns=new Set(t.columns.map((col:any)=>col.field))
  for(const l of lines){
   const e=own(t.employees,l.staffId),code=l.earningCode??l.payCode??'regular',job=l.job??l.rateBasis?.job??'',site=l.site??l.rateBasis?.site??''
   if(!e)add('employee',l.staffId,l,'Unmapped employee; update the template')
@@ -58,7 +59,11 @@ export function templateMappingIssues(t:Row,lines:any[]) {
   if(!own(t.codes,code))add('code',code,l,`Unmapped earning code: ${code}`)
   if(job&&!own(t.jobs,job))add('job',job,l,'Unmapped job; update the template')
   if(site&&!own(t.locations,site)&&t.format!=='iif')add('location',site,l,'Unmapped location; update the template')
-  if(l.weightedOvertime&&!t.columns.some((col:any)=>col.field==='amount'))add('amount',code,l,'Mixed-rate overtime needs an Amount column to export the weekly premium')
+  if(l.weightedOvertime){
+   if(!columns.has('amount'))add('amount',code,l,'Mixed-rate overtime needs an Amount column to export the weekly premium')
+   if(!columns.has('employee')||!columns.has('code'))add('columns',code,l,'Mixed-rate overtime needs Employee and Earning code columns to identify the weekly premium')
+   if(Object.entries(t.codes).some(([source,mapped])=>source!==code&&mapped===own(t.codes,code)))add('code',code,l,'Map the weekly overtime premium to its own provider earning code')
+  }
  }
  return issues
 }

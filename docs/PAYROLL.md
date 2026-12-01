@@ -164,12 +164,19 @@ policy references. Single-rate employee time splits into regular, overtime and
 double time. For a mixed-rate W-2 week with federal weekly overtime, every
 worked minute earns straight time at its retained job rate. The template adds
 one **weekly overtime premium** line for half the workweek's weighted-average
-hourly rate times the hours over 40. Map that earning code as a separate amount
-and include an `amount` column. The premium carries zero worked minutes, so the
-file counts each hour once. Include all unexported time from that week when
-preparing the batch. A correction recalculates the week and exports only the
-signed differences in straight-time earnings and the premium.
-Use a policy-classified template for any time reported later in that workweek.
+hourly rate times the hours over 40. Map the premium to its own provider earning
+code and include `employee`, `code` and `amount` columns. The premium carries
+zero worked minutes, so the file counts each hour once. Include all unexported
+time and corrections from that week in the batch. For a scheduled pay group,
+the workweek-end period receives the premium. When that period is closed, the
+next locked period receives the signed premium adjustment.
+
+Corrections export the signed differences in straight-time earnings and the
+weekly premium, including a full reversal when corrected time falls to 40 hours
+or less. Use a policy-classified template for late time in that same workweek.
+The retained batch records the premium's time revisions, rates and policy
+references. The file carries the template's selected columns. Confirm that the
+provider imports signed dollar-only lines and keeps the identifiers you map.
 
 Mixed-rate weeks with daily overtime, double time, differentials or tip credits
 require separate regular-rate review. IIF carries time only. Earlier hours-only

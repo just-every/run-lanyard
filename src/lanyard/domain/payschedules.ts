@@ -62,6 +62,11 @@ export function weightedOvertimeWeeks(batches:Row[]){
  return new Set<string>(batches.filter(b=>['exported','acknowledged'].includes(b.status))
   .flatMap(b=>(b.classificationLines??[]).filter((l:any)=>l.weightedOvertime).map((l:any)=>l.staffId+'|'+l.week)))
 }
+/** A closed workweek-end period routes later premiums to the next locked period. */
+export function overtimeDestination(s:State,g:Row,end:string){
+ const range=payRange(g,end),original=s.periods.find(p=>p.groupId===g.id&&p.start===range.start)
+ return original?.status==='closed'?s.periods.filter(p=>p.groupId===g.id&&p.start>range.start&&p.status==='locked').sort((a,b)=>a.start.localeCompare(b.start))[0]:original
+}
 /** Recompute a closed week's remaining premium. Export validates this exact trace again. */
 export async function overtimeInputs(c:Context) {
  const result:any[]=[],today=localDate(c.now,c.s.timezone)
@@ -79,8 +84,7 @@ export async function overtimeInputs(c:Context) {
    const minutes=desired-exported;if(!minutes)continue
    // The original destination holds its premium until locked. Only after it
    // closes can the earliest later lock receive it, skipping intervening opens.
-   const range=payRange(g,end),original=c.s.periods.find(p=>p.groupId===g.id&&p.start===range.start)
-   const target=original?.status==='closed'?c.s.periods.filter(p=>p.groupId===g.id&&p.start>range.start&&p.status==='locked').sort((a,b)=>a.start.localeCompare(b.start))[0]:original
+   const target=overtimeDestination(c.s,g,end)
    if(!target||target.status!=='locked')continue
    const sourcePeriods=[...new Set(source.map(p=>payRange(g,p.date).start))]
    const trace={groupId:g.id,week,end,source,sourcePeriods,targetPeriodId:target.id,targetRevision:target.revision}
