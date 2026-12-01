@@ -5,8 +5,10 @@ import {pin} from './workforce-journey.mjs'
 export async function poolFixture(h){
  await h.cmd('settings.save',{timezone:'UTC'})
  const day='2026-10-12',job=await h.cmd('job.save',{name:'Service',skills:[],certifications:[]}),people=[]
- const business=await h.cmd('organization.business.save',{name:'Service group'})
- for(const site of ['East','West'])await h.cmd('organization.location.save',{name:site,site,timezone:'UTC',businessId:business.id})
+ for(const site of ['East','West']){
+  const business=await h.cmd('organization.business.save',{name:`${site} service group`})
+  await h.cmd('organization.location.save',{name:site,site,timezone:'UTC',businessId:business.id})
+ }
  for(let i=0;i<3;i++){
   const person=await h.person('synthetic-lanyard-'+(101+i))
   await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'staff',active:true,site:'East',hourlyRate:'3.00'})
@@ -78,6 +80,7 @@ export async function reportsPoolApi(){
   const foreignShare=(await ownState(people[1])).ownTipShares[0],beforeForeignFlag=await records()
   await h.cmd('tip.discrepancy.flag',{...pin(foreignShare),reason:'Cannot flag a coworker’s share'},people[0].cookie,404)
   await h.cmd('tip.discrepancy.flag',{...pin(foreignShare),reason:'Cannot flag a staff share as manager'},manager.cookie,404)
+  await h.cmd('tip.discrepancy.flag',{...pin(foreignShare),reason:'Cannot flag a share from another business'},foreign.cookie,404)
   assert.equal(await records(),beforeForeignFlag)
   await h.cmd('tipcredit.save',{site:'East',state:'TX',minimumWage:'10.00',from:day,tippedJobs:[f.job.id]})
   const checks=(await h.state()).tipChecks
@@ -363,6 +366,9 @@ export async function tipPoolsBrowser(){
   await page.reload({waitUntil:'networkidle'});await h.restart();await page.reload({waitUntil:'networkidle'})
   assert.equal(new URL(page.url()).searchParams.get('tipReview'),draft.id)
   await checkShares([167,334,500],360,'10.01')
+  await page.goto(poolUrl,{waitUntil:'networkidle'})
+  await panel.locator(`[data-tip-history="${draft.id}"]`).getByRole('link',{name:'Review sources and allocations'}).click()
+  await review.getByRole('checkbox').waitFor()
   await approve()
   state=await h.state();const approved=state.tippools.find(p=>p.id===draft.id)
   assert.equal(approved.status,'approved')
@@ -391,8 +397,12 @@ export async function tipPoolsBrowser(){
   const flagInput={...pin(flag),resolution}
   const beforeRefusedFlagWrites=await records()
   await h.cmd('tip.discrepancy.flag',{...pin(originalShare),reason},employee.cookie,409)
-  for(const cookie of [employee.cookie,people[1].cookie,f.manager.cookie])await h.cmd('tip.discrepancy.resolve',flagInput,cookie,403)
+  for(const cookie of [employee.cookie,people[1].cookie,f.manager.cookie,f.foreign.cookie])await h.cmd('tip.discrepancy.resolve',flagInput,cookie,403)
   assert.equal(await records(),beforeRefusedFlagWrites)
+  const foreignState=await h.state(f.foreign.cookie)
+  assert.deepEqual(foreignState.tipdiscrepancies,[])
+  assert.deepEqual(foreignState.ownTipShares,[])
+  assert.equal(foreignState.events.some(e=>e.entityId===flag.id),false)
   await proof('employee-tip-share-flagged',tipShares)
   await signIn(people[1].cookie);await page.goto(ownUrl,{waitUntil:'networkidle'})
   assert.equal(await amount.innerText(),'$3.34');assert.ok(!(await tipShares.innerText()).includes(reason))
@@ -403,6 +413,8 @@ export async function tipPoolsBrowser(){
   await discrepancy.getByRole('link',{name:'Review flagged pool',exact:true}).click()
   await page.waitForLoadState('networkidle')
   assert.equal(new URL(page.url()).searchParams.get('tipReview'),approved.id)
+  assert.equal(new URL(page.url()).hash,'#tip-pool-review')
+  assert.equal(await panel.locator('#tip-pool-review[data-tip-review]').count(),1)
   await discrepancy.getByLabel('Response to employee').fill(resolution)
   await nativeSubmit('Resolve discrepancy')
   await discrepancy.getByText('Resolved',{exact:true}).waitFor()
@@ -410,6 +422,14 @@ export async function tipPoolsBrowser(){
   await h.cmd('tip.discrepancy.resolve',flagInput,h.owner,409)
   await signIn(employee.cookie);await page.goto(ownUrl,{waitUntil:'networkidle'})
   assert.ok((await tipShares.innerText()).includes(resolution));assert.equal(await amount.innerText(),'$1.67')
+  const secondEmployee=people[1],secondShare=(await h.state(secondEmployee.cookie)).ownTipShares[0]
+  const openFlag=await h.cmd('tip.discrepancy.flag',{...pin(secondShare),reason:'Please review my share of the closing count.'},secondEmployee.cookie)
+  const employeeState=await h.state(employee.cookie)
+  const employeeExport=await h.cmd('privacy.export',{staffId:employee.id,consent:true,reason:'Reviewed employee data request'})
+  assert.deepEqual(employeeExport.tipShares,employeeState.ownTipShares)
+  assert.deepEqual(employeeExport.tipDiscrepancies,employeeState.tipdiscrepancies)
+  assert.equal(employeeExport.tipDiscrepancies.length,1)
+  assert.equal(employeeExport.tipDiscrepancies[0].resolution,resolution)
   await signIn(h.owner)
   // Exact original exported bytes survive a later correction.
   const template=await h.cmd('payroll.template.save',{approved:true,name:'Reviewed tips',header:true,columns:[{field:'employee',header:'Employee'},{field:'code',header:'Earning'},{field:'amount',header:'USD'}],groupBy:[],employees:Object.fromEntries([...people,f.foreign].map((p,i)=>[p.id,{id:'synthetic-lanyard-'+(150+i),workflow:'W-2'}])),codes:{regular:'REG',tips:'TIP'},jobs:{[job.id]:'SERVICE'},locations:{East:'EAST',West:'WEST'}})
@@ -462,7 +482,14 @@ export async function tipPoolsBrowser(){
   assert.match(await tipShares.innerText(),/Flagged share \$1\.67/)
   assert.ok((await tipShares.innerText()).includes(resolution))
   await h.cmd('tip.discrepancy.flag',{...pin(originalShare),reason:'Stale employee form'},employee.cookie,409)
+  const updatedSecondEmployee=await h.state(secondEmployee.cookie)
+  assert.equal(updatedSecondEmployee.ownTipShares[0].tipPoolId,corrected.id)
+  assert.deepEqual(updatedSecondEmployee.tipdiscrepancies,[openFlag],'The open flag still refers to the original approval')
+  await h.cmd('tip.discrepancy.flag',{...pin(updatedSecondEmployee.ownTipShares[0]),reason:'Review already pending'},secondEmployee.cookie,409)
   await signIn(h.owner);await page.goto(correctedUrl,{waitUntil:'networkidle'})
+  const openDiscrepancy=panel.locator(`[data-tip-discrepancy="${openFlag.id}"]`)
+  assert.equal(new URL(await openDiscrepancy.getByRole('link',{name:'Review flagged pool'}).getAttribute('href'),h.origin).searchParams.get('tipReview'),approved.id)
+  assert.equal(new URL(await openDiscrepancy.getByRole('link',{name:'Review latest approval'}).getAttribute('href'),h.origin).searchParams.get('tipReview'),corrected.id)
   const delta=await h.cmd('payroll.prepare',{templateId:template.id})
   assert.deepEqual(people.map(p=>delta.lines.find(l=>l.payInputId&&l.staffId===p.id).costCents),[19,37,243])
   assert.equal(delta.lines.filter(l=>l.payInputId).reduce((n,l)=>n+l.costCents,0),299)

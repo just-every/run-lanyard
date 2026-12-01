@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2e0ad803986261130ef6d5421986d7d9632a2e5d469c484dda772cfd57c016c3",
+      "sha256": "0e7c1c21a689c1871f1f7ea48abf29d6507423eb03f8ff2609f636e788c7e94f",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2626e79e44d9c7336502c54d0b2314222079e814beda75707549bb1dd372acb3",
+      "sha256": "44613bd9cd32972f6602d44770e880b1db65bfe967f10ba38bcbc393bf0fd428",
       "executable": false
     },
     "DEMO.md": {
@@ -1850,7 +1850,7 @@
       "executable": false
     },
     "src/lanyard/domain/privacy.ts": {
-      "sha256": "61cd4d87b4ab5d4d8b77527f70521f81ac0c9bd5c623f71a5fb9d2c97627b72c",
+      "sha256": "a373ebe782f0fedf55b6f1cc19d916c36b67cbcccea7d6b3b158810eaa68b1e2",
       "executable": false
     },
     "src/lanyard/domain/questions.ts": {
@@ -2382,7 +2382,7 @@
       "executable": false
     },
     "src/lanyard/ui/tip-pools.ts": {
-      "sha256": "451600e78a61f35f39d8d94878886000121d9ad34ce5652f5911659a34243660",
+      "sha256": "903e6a33a48ca824adc8bd807df6b04a6f2b2f5ed56dbde8fe87c75ff37e85b0",
       "executable": false
     },
     "src/lanyard/ui/tipcredit.ts": {
@@ -4774,7 +4774,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "af495ada21052ea63b1b2f5a52dc3cc7a5d9877cc205ea1bc39526cff1eff486",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -5074,7 +5074,7 @@
       "executable": false
     },
     "tests/report-pool-journey.mjs": {
-      "sha256": "d620a2fd7b0cd0512a5796eebac0f4752cdee5c024ef4157e7519535ebb5114d",
+      "sha256": "d46bc22591cbd29085d587cda3dd4eb473cff81faba17be1bb5a2630518a1b7c",
       "executable": false
     },
     "tests/reports-journey.mjs": {
