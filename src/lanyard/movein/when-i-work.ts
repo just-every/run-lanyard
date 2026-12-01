@@ -17,7 +17,7 @@ const fields = {
   payroll: ['employee id', 'employee code'],
 }
 
-export function whenIWorkSource(input: Record<string, unknown>): SourceBundle {
+export function whenIWorkSource(input: Record<string, unknown>) {
   const file = input.exportFile as { data?: unknown } | string | undefined
   const encoded = typeof file === 'string' ? file : file?.data
   const bytes = encoded === undefined ? Buffer.from(requiredText(input.csv, 'csv'), 'utf8') : decodeExport(encoded)
@@ -32,6 +32,10 @@ export function whenIWorkSource(input: Record<string, unknown>): SourceBundle {
     return matches[0]
   }
   const first = column(fields.first), last = column(fields.last), emailColumn = column(fields.email), payrollColumn = column(fields.payroll)
+  const mapped = new Set([first, last, emailColumn, payrollColumn])
+  const unmappedColumns = headings.flatMap((_, index) => mapped.has(index) ? [] : [{
+    column: index + 1, name: header.cells[index].trim() || 'Unnamed column',
+  }])
   const rows = body.filter(row => row.cells.some(value => value.trim()))
   if (!rows.length || rows.length > 100) throw new ImportError('invalid_staff_count', 422, 'Import between 1 and 100 staff rows')
 
@@ -49,12 +53,12 @@ export function whenIWorkSource(input: Record<string, unknown>): SourceBundle {
     const firstName = cells[first].trim(), lastName = cells[last].trim()
     const name = `${firstName} ${lastName}`, email = cells[emailColumn].trim().toLowerCase()
     const payroll = cells[payrollColumn].trim() || null
-    if (!firstName || !lastName || name.length > 200) {
-      report('error', 'invalid_name', 'provide a first and last name of up to 200 characters combined')
+    if (!firstName || !lastName || name.length > 160) {
+      report('error', 'invalid_name', 'provide a first and last name of up to 160 characters combined')
       continue
     }
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      report('error', 'invalid_email', 'provide a valid email address')
+      report('error', 'invalid_email', 'Lanyard requires an email address for each imported staff member')
       continue
     }
     if (payroll && payroll.length > 100) {
@@ -82,8 +86,9 @@ export function whenIWorkSource(input: Record<string, unknown>): SourceBundle {
     records.push({ namespace: whenIWorkFormat.namespace, kind: 'staff', sourceId: id, payload,
       payloadHash: sha256(canonicalJson(payload)), artifactHash, location: { artifact, row: line } })
   }
-  return { records, diagnostics, artifacts: [{ name: artifact, sha256: artifactHash, size: bytes.length,
+  const source: SourceBundle = { records, diagnostics, artifacts: [{ name: artifact, sha256: artifactHash, size: bytes.length,
     original: { status: 'available', base64: bytes.toString('base64') } }] }
+  return { source, sourceRows: rows.length, unmappedColumns }
 }
 
 function decodeExport(value: unknown): Buffer {

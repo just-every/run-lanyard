@@ -29,7 +29,14 @@ export async function whenIWorkImportJourney() {
     assert.match(page.text, /type="file" name="exportFile"/)
 
     const preview = await owner.cmd('import.preview', newImport(fixture))
+    assert.equal(preview.sourceRows, 16)
     assert.equal(preview.staff.length, 12)
+    assert.deepEqual(preview.unmappedColumns, [
+      { column: 4, name: 'Mobile Phone Number' }, { column: 5, name: 'Positions' },
+      { column: 6, name: 'Tags' }, { column: 7, name: 'Schedules' },
+      { column: 9, name: 'Maximum Hours per Week' }, { column: 10, name: 'Base Hourly Rate' },
+      { column: 11, name: 'Start Date' },
+    ])
     assert.deepEqual(preview.diagnostics.map(d => [d.location.row, d.severity, d.code]), [
       [14, 'warning', 'duplicate_row'], [15, 'error', 'invalid_email'],
       [16, 'error', 'duplicate_employee_id'], [17, 'error', 'duplicate_email'],
@@ -44,6 +51,10 @@ export async function whenIWorkImportJourney() {
     assert.match(next, /Review the When I Work import/)
     assert.match(next, /Maya Rivera, Jr\./)
     assert.match(next, /Line 14.*line 4/)
+    assert.match(next, /Columns kept only in the original file/)
+    assert.match(next, /Column 4 · Mobile Phone Number/)
+    assert.match(next, /Column 10 · Base Hourly Rate/)
+    assert.doesNotMatch(next, /2025550112/)
     const fingerprint = next.match(/name="fingerprint" value="([a-f0-9]+)"/)?.[1]
     const exportFile = next.match(/name="exportFile" value="([A-Za-z0-9+/=]+)"/)?.[1]
     assert.ok(fingerprint && exportFile)
@@ -53,6 +64,15 @@ export async function whenIWorkImportJourney() {
     const manager = await owner.person('Manager', 'manager')
     await owner.cmd('import.preview', newImport(fixed), manager.cookie, 403)
     await owner.cmd('import.apply', reviewed, manager.cookie, 403)
+    const conflictingCsv = `First Name,Last Name,Email Address,Employee ID,New Vendor Field\nOther,Manager,${manager.email.toUpperCase()},00099,extra`
+    const conflict = await owner.cmd('import.preview', newImport(conflictingCsv))
+    assert.deepEqual(conflict.unmappedColumns, [{ column: 5, name: 'New Vendor Field' }])
+    assert.deepEqual(conflict.conflicts.map(({ line, email, reason }) => ({ line, email, reason })), [
+      { line: 2, email: manager.email, reason: 'existing_staff_requires_review' },
+    ])
+    const rejected = await owner.cmd('import.apply', { ...newImport(conflictingCsv), fingerprint: conflict.fingerprint }, owner.owner, 409)
+    assert.match(rejected.error, /Resolve the listed staff conflicts/)
+    assert.deepEqual((await owner.state()).importJobs, [])
     const mailCount = owner.mailbox.length
     const appliedPage = await browserForm('import.apply', reviewed)
     assert.match(appliedPage, /Checkpoint 10 of 12/)
@@ -72,6 +92,9 @@ export async function whenIWorkImportJourney() {
 
     const replay = await owner.cmd('import.apply', reviewed)
     assert.equal(replay.job.id, job.id)
+    const replayPreview = await browserForm('import.preview', { format, exportFile: new File([fixed], 'Users.csv') })
+    assert.match(replayPreview, /View the existing job/)
+    assert.doesNotMatch(replayPreview, /Apply reviewed import/)
     assert.deepEqual((await owner.state()).staff.filter(person => person.id !== manager.id), staff)
     const journal = await owner.cmd('import.journal', { jobId: job.id })
     assert.equal(journal.originals[0].name, 'when-i-work-users.csv')
