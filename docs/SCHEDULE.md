@@ -47,9 +47,9 @@ Staff open **Schedule**, select one of their published shifts and choose **Confi
 
 Open **Schedule → Schedule inbox** on each device you want to use. Choose **Turn on browser notifications** and allow notifications when your browser asks. Choose English or Spanish in **My language**. Lanyard uses that language for new notifications. You need a browser that supports Web Push and an HTTPS app address or a local loopback address.
 
-Lanyard sends a notification when one of your shifts is published, changed or canceled. It starts dispatch after the schedule is saved and checks for pending notifications on its scheduled run. A newer assignment can supersede a notice before it is sent. Select the notification to open your Schedule inbox, then choose **Acknowledge notice** after reviewing the update. Shift details are visible in your signed-in inbox.
+Lanyard sends a notification when one of your shifts is published, changed or canceled. It starts dispatch after the schedule is saved and checks for pending notifications on its scheduled run. A newer assignment can supersede a notice before it is sent. The inbox shows how many devices are queued, accepted by the browser push provider, failed or awaiting confirmation of an attempt. Select the notification to open your Schedule inbox, then choose **Acknowledge notice** after reviewing the update. Shift details are visible in your signed-in inbox.
 
-To stop notifications on a device, choose **Turn off browser notifications** in its Schedule inbox. The inbox remains available. After restoring the installation from an archive, turn notifications on again on each device.
+To stop notifications on a device, choose **Turn off browser notifications** in its Schedule inbox. The inbox remains available. Archives carry your schedule notices and acknowledgments. After restoring the installation, turn notifications on again on each device. The browser push outcomes shown in the restored inbox reflect attempts made by that installation.
 
 ## Copy and repeat
 

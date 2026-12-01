@@ -24,6 +24,7 @@
   };
 
   let subscription;
+  const busy = value => { enable.disabled = disable.disabled = value; };
   async function setup() {
     const registration = await navigator.serviceWorker.getRegistration();
     if (registration?.active?.scriptURL === new URL('/schedule-push-worker.js', location.href).href) {
@@ -34,7 +35,7 @@
   }
 
   enable.addEventListener('click', async () => {
-    enable.disabled = true;
+    busy(true);
     try {
       const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
       if (permission !== 'granted') {
@@ -48,6 +49,7 @@
       const encoded = key.publicKey.replaceAll('-', '+').replaceAll('_', '/');
       const publicKey = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
       const manager = (await navigator.serviceWorker.ready).pushManager;
+      subscription = await manager.getSubscription();
       if (subscription) {
         await subscription.unsubscribe();
         subscription = null;
@@ -59,21 +61,21 @@
     } catch {
       show(Notification.permission === 'denied' ? 'blocked' : 'error');
     } finally {
-      enable.disabled = false;
+      busy(false);
     }
   });
 
   disable.addEventListener('click', async () => {
-    disable.disabled = true;
+    busy(true);
     try {
       await command('unsubscribe', {endpoint: subscription.endpoint});
-      show(Notification.permission === 'denied' ? 'blocked' : 'off');
       // Server opt-out is already in effect if the browser cannot unsubscribe.
       if (await subscription.unsubscribe().catch(() => false)) subscription = null;
+      show(Notification.permission === 'denied' ? 'blocked' : 'off');
     } catch {
       status.textContent = panel.dataset.error;
     } finally {
-      disable.disabled = false;
+      busy(false);
     }
   });
   setup().catch(() => {

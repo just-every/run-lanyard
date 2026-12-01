@@ -1,4 +1,5 @@
 import {html,t as tr} from '../localization'
+import type {PushOutcome} from '../schedule-push'
 import {h} from './shared'
 
 export function schedulePushControls(s:any){
@@ -14,4 +15,13 @@ export function schedulePushControls(s:any){
   <button data-push-disable class="secondary small" type="button" hidden>Turn off browser notifications</button>
   <script src="/schedule-push.js" defer></script>
  </div>`
+}
+
+export function schedulePushResults(s:any,id:string){
+ const outcomes:PushOutcome[]=s.schedulePushOutcomes?.[id]??[]
+ return outcomes.map(({state,devices})=>{
+  const label=tr(s,state==='queued'?'Browser push queued':state==='accepted'?'Browser push accepted by provider':
+   state==='failed'?'Browser push failed':'Browser push acceptance unconfirmed')
+  return html(s)`<p>${h(label)} (${devices})</p>`
+ }).join('')
 }

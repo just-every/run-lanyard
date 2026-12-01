@@ -560,5 +560,9 @@
   "Could not update browser notifications. Try again.": "No se pudieron actualizar las notificaciones del navegador. Inténtalo de nuevo.",
   "Get a browser notification when your shift is published, changed or canceled.": "Recibe una notificación en el navegador cuando se publique, se modifique o se cancele tu turno.",
   "Turn on browser notifications": "Activar las notificaciones del navegador",
-  "Turn off browser notifications": "Desactivar las notificaciones del navegador"
+  "Turn off browser notifications": "Desactivar las notificaciones del navegador",
+  "Browser push queued": "Notificación del navegador pendiente de envío",
+  "Browser push accepted by provider": "El proveedor aceptó la notificación del navegador",
+  "Browser push failed": "Falló el envío de la notificación del navegador",
+  "Browser push acceptance unconfirmed": "El proveedor no confirmó la notificación del navegador"
 }

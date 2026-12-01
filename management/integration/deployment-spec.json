@@ -238,6 +238,12 @@
       "name": "0038_schedule_push.sql",
       "sha256": "713ca3286b2219e6c20dacd3366109be1ab9afbfeacbd1fecaf5ec267a20c06e",
       "sql": "CREATE TABLE l_schedule_push_key (\n  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),\n  public_key TEXT NOT NULL,\n  sealed_key TEXT NOT NULL\n);\n\nCREATE TABLE l_schedule_push_devices (\n  id TEXT PRIMARY KEY,\n  endpoint TEXT NOT NULL UNIQUE,\n  p256dh TEXT NOT NULL,\n  auth TEXT NOT NULL,\n  staff_id TEXT NOT NULL REFERENCES l_staff(id) ON DELETE CASCADE,\n  operator_id TEXT NOT NULL,\n  operator_version INTEGER NOT NULL,\n  opted_in_version INTEGER NOT NULL\n);\nCREATE INDEX l_schedule_push_devices_staff ON l_schedule_push_devices(staff_id);\n\nCREATE TABLE l_schedule_push_deliveries (\n  notice_id TEXT NOT NULL,\n  device_id TEXT NOT NULL REFERENCES l_schedule_push_devices(id) ON DELETE CASCADE,\n  state TEXT NOT NULL CHECK (state IN ('attempted', 'accepted', 'failed')),\n  attempted_at TEXT NOT NULL,\n  PRIMARY KEY (notice_id, device_id)\n);\n\nCREATE TRIGGER l_schedule_push_revoke_staff AFTER UPDATE OF active, email, erased_at ON l_staff\nWHEN NEW.active = 0 OR NEW.email <> OLD.email COLLATE NOCASE OR NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM l_schedule_push_devices WHERE staff_id = NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0039_schedule_push_outcomes.sql",
+      "sha256": "455da5618390718890a66eaae53f9ce2f36249440540e0f11121b6167e671a1b",
+      "sql": "-- Delivery outcomes contain opaque device IDs, so they can outlive consent\n-- without retaining push addresses or keys.\nCREATE TABLE l_schedule_push_outcomes (\n  notice_id TEXT NOT NULL,\n  device_id TEXT NOT NULL,\n  state TEXT NOT NULL CHECK (state IN ('attempted', 'accepted', 'failed')),\n  attempted_at TEXT NOT NULL,\n  PRIMARY KEY (notice_id, device_id)\n);\n\nINSERT INTO l_schedule_push_outcomes (notice_id, device_id, state, attempted_at)\n  SELECT notice_id, device_id, state, attempted_at FROM l_schedule_push_deliveries;\nDROP TABLE l_schedule_push_deliveries;\nALTER TABLE l_schedule_push_outcomes RENAME TO l_schedule_push_deliveries;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

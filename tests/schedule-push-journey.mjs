@@ -117,6 +117,10 @@ export async function schedulePushJourney(){
   await h.cmd('roster.publish',pin(draft))
   // A repeated opt-in for the same browser must neither reset consent nor add another device.
   await subscribe(laptop,alex)
+  const pending=(await h.state(alex.cookie)).schedulenotices[0]
+  assert.deepEqual((await h.state(alex.cookie)).schedulePushOutcomes[pending.id],[{state:'queued',devices:3}])
+  assert.equal((await h.state(ben.cookie)).schedulePushOutcomes[pending.id],undefined)
+  assert.equal((await h.state(cy.cookie)).schedulePushOutcomes,undefined)
   await tick()
   await h.restart()
   await Promise.all([tick(),tick()])
@@ -129,7 +133,13 @@ export async function schedulePushJourney(){
    assert.equal(message.lang,device===spanish?'es':'en')
    assert.deepEqual(Object.keys(message).sort(),['body','href','id','lang','title'])
   }
-  const pending=await h.state(alex.cookie),notice=pending.schedulenotices[0]
+  const delivered=await h.state(alex.cookie),notice=delivered.schedulenotices[0]
+  const outcomes=[{state:'accepted',devices:2},{state:'failed',devices:1}]
+  assert.deepEqual(delivered.schedulePushOutcomes[notice.id],outcomes)
+  const spanishNotice=(await h.state(ben.cookie)).schedulenotices[0]
+  const spanishInbox=(await h.send(inbox.split('#')[0],undefined,ben.cookie)).text
+  assert.match(spanishInbox,/El proveedor aceptó la notificación del navegador \(1\)/)
+  assert.equal(delivered.schedulePushOutcomes[spanishNotice.id],undefined)
   assert.equal(notice.actionable,true)
   assert.equal(notice.acknowledgedAt,null)
   const phoneMessage=attempts.find(a=>a.device===phone).message
@@ -147,9 +157,26 @@ export async function schedulePushJourney(){
   })
   assert.deepEqual(notifications,[{title:'Shift published',lang:'en',tag:'lanyard-schedule-'+notice.id}])
 
-  // Open the notification's link in a new page, as the service worker does.
+  // Exercise the real click handler with the browser window-opening edge intercepted.
+  const clickDestination=await serviceWorker.evaluate(async()=>{
+   const [notification]=await self.registration.getNotifications()
+   const original=self.clients.openWindow
+   let destination
+   self.clients.openWindow=async url=>{destination=url;return null}
+   try{
+    const event=new NotificationEvent('notificationclick',{notification})
+    let work
+    event.waitUntil=promise=>{work=promise}
+    self.dispatchEvent(event)
+    await work
+    return destination
+   }finally{self.clients.openWindow=original}
+  })
+  assert.equal(clickDestination,h.origin+inbox)
   const inboxPage=await context.newPage()
-  await inboxPage.goto(h.origin+phoneMessage.href)
+  await inboxPage.goto(clickDestination)
+  await expect(inboxPage.getByText('Browser push accepted by provider (2)')).toBeVisible()
+  await expect(inboxPage.getByText('Browser push failed (1)')).toBeVisible()
   await inboxPage.locator('#schedule-inbox').getByRole('button',{name:'Acknowledge notice',exact:true}).click()
   assert.ok((await h.state(alex.cookie)).schedulenotices[0].acknowledgedAt)
   await h.cmd('schedule.notice.acknowledge',pin(notice),ben.cookie,404)
@@ -171,6 +198,7 @@ export async function schedulePushJourney(){
   assert.deepEqual(await status(phone,alex),{active:false})
   await tick()
   assert.equal(attempts.length,7)
+  assert.deepEqual((await h.state(alex.cookie)).schedulePushOutcomes[notice.id],outcomes)
  }finally{
   await browser?.close()
   await h.close()

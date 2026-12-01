@@ -78,6 +78,8 @@ export async function schedulePushCommand(env:Bindings,a:Actor,name:string,input
  if(name==='schedule.push.subscribe'){
   need(input.consent==='yes','Confirm browser schedule notifications')
   const {p256dh,auth}=await subscriptionKeys(input)
+  // Direct callers also need an installation signing key before consent can queue work.
+  await publicKey(env)
   const saved=await DB.prepare(`INSERT INTO l_schedule_push_devices(id,endpoint,p256dh,auth,staff_id,operator_id,operator_version,opted_in_version)
    SELECT ?,?,?,?,?,?,?,version FROM l_meta WHERE id=1 AND EXISTS(SELECT 1 ${pushIdentity})
    ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth,operator_version=excluded.operator_version,opted_in_version=excluded.opted_in_version

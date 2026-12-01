@@ -5,7 +5,7 @@ import {partnerApi} from './partner-api'
 import {partnerKeys,partnerCredentialCommand} from './partner-credentials'
 import {calendarCommand,calendarFeed,calendarStatus} from './calendar'
 import {schedulePushCommand} from './schedule-push-devices'
-import {deliverSchedulePush} from './schedule-push'
+import {deliverSchedulePush,schedulePushOutcomes} from './schedule-push'
 import {reportDeliveryCsv} from './report-delivery'
 import {auditRestricted} from './domain/audit-access'
 import {retainedAuditRead} from './domain/audit-retention'
@@ -53,7 +53,10 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  const path=new URL(request.url).pathname
+  const pushOutcomes=who.staffId&&['/app/schedule','/app/time','/api/lanyard/state','/app/action'].includes(path)
+    ?await schedulePushOutcomes(env.DB,who.staffId,new Date().toISOString()):undefined
+  return { ...snap, ...(pushOutcomes&&Object.keys(pushOutcomes).length?{schedulePushOutcomes:pushOutcomes}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>, execution?:Pick<ExecutionContext,'waitUntil'>) {
