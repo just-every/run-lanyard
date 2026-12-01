@@ -4,6 +4,7 @@ import {rateBasis,priced,qualification} from './workforce'
 import {policyClassification,minimumRestIssue} from './policy'
 import {startOf,transferPlan} from './transfers'
 import {segmentPlan,reconcileSegments} from './worksegments'
+import {mealMinutes} from './breaks'
 // COST-002 inherits POLICY-001: recorded work plus remaining published shifts
 // across cafes use the same classifier as actual payroll reviews.
 import {type Actor,type Context,type Row,type State,keys,text,need,manager,get,exact,put} from './model'
@@ -28,9 +29,11 @@ export function classificationRow(s:State,staffId:string,x:Row) {
 export function recordedWork(s:State,staffId:string,at:string):Row[] {
  const time=s.timesheets.filter(t=>t.staffId===staffId&&live(t)&&t.start<at)
  const corrected=new Set(time.map(t=>t.corrects))
- const open=s.clocks.filter(k=>k.staffId===staffId&&k.status==='open'&&k.start<at).map(k=>{
+ const open=s.clocks.filter(k=>k.staffId===staffId&&k.status==='open'&&k.start<at&&(!k.receivedAt||k.receivedAt<=at)).map(k=>{
   const end=provisional(s,k,at)?.end??at
-  return {...k,...startOf(s,k),end,minutes:mins(k.start,end),segmentPlan:transferPlan(s,k,end)??segmentPlan(s,staffId,{...k,end},k.shiftId)}
+  const breaks=(k.breaks??[]).filter((b:any)=>b.start<end&&(!b.receivedAt||b.receivedAt<=at)).map((b:any)=>({...b,end:b.end&&b.end<end&&(!b.endReceivedAt||b.endReceivedAt<=at)?b.end:end}))
+  const breakMinutes=mealMinutes(breaks,end)
+  return {...k,...startOf(s,k),end,breaks,breakMinutes,minutes:Math.max(0,mins(k.start,end)-breakMinutes),segmentPlan:transferPlan(s,k,end)??segmentPlan(s,staffId,{...k,end},k.shiftId)}
  })
  return [...time.filter(t=>!corrected.has(t.id)),...open]
 }
@@ -38,7 +41,7 @@ export function recordedWork(s:State,staffId:string,at:string):Row[] {
 export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[],skip:string[]=[]) {
  week=workweek(s,staffId,week)
  const recorded=recordedWork(s,staffId,at)
- const punched=new Set(s.clocks.filter(k=>k.staffId===staffId&&k.start<at&&k.shiftId).map(k=>k.shiftId))
+ const punched=new Set(s.clocks.filter(k=>k.staffId===staffId&&k.start<at&&k.shiftId&&(!k.receivedAt||k.receivedAt<=at)).map(k=>k.shiftId))
  const upcoming=s.shifts.filter(x=>x.staffId===staffId&&x.status==='published'&&x.start>=at&&!skip.includes(x.id))
  // An explicit assignment can still be offered after it starts, up to shift end.
  const planned=[...upcoming,...add.filter(x=>x.end>at)].filter(x=>!punched.has(x.id)).sort((a,b)=>a.start.localeCompare(b.start))
@@ -53,12 +56,12 @@ export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[
  if(!report.parts.some(p=>p.rules.length))return base
  return {...base,doubleMinutes:report.doubleMinutes,
   premiumCents:report.classificationIncomplete||report.weightedRateCents===null?null:Math.round((report.overtimeMinutes*.5+report.doubleMinutes)*report.weightedRateCents/60),
-  policy:{label:report.label,overtimeBasis:report.overtimeBasis,classificationIncomplete:report.classificationIncomplete,weightedRateCents:report.weightedRateCents,parts:report.parts,weeklyRestReviews:report.weeklyRestReviews}}
+  policy:{label:report.label,overtimeBasis:report.overtimeBasis,classificationIncomplete:report.classificationIncomplete,weightedRateCents:report.weightedRateCents,parts:report.parts}}
 }
 /** Existing cost readers receive the estimate and cited versions. Full actual
  * classification details remain on the owner-only policy review door. */
 function summary(policy:any){
- const {parts,weeklyRestReviews,...rest}=policy
+ const {parts,...rest}=policy
  const sources=[...new Map(parts.flatMap((p:any)=>p.rules).map((r:any)=>[r.id+':'+r.revision,{id:r.id,revision:r.revision,preset:r.preset,version:r.version,source:r.source,consecutiveMinutes:r.consecutiveMinutes,workdaySource:r.workdaySource,overtimeSource:r.overtimeSource,label:r.label}])).values()]
  return {...rest,sources}
 }

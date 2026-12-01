@@ -12,10 +12,15 @@ import {replacementOrder,tiers} from './offerorder'
 import {siteOf} from './team'
 import {coverageCase} from './coverage'
 import {classificationRow,project,recordedWork,WEEK} from './overtime'
-import {minimumRestIssue} from './policy'
+import {addsWeeklyRestIssue,minimumRestIssue} from './policy'
+import {eligibleLocation} from './organization'
 
 const DAY_LIMIT=8*60
 type Fit={staffId:string;before:number;after:number;projectionWeek?:string;reason?:'overtime'|'double time'|'overtime review required'|'daily hours limit'|'minimum rest'|'already on'|'unavailable'|'time off'|'not qualified'|'maximum hours'|'minor rule';minorRule?:string;shiftId?:string;overlap?:number}
+
+export function personalCallout(callout:Record<string,any>,staffId?:string) {
+ return {staffId:callout.staffId===staffId?staffId:undefined,note:callout.staffId===staffId?callout.note:undefined,at:callout.at,covered:Boolean(callout.coveredBy)}
+}
 
 /** Minutes a person is already published for in the shift's workweek and on its day. */
 function load(s:State,staffId:string,shift:Row,skip:string[]) {
@@ -42,11 +47,9 @@ export function replacementReview(s:State,staffId:string,shift:Row,at:string) {
  const projectionWeek=workweek(s,staffId,localDate(shift.start,s.timezone))
  const dates:string[]=candidate.rateBasis.segments.map((p:{date:string})=>p.date)
  const weeks=[...new Set([projectionWeek,...dates.map(d=>workweek(s,staffId,d))])]
- const pairs=weeks.map(week=>({
-  before:project(s,staffId,week,at,[],[shift.id]),
-  after:project(s,staffId,week,at,[candidate],[shift.id])
- }))
- const {before,after:projection}=pairs[0]
+ const before=project(s,staffId,projectionWeek,at,[],[shift.id])
+ const forecasts=weeks.map(week=>project(s,staffId,week,at,[candidate],[shift.id]))
+ const [projection]=forecasts
  const f:Fit={staffId,projectionWeek,before:before.projectedMinutes,after:projection.projectedMinutes}
  const a=fit(s,staffId,candidate)
  if(a.reason&&a.reason!=='overtime'&&a.reason!=='maximum hours')return {fit:{...a,...f},projection}
@@ -56,23 +59,21 @@ export function replacementReview(s:State,staffId:string,shift:Row,at:string) {
  if(candidate.workSegments?.some((area:any)=>qualification(s,staffId,{...candidate,...area})))return refuse('not qualified')
  const recorded=recordedWork(s,staffId,at)
  if(recorded.some(x=>overlap(x,candidate)))return refuse('already on')
- const restWork=[...recorded,...s.shifts.filter(x=>x.status==='published'&&x.start>=at)]
- if(minimumRestIssue(s,staffId,candidate,[],restWork)||pairs.some(({before,after})=>
-  'policy' in after&&after.policy.weeklyRestReviews.some(r=>
-   !('policy' in before&&before.policy.weeklyRestReviews.some(p=>p.timeId===r.timeId)))))return refuse('minimum rest')
- if(pairs.some(({after})=>after.projectedMinutes>60*Math.min(profileOf(s,staffId)?.maxHours??168,patternOn(s,staffId,after.week)?.maxHours??168)))return refuse('maximum hours')
- if(pairs.some(({after})=>'policy' in after&&after.policy.classificationIncomplete))return refuse('overtime review required')
- if(pairs.some(({after})=>'doubleMinutes' in after&&after.doubleMinutes))return refuse('double time')
- if(pairs.some(({after})=>after.overtimeMinutes))return refuse('overtime')
- if(pairs.some(({after})=>!('policy' in after)&&Object.values(after.days).some(m=>m>DAY_LIMIT)))return refuse('daily hours limit')
+ const restWork=[...recorded,...s.shifts.filter(x=>x.staffId===staffId&&x.status==='published'&&x.start>=at&&x.id!==shift.id)]
+ if(minimumRestIssue(s,staffId,candidate,[],restWork,true)||addsWeeklyRestIssue(s,candidate,restWork))return refuse('minimum rest')
+ if(forecasts.some(after=>after.projectedMinutes>60*Math.min(profileOf(s,staffId)?.maxHours??168,patternOn(s,staffId,after.week)?.maxHours??168)))return refuse('maximum hours')
+ if(forecasts.some(after=>'policy' in after&&after.policy.classificationIncomplete))return refuse('overtime review required')
+ if(forecasts.some(after=>'doubleMinutes' in after&&after.doubleMinutes))return refuse('double time')
+ if(forecasts.some(after=>after.overtimeMinutes))return refuse('overtime')
+ if(forecasts.some(after=>!('policy' in after)&&Object.values(after.days).some(m=>m>DAY_LIMIT)))return refuse('daily hours limit')
  return {fit:f,projection}
 }
 /** Teammates in the caller's position (everyone, if positions are not set): qualified by least hours after,
  * left out by reason, then by overlap and projected hours. */
 export function shortlist(s:State,shift:Row,at:string,callerId=shift.staffId) {
- const caller=s.staff.find(p=>p.id===callerId)
+ const caller=s.staff.find(p=>p.id===callerId),site=siteOf(s,shift)
  const order=['overtime','double time','overtime review required','daily hours limit','minimum rest','already on','time off','unavailable','not qualified','maximum hours','minor rule']
- const team=s.staff.filter(p=>p.id!==callerId&&p.id!==shift.staffId&&p.active&&!p.erased_at&&(!caller?.position||p.position===caller.position)).map(p=>replacementReview(s,p.id,shift,at).fit)
+ const team=s.staff.filter(p=>p.id!==callerId&&p.id!==shift.staffId&&p.active&&!p.erased_at&&eligibleLocation(s,p.id,site)&&(!caller?.position||p.position===caller.position)).map(p=>replacementReview(s,p.id,shift,at).fit)
  // AVAIL-001: whoever's effective pattern marks the whole shift preferred ranks first.
  const preferred=(f:Fit)=>patternFit(s,f.staffId,shift)?.preferred?0:1
  return {qualified:team.filter(f=>!f.reason).sort((a,b)=>preferred(a)-preferred(b)||a.after-b.after),leftOut:team.filter(f=>f.reason).sort((a,b)=>order.indexOf(a.reason!)-order.indexOf(b.reason!)||(a.overlap??0)-(b.overlap??0)||a.after-b.after)}
@@ -99,7 +100,9 @@ export function cover(c:Context,name:string,p:Record<string,any>) {
   const list=shortlist(c.s,r,c.now),note=text(p.note,'note',280,true)
   const shift=put(c,'shifts',{...r,site:siteOf(c.s,r),callout:{staffId:r.staffId,note,at:c.now,by:c.a.id,qualified:list.qualified,leftOut:list.leftOut}},r)
   const offers=outreach(c,shift,list)
-  c.entity=shift.id;return {shift,offers}
+  c.entity=shift.id
+  if(c.a.role==='owner'||c.a.role==='manager')return {shift,offers}
+  return {shift:{...shift,callout:personalCallout(shift.callout,c.a.staffId)},offers:[]}
  }
  if(name==='cover.respond') {
   keys(p,['id','revision','decision','note']);const o=get(c.s,'offers',p.id);exact(o,p);need(o.staffId===self(c.a),'Only your own offer',403)

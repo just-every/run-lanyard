@@ -107,7 +107,7 @@ export async function noticesCases(h) {
  // A closed call-out offer: approving one cover explicitly closes the others and their expiry reminders.
  const dee=(await f.state(f.dee.cookie,15)).shifts.find(x=>x.staffId===f.dee.id)
  const callout=await f.cmd('shift.callout',{...pin(dee),note:'Private family reason'},f.dee.cookie,200,16)
- const offers=callout.offers
+ const offers=(await f.state(h.owner,17)).offers.filter(o=>o.shiftId===callout.shift.id)
  assert.ok(offers.length>=2,'two offers go out')
  await f.tick(17)
  const live=()=>stored().then(r=>r.filter(n=>n.kind==='offer-expiry'&&offers.some(o=>o.id===n.subject)))
@@ -408,7 +408,7 @@ async function eventNoticesApi(h,f){
  // replacement approval retain their own notice receipts.
  const callout=await cmd('shift.callout',{...pin(assigned.shift),note:'Private medical reason'},dee.cookie)
  assert.ok((await read(manager)).some(n=>n.topic==='coverage'&&n.label==='Call-out needs cover'))
- let replacement=callout.offers.find(o=>o.staffId===ben.id)
+ let replacement=(await later(ben)).offers.find(o=>o.shiftId===callout.shift.id)
  assert.ok(replacement);assert.ok((await read(ben)).some(n=>n.source.id===replacement.id&&n.label==='Replacement shift offered'))
  replacement=await cmd('cover.respond',{...pin(replacement),decision:'accepted',note:'Private cover reply'},ben.cookie)
  assert.ok((await read(manager)).some(n=>n.source.id===replacement.id&&n.label==='Replacement offer accepted'))

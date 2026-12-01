@@ -30,7 +30,10 @@ export async function minorApi(h){
  const other=await h.cmd('roster.prepare',{week,shifts:[...shifts,spec(add(week,5),'10:00','11:00',ben)]});assert.deepEqual(other.conflicts,[]);await h.cmd('roster.publish',pin(other))
  const published=(await h.state()).shifts.find(x=>x.staffId===ben.id&&x.status==='published')
  const swap=await h.cmd('swap.propose',{shiftId:published.id,revision:published.revision,to:alex.id},ben.cookie,409);assert.match(swap.error,/not eligible/)
- const callout=await h.cmd('shift.callout',{...pin(published),note:'Cannot cover this hour'},ben.cookie);assert.ok(!callout.offers.some(o=>o.staffId===alex.id));assert.ok(callout.shift.callout.leftOut.some(o=>o.staffId===alex.id&&o.minorRule.includes('school-week')))
+ await h.cmd('shift.callout',{...pin(published),note:'Cannot cover this hour'},ben.cookie)
+ const coverState=await h.state()
+ assert.ok(!coverState.offers.some(o=>o.shiftId===published.id&&o.staffId===alex.id))
+ assert.ok(coverState.shifts.find(o=>o.id===published.id).callout.leftOut.some(o=>o.staffId===alex.id&&o.minorRule.includes('school-week')))
  const before=(await h.state()).clocks.length
  const early=await h.cmd('clock.in',{commandId:'synthetic-lanyard-2',capturedAt:local(past,'06:00')},alex.cookie,409);assert.match(early.error,/outside permitted clock hours/);assert.equal((await h.state()).clocks.length,before)
  await h.cmd('clock.in',{commandId:'synthetic-lanyard-4',capturedAt:local(past,'15:00')},alex.cookie)

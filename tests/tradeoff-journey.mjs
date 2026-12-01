@@ -364,8 +364,9 @@ async function retainedCoverTradeoff(){
   await h.cmd('roster.publish',pin(draft))
   const shift=(await h.state()).shifts.find(x=>x.status==='published')
   const called=await h.cmd('shift.callout',{...pin(shift),note:'Tuesday cover needed'},f.people[0].cookie)
-  assert.equal(called.offers.length,1)
-  const offer=called.offers[0]
+  const offers=(await h.state(f.manager.cookie)).offers.filter(o=>o.shiftId===called.shift.id)
+  assert.equal(offers.length,1)
+  const offer=offers[0]
   assert.equal(offer.staffId,f.people[1].id)
   await h.cmd('cover.respond',{...pin(offer),decision:'declined'},f.people[1].cookie)
   const native=await h.send('/api/lanyard/fairness?'+new URLSearchParams({week:f.week,site:f.site,weeks:1}),undefined,f.manager.cookie)

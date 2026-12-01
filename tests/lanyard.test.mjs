@@ -328,7 +328,9 @@ test('a call-out is offered to qualified teammates within overtime, and a manage
   await h.cmd('roster.publish', { id: week.id, revision: week.revision })
   const same = x => Date.parse(x.start) === Date.parse(sat.start), called = (await h.state(jess.cookie)).shifts.find(same)
   await h.cmd('shift.callout', { id: called.id, revision: called.revision, note: 'I can’t come in this morning.' }, luis.cookie, 403)
-  const { shift, offers } = await h.cmd('shift.callout', { id: called.id, revision: called.revision, note: 'I can’t come in this morning.' }, jess.cookie)
+  await h.cmd('shift.callout', { id: called.id, revision: called.revision, note: 'I can’t come in this morning.' }, jess.cookie)
+  const review = await h.state()
+  const shift = review.shifts.find(x => x.id === called.id), offers = review.offers.filter(x => x.shiftId === called.id)
   assert.deepEqual(shift.callout.qualified.map(f => [f.staffId, f.before, f.after]), [[luis.id, 0, 450]])
   assert.deepEqual(shift.callout.leftOut.map(f => [f.staffId, f.reason, f.after]), [[andrea.id, 'overtime', 2610]])
   const offer = (await h.state(luis.cookie)).offers[0]
@@ -978,7 +980,8 @@ test('AVAIL-001: a staff weekly pattern waits for approval, lists the published 
   assert.deepEqual(heavy.conflicts.map(x => [heavy.shifts.find(s => s.id === x.shiftId).start, x.reason]), [['2027-06-20T14:00:00.000Z', 'Over maximum weekly hours']])
   // Ben calls out of Tuesday: Alex (preferred that day, 7.5 h on) ranks above Cara (0 h on).
   const tuesday = (await h.state(ben.cookie)).shifts.find(x => x.start === '2027-06-08T14:00:00.000Z')
-  const { shift: called } = await h.cmd('shift.callout', { id: tuesday.id, revision: tuesday.revision, note: 'Sick' }, ben.cookie)
+  await h.cmd('shift.callout', { id: tuesday.id, revision: tuesday.revision, note: 'Sick' }, ben.cookie)
+  const called = (await h.state(priya.cookie)).shifts.find(x => x.id === tuesday.id)
   assert.deepEqual(called.callout.qualified.map(f => f.staffId), [alex.id, cara.id])
   const page = await h.send('/app/schedule?week=2027-06-07', undefined, alex.cookie)
   assert.match(page.text, /Tue preferred 06:00-16:00/); assert.match(page.text, /Except 2027-06-09 unavailable/)
@@ -1391,7 +1394,7 @@ test('COVER-004: a two-tier open shift by part-time priority: tier two waits, ti
   assert.match((await h.send('/app/people', undefined, h.owner)).text, /Flag: added while access-to-hours offers for San Jose/)
   // Call-out replacements follow the cafe's order: one teammate per hour, fewest hours then name.
   const shift = (await h.state(ana.cookie)).shifts.find(x => x.staffId === ana.id)
-  const out = await h.cmd('shift.callout', { id: shift.id, revision: shift.revision }, ana.cookie)
+  const out = await h.cmd('shift.callout', { id: shift.id, revision: shift.revision }, priya.cookie)
   assert.deepEqual(out.offers.map(x => [x.staffId, x.tier]), [[ben.id, 1], [cy.id, 2], [dee.id, 3], [eve.id, 4]])
   const later = out.offers[1]
   assert.deepEqual((await h.state(cy.cookie)).offers, [])

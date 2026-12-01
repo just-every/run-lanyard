@@ -21,11 +21,11 @@ function badge(o:any,tz:string) {
 }
 function leftOut(s:any,w:Week,list:any[]) {
  if(!list.length)return ''
- const named=list.slice(0,2).map(f=>{
+ const named=list.map(f=>{
   const shift=f.shiftId&&rows(s,'shifts').find(x=>x.id===f.shiftId)
   return `<strong>${h(person(s,f.staffId))}</strong> · ${h(f.reason)}${shift?` ${h(span(shift.start,shift.end,w.tz))}`:''}${['overtime','double time','maximum hours'].includes(f.reason)?` · ${h(hours(f.after))} projected hrs`:''}`
- }),rest=list.length-named.length
- return `<p class="left-out">Left out: ${named.join(' · ')}${rest?` · ${h(rest)} more ineligible`:''}</p>`
+ }),more=named.slice(2)
+ return `<p class="left-out">Left out: ${named.slice(0,2).join(' · ')}</p>${more.length?`<details class="left-out"><summary>${h(more.length)} more ineligible</summary><ul>${more.map(reason=>`<li>${reason}</li>`).join('')}</ul></details>`:''}`
 }
 /** The shortlist for one uncovered shift: who was offered it, their answers, and the manager's decision. */
 export function coverPopover(s:any,w:Week,x:any,back:string,waitLink:string) {
@@ -38,7 +38,7 @@ export function coverPopover(s:any,w:Week,x:any,back:string,waitLink:string) {
  const list=ordered.map(({f,o,review})=>{
   const p=staffOf(s,o.staffId),site=p?.site&&p.site!==w.site?`<span class="from">${h(p.site)}</span>`:''
   const projection=review?.cost,weekly=review?.eligibility??f
-  const cost=projection?`<span class="quote">Shift ${projection.shiftCents===null?'rate not set':h(money(projection.shiftCents))}${projection.differenceCents===null?' · cost difference unknown':` · ${projection.differenceCents>=0?'+':'−'}${h(money(Math.abs(projection.differenceCents)))} vs original`} · ${h(hours(projection.overtimeMinutes))} projected overtime hrs${projection.premiumCents===null?' · premium unknown':` · ${h(money(projection.premiumCents))} premium`}</span>`:''
+  const cost=projection?`<span class="quote">Shift ${projection.shiftCents===null?'rate not set':h(money(projection.shiftCents))}${projection.differenceCents===null?' · cost difference unknown':` · ${projection.differenceCents>=0?'+':'−'}${h(money(Math.abs(projection.differenceCents)))} vs original`} · ${h(hours(projection.overtimeMinutes))} projected overtime hrs${projection.doubleMinutes?` · ${h(hours(projection.doubleMinutes))} projected double-time hrs`:''}${projection.premiumCents===null?' · premium unknown':` · ${h(money(projection.premiumCents))} premium`}</span>`:''
   const legacy=!Number.isInteger(o.shiftRevision)?'<span class="quote">Legacy offer: shift revision was not recorded. Refresh the case for fresh acceptance and approval.</span>':''
   const quote=o.note?`<q>${h(o.note)}</q>`:o.status==='sent'&&!(o.opensAt>new Date().toISOString())?'<span class="waiting">No reply yet</span>':''
   const blocked=review?.eligibility?.reason?`<span class="quote">No longer qualified: ${h(review.eligibility.reason)}</span>`:''
