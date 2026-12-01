@@ -1,11 +1,48 @@
-import {type Context,keys,text,integer,need,put,get,exact,work} from './model'
+import {type Context,type State,type Actor,keys,text,integer,need,put,get,exact,work,staff,self} from './model'
+import {date} from './aca'
 import {localDate} from './settings'
 import {fairworkCoverage} from './fairwork-catalog'
 const number=(v:unknown,label:string)=>integer(typeof v==='string'?Number(v):v,label,0,10000000)
+export function fairworkEstimatesFor(s:State,a:Actor){
+ if(a.role==='owner')return s.fairworkestimates
+ if(a.role==='agent'||!s.staff.some(p=>p.id===a.staffId&&p.active&&!p.erased_at))return []
+ return s.fairworkestimates.filter(r=>r.staffId===a.staffId)
+}
 /** Owner-reviewed applicability and retained consequence previews; no change authorization is granted. */
 export function fairworkCommand(c:Context,name:string,p:Record<string,any>){
  if(!name.startsWith('fairwork.'))return undefined
+ if(name==='fairwork.estimate.acknowledge'){
+  keys(p,['id','revision'])
+  const recipient=self(c.a),estimate=get(c.s,'fairworkestimates',p.id)
+  need(estimate.staffId===recipient,'Not found',404)
+  exact(estimate,p)
+  need(!estimate.acknowledgment,'Estimate already acknowledged',409)
+  const acknowledgment={version:estimate.version,by:c.a.id,at:c.now}
+  return put(c,'fairworkestimates',{...estimate,acknowledgment},estimate)
+ }
  need(c.a.role==='owner','Owner required for fair-workweek review',403)
+ if(name==='fairwork.estimate.issue'){
+  keys(p,['id','revision','policyRevision','site','staffId','effectiveDate','weeklyHours','workdays','onCall'])
+  const site=text(p.site,'site',80),person=staff(c,p.staffId)
+  need(person.site===site,'Choose an employee at this cafe',409)
+  const policy=c.s.fairworkpolicies.find(r=>r.site===site)
+  need(policy?.covered,'A covered cafe is required to issue an estimate',409)
+  exact(policy,{revision:number(p.policyRevision,'coverage revision')})
+  const old=c.s.fairworkestimates.find(r=>r.staffId===person.id&&r.site===site)
+  if(old){
+   need(p.id===old.id,'Reload the current estimate before revising it',409)
+   exact(old,p)
+  }else need(p.id===undefined&&p.revision===undefined,'Estimate not found',404)
+  const weeklyHours=typeof p.weeklyHours==='string'&&p.weeklyHours.trim()?Number(p.weeklyHours):p.weeklyHours
+  need(typeof weeklyHours==='number'&&Number.isFinite(weeklyHours)&&weeklyHours>=0&&weeklyHours<=168,'Weekly hours must be between 0 and 168')
+  const {versions=[],...previous}=old??{}
+  return put(c,'fairworkestimates',{
+   staffId:person.id,site,policyId:policy.id,policyRevision:policy.revision,
+   effectiveDate:date(p.effectiveDate,'effective date'),weeklyHours,
+   workdays:text(p.workdays,'typical workdays',200),onCall:text(p.onCall,'on-call expectations',500),
+   version:(old?.version??0)+1,issuedAt:c.now,issuedBy:c.a.id,acknowledgment:null,versions:old?[...versions,previous]:[]
+  },old)
+ }
  if(name==='fairwork.save'){
   keys(p,['site','revision','preset','industry','employees','locations','localEmployees','subjectToBusinessTax','reason'])
   const site=text(p.site,'site',80),old=c.s.fairworkpolicies.find(r=>r.site===site)

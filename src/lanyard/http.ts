@@ -1,3 +1,4 @@
+import {fairworkEstimatesFor} from './domain/fairwork'
 import {cutoffReports} from './domain/cutoff'
 import {tipPoolReviewSources} from './domain/tip-pools'
 import {demandGenerationRead,demandComparisonRead,demandCoverageRead} from './domain'
@@ -174,6 +175,11 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
     auditOnly=auditRestricted(await load(env.DB),who)
     if(auditOnly&&(request.method!=='GET'||!['/app/audit','/api/lanyard/audit','/api/lanyard/audit.csv'].includes(path)))fail('Audit authority grants only report reads and downloads',403)
     if (request.method === 'GET') {
+      const estimatePath=path.match(/^\/api\/lanyard\/fairwork-estimates\/([\w-]+)$/)
+      if(estimatePath){
+        const estimate=fairworkEstimatesFor(await load(env.DB),who).find(r=>r.id===estimatePath[1])
+        return estimate?json(estimate):json({error:'Not found'},404)
+      }
       const custom=await customMode(env,who)
       if(custom&&!auditOnly&&!['/api/lanyard/intervals','/app/intervals','/app','/app/schedule','/app/time','/app/calendar','/api/lanyard/calendar','/app/access','/api/lanyard/state','/api/lanyard/access','/app/chat','/api/lanyard/chat'].includes(path)&&!path.startsWith('/api/lanyard/chat/messages/')&&!/^\/api\/lanyard\/kiosk-photos\/[\w-]+$/.test(path)&&!/^\/(app|api\/lanyard)\/contacts\/[\w-]+$/.test(path)&&!/^\/api\/lanyard\/batches\/[\w-]+\.(csv|tsv|txt|xlsx|iif)$/.test(path))fail('This read is unavailable to custom levels',403)
       if(path==='/api/lanyard/cutoffs'){if(who.role!=='owner')fail('Only the owner monitors payroll cutoffs',403);return json(await cutoffReports(await load(env.DB),who,new Date().toISOString(),env.DB,url.searchParams.get('periodId')??undefined))}

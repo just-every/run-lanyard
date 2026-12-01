@@ -42,6 +42,7 @@ export function readable(s:State,a:Actor,events:Event[]):Event[] {
   // FEEDBACK-001: events on anonymous feedback name its author, so only their performer reads them.
   if(privateEntity(s,e.entityId))return false
   const {people,sites,person}=subject(s,index,e.entityId)
+  if(e.action.startsWith('fairwork.estimate.'))return person===a.staffId
   // A cafe setting with no cafe named covers every cafe, so every manager reads it.
   if(a.role==='manager')return [...people].some(id=>siteOf(id)===home)||(!people.size&&(sites.has(home)||sites.has('')))
   // JOURNAL-001: a private note's events stay with its writers, not its employee.

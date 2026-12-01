@@ -548,5 +548,16 @@
   "In {brand}: employee acknowledged; external delivery not attempted": "En {brand}: confirmado por la persona empleada; no se intentó el envío externo",
   "In {brand}: available; not acknowledged; external delivery not attempted": "En {brand}: disponible; sin confirmar; no se intentó el envío externo",
   "Review linked demand case": "Revisar caso de demanda vinculado",
-  "Fresh source review required": "Se requiere revisar las fuentes actuales"
+  "Fresh source review required": "Se requiere revisar las fuentes actuales",
+  "Issued": "Fecha de emisión",
+  "Effective date": "Fecha de vigencia",
+  "Typical weekly hours": "Horas semanales habituales",
+  "Typical workdays": "Días de trabajo habituales",
+  "On-call expectations": "Disponibilidad de guardia prevista",
+  "Receipt": "Acuse de recibo",
+  "No acknowledgment recorded": "Sin acuse de recibo",
+  "Version {version}": "Versión {version}",
+  "Previous estimates": "Estimaciones anteriores",
+  "Acknowledge this estimate": "Acusar recibo de esta estimación",
+  "My good-faith schedule estimates": "Mis estimaciones de horario de buena fe"
 }

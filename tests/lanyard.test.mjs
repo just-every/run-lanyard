@@ -2435,6 +2435,8 @@ test('AI-001: owner-scoped sources and model sends refuse other roles and erasur
 test('AI-001: owner corrects extracted fields inspects sources and approves a draft at 1440 and 390',async()=>{const {aiScheduleBrowser}=await import('./ai-schedule-journey.mjs');await aiScheduleBrowser()})
 
 test('POLICY-002: attributable source-versioned coverage and retained consequence previews refuse unauthorized and stale decisions atomically',async()=>{const {fairworkApi}=await import('./fairwork-journey.mjs');await fairworkApi()})
+test('POLICY-002: dated good-faith estimates retain exact employee receipts and refuse stale decisions and coworker reads',async()=>{const {estimateApi}=await import('./fairwork-estimate-journey.mjs');await estimateApi()})
+test('POLICY-002: an owner revises a good-faith estimate in Settings and the employee acknowledges it on Schedule',async()=>{const {estimateBrowser}=await import('./fairwork-estimate-journey.mjs');await estimateBrowser()})
 test('POLICY-002: owner reviews coverage and change consequences in Settings',async()=>{const {fairworkBrowser}=await import('./fairwork-journey.mjs');await fairworkBrowser()})
 
 test('TEAM-001: owner organization records retain hierarchy and eligible locations without granting authority',()=>run(async h=>{const {organizationApi}=await import('./organization-journey.mjs');await organizationApi(h)}))
