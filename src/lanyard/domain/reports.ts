@@ -7,12 +7,63 @@ import {siteOf} from './team'
 import {attendanceFact} from './attendance'
 import {laborCosts} from './labor-cost'
 
-export const reportKinds=['schedule','attendance','breaks','PTO','worked','labor','tips','payroll'] as const
+export const payrollReconciliationKind='payroll-reconciliation'
+export const reportKinds=['schedule','attendance','breaks','PTO','worked','labor','tips','payroll',payrollReconciliationKind] as const
 export function reportSites(s:State,a:Actor) {
  manager(a)
  return a.role==='owner'?[...new Set([...s.locations.map(l=>l.site),...s.staff.map(p=>p.site??''),...s.shifts.map(x=>siteOf(s,x)),...s.forecasts.map(f=>f.site??''),...s.sales.map(r=>r.site)])].sort():[s.staff.find(p=>p.id===a.staffId)?.site??'']
 }
 export type ReportRow={kind:string;date:string;site:string;job:string;staffId:string;sourceId:string;revision:number;status:string;minutes:number|null;overtimeMinutes:number|null;amountCents:number|null;incomplete:boolean;detail:string}
+type TimeSource={timeId:string;timeRevision:number;minutes:number}
+type ClaimSource=TimeSource&{batchId:string;batchRevision:number}
+export type PayrollReconciliationDetail={approvedMinutes:number;exportedMinutes:number;balanceMinutes:number;adjustmentMinutes:number;approvedSources:TimeSource[];claims:ClaimSource[]}
+type Reconciliation={approvedSources:TimeSource[];claims:ClaimSource[];balances:Map<string,number>}
+
+function payrollReconciliation(s:State,from:string,site:string|null,job:string|null,person:string|null,within:(date:string)=>boolean):ReportRow[] {
+ const people=new Map<string,Reconciliation>()
+ const entry=(id:string)=>{
+  const current=people.get(id)??{approvedSources:[],claims:[],balances:new Map<string,number>()}
+  people.set(id,current)
+  return current
+ }
+ const update=(r:Reconciliation,rootId:string,delta:number)=>r.balances.set(rootId,(r.balances.get(rootId)??0)+delta)
+ const inScope=(t:{site?:string;job?:string})=>(site===null||(t.site??'')===site)&&(!job||(t.job??'')===job)
+ const inPeriod=(t:{start:string;staffId:string})=>(!person||t.staffId===person)&&within(localDate(t.start,s.timezone))
+ const times=new Map(s.timesheets.map(t=>[t.id,t]))
+ const batches=new Map(s.batches.filter(b=>b.status==='exported'||b.status==='acknowledged').map(b=>[b.id,b]))
+ for(const t of times.values()){
+  if(t.status!=='approved'||!inPeriod(t))continue
+  const work=t.workSegments?.length?t.workSegments:[{site:siteOf(s,t),job:t.job,minutes:t.minutes}]
+  const matching=work.filter(inScope)
+  if(!matching.length)continue
+  const minutes=matching.reduce((sum:number,w:{minutes:number})=>sum+w.minutes,0),r=entry(t.staffId)
+  r.approvedSources.push({timeId:t.id,timeRevision:t.revision,minutes})
+  update(r,t.rootId||t.id,minutes)
+ }
+ for(const claim of s.claims){
+  const t=times.get(claim.time_id),b=batches.get(claim.batch_id)
+  if(!t||!b||!inPeriod(t))continue
+  let minutes=claim.minutes
+  if(site!==null||job){
+   // The signed claim can be split into retained job/site lines. Premium and
+   // classified pay lines do not change the enclosing worked-time claim.
+   const matching=b.lines.filter((l:any)=>l.timeId===t.id&&l.revision===claim.time_revision&&!l.payCode&&inScope({site:l.site??siteOf(s,t),job:l.job??t.job}))
+   if(!matching.length)continue
+   minutes=matching.reduce((sum:number,l:{minutes:number})=>sum+l.minutes,0)
+  }
+  const r=entry(t.staffId)
+  // Acknowledgement advances the batch one revision after the export.
+  r.claims.push({timeId:t.id,timeRevision:claim.time_revision,batchId:b.id,batchRevision:b.revision-(b.status==='acknowledged'?1:0),minutes})
+  update(r,claim.root_id,-minutes)
+ }
+ return [...people].map(([staffId,r])=>{
+  const approvedMinutes=r.approvedSources.reduce((sum,v)=>sum+v.minutes,0),exportedMinutes=r.claims.reduce((sum,v)=>sum+v.minutes,0)
+  const balanceMinutes=approvedMinutes-exportedMinutes
+  const adjustmentMinutes=[...r.balances.values()].reduce((sum,v)=>sum+Math.min(v,0),0)
+  const detail:PayrollReconciliationDetail={approvedMinutes,exportedMinutes,balanceMinutes,adjustmentMinutes,approvedSources:r.approvedSources,claims:r.claims}
+  return {kind:payrollReconciliationKind,date:from,site:site??'',job:job??'',staffId,sourceId:staffId,revision:s.version,status:adjustmentMinutes<0?'Adjustment due':balanceMinutes>0?'Minutes remaining':'Balanced',minutes:balanceMinutes,overtimeMinutes:null,amountCents:null,incomplete:false,detail:JSON.stringify(detail)}
+ })
+}
 export function operationalReport(s:State,a:Actor,q:URLSearchParams,now:string) {
  manager(a)
  const from=date(q.get('from'),'period start'),through=date(q.get('through'),'period end'),asOf=instant(now)
@@ -21,6 +72,7 @@ export function operationalReport(s:State,a:Actor,q:URLSearchParams,now:string) 
  need(a.role==='owner'||site===home,'Not found',404)
  need(!staffId||mayReadPerson(s,a,staffId),'Not found',404)
  need(kind==='all'||reportKinds.some(k=>k===kind),'Unknown report kind')
+ need(kind!==payrollReconciliationKind||a.role==='owner','Only the owner can view payroll reconciliation',403)
  const rows:ReportRow[]=[],within=(d:string)=>d>=from&&d<=through
  const visible=(r:{site:string;staffId:string;job:string})=>(site===null||r.site===site)&&(!job||r.job===job)&&(!staffId||r.staffId===staffId)&&(!r.staffId||mayReadPerson(s,a,r.staffId))
  const add=(r:ReportRow)=>{if(within(r.date)&&visible(r)&&(kind==='all'||kind===r.kind))rows.push(r)}
@@ -65,6 +117,7 @@ export function operationalReport(s:State,a:Actor,q:URLSearchParams,now:string) 
    const on=l.date??(l.start?localDate(l.start,s.timezone):'')
    add(row('payroll',{...l,id:b.id,revision:b.revision},on,{status:b.status,minutes:l.minutes??0,amountCents:l.costCents??null,incomplete:true,detail:JSON.stringify({timeId:l.timeId??null,sourceRevision:l.revision??null,payInputId:l.payInputId??null,providerReconciled:null,label:'Native export record; employer acknowledgement does not establish provider-applied payroll.'})}))
   }
+  if(kind==='all'||kind===payrollReconciliationKind)rows.push(...payrollReconciliation(s,from,site,job,staffId,within))
  }
  rows.sort((x,y)=>x.date.localeCompare(y.date)||x.kind.localeCompare(y.kind)||x.sourceId.localeCompare(y.sourceId))
  const totals=reportKinds.map(kind=>{const own=rows.filter(r=>r.kind===kind);return {kind,rows:own.length,minutes:own.reduce((n,r)=>n+(r.minutes??0),0),overtimeMinutes:own.reduce((n,r)=>n+(r.overtimeMinutes??0),0),knownAmountCents:own.filter(r=>r.status!=='declared').reduce((n,r)=>n+(r.amountCents??0),0),...(kind==='tips'?{declaredAmountCents:own.filter(r=>r.status==='declared').reduce((n,r)=>n+(r.amountCents??0),0)}:{}),incomplete:!own.length||own.some(r=>r.incomplete)}})

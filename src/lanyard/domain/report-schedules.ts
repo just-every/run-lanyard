@@ -6,7 +6,7 @@ import {auditRestricted} from './audit-access'
 import {actor} from './storage'
 import {dayAfter} from './aca'
 import {localDate} from './settings'
-import {operationalReport,reportSites} from './reports'
+import {operationalReport,payrollReconciliationKind,reportSites} from './reports'
 
 export function deliveryPeriod(s:State,due:string,days:number) {
  const through=dayAfter(localDate(due,s.timezone),-1)
@@ -44,7 +44,7 @@ export async function reportScheduleCommand(c:Context,name:string,p:Record<strin
  need(cadenceDays===1||cadenceDays===7,'Choose daily or weekly delivery')
  need(nextDue>=c.now&&Date.parse(nextDue)-Date.parse(c.now)<=366*86400000,'First run must be within the next year')
  const reader=await reportRecipient(c.db,c.s,c.a,recipient,site)
- need(reader.role==='owner'||!['PTO','payroll'].includes(kind),'Private paid-time and payroll reports remain owner-only',403)
+ need(reader.role==='owner'||!['PTO','payroll',payrollReconciliationKind].includes(kind),'Private paid-time and payroll reports remain owner-only',403)
  operationalReport(c.s,reader,new URLSearchParams({site,kind,job,person,...deliveryPeriod(c.s,nextDue,periodDays)}),c.now)
  need(c.secret,'Installation secret required',503)
  const schedule=put(c,'reportschedules',{label,recipient,recipientId:reader.id,site,kind,job,person,periodDays,cadenceDays,nextDue,enabled:true,ownerId:c.a.id,authorityDigest:await recipientBinding(c.secret,c.s,reader,site),approvedAt:c.now,approvedBy:c.a.id},old)
