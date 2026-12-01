@@ -7,7 +7,7 @@ The fixtures are fictional and intended for a local rehearsal.
 
 ## Start the adapted installation
 
-From an empty local checkout with rer on PATH:
+Run these commands from an empty local checkout with rer on PATH.
 
 ```sh
 umask 077

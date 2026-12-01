@@ -47,8 +47,9 @@ use the incoming seed defaults for that file.
    of the **pre-upgrade** adapted commit, finish setup as the archived owner
    and stop it. From that same checkout, check out the resolved rehearsal
    commit so the restored data stays in place, then run `rer install` and
-   `rer setup --answers /private/path/setup.json --non-interactive` before
-   `rer dev`. Setup applies pending local migrations. Use the restored data
+   `rer setup --answers exports/setup.json --non-interactive` before
+   `rer dev`. Use the private copy of the answers from the restore step.
+   Setup applies pending local migrations. Use the restored data
    to check your records, business-specific screens and each role you rely on.
    Run `rer verify` with dev stopped.
 6. Stop the working installation and take a fresh backup. Apply the tested
@@ -56,3 +57,9 @@ use the incoming seed defaults for that file.
    migration, restore the pre-upgrade archive into an empty checkout of the
    pre-upgrade revision. Keep the upgraded data available if you need to
    reconcile work recorded after cutover.
+
+The Harbour & Vine rehearsal merged the example folder from `v0.1.4` into
+`v0.1.5` cleanly. A deliberate edit to the same installer lines conflicted
+with the release's mail-off support. Keeping the release installer and
+reapplying the saved answers preserved the branding. The restored rehearsal
+database kept its crew record after setup applied migration `0037`.

@@ -406,7 +406,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "38ee88237731706298621e9a295adc246748b05443a233cfced225f111846693",
+      "sha256": "1ee358cec6f6dbb3b060ce04aaaa6eaf76f3671499c7112872b8eb75b118c7c6",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -466,7 +466,7 @@
       "executable": false
     },
     "docs/UPGRADE.md": {
-      "sha256": "456a651227943ba2c7499e614c56aa99d7e4c616965bdb9844914516261a285d",
+      "sha256": "05d59dc9d90d751b38a5c9a003f20dc02950e4ea80fc183980b3bf6e56482f20",
       "executable": false
     },
     "docs/WORKFORCE.md": {
@@ -478,7 +478,7 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "5180267468d32be2a2a11163733f88b6f4a04159e1e97b8a527d022c8559b70d",
+      "sha256": "fed3cc7696485a0ffa4ab50c23cd4b37952b7bb9bb6b286db560d979606215a8",
       "executable": false
     },
     "examples/harbour-and-vine/setup.local.json": {

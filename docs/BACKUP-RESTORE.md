@@ -15,7 +15,7 @@ Stop preview too if you ran it, and let staff sync any punches still queued on t
 
 ## Verify and inspect the archive
 
-With the checkout's dependencies installed, run:
+With the checkout's dependencies installed, run the inventory command.
 
 ```sh
 node scripts/archive-inventory.mjs exports/lanyard.rer
@@ -46,9 +46,12 @@ For an upgrade, see the [upgrade rehearsal](UPGRADE.md).
 ```sh
 git worktree add --detach ../lanyard-restore ADAPTED_COMMIT
 cd ../lanyard-restore
+umask 077
+mkdir -p exports
+cp /private/path/setup.json exports/setup.json
 rer install
 rer import --input /private/path/lanyard.rer --yes
-rer setup --answers /private/path/setup.json --non-interactive
+rer setup --answers exports/setup.json --non-interactive
 rer dev
 ```
 
@@ -56,6 +59,8 @@ Put the archived owner's email in `OWNER_EMAIL` in the private setup file.
 Include the original branding settings for an adapted app. For default branding,
 `rer setup --owner-email original-owner@example.com` also works. Import
 refuses a populated destination and rejects damaged archives.
+Some older launchers require a checkout-relative answers path. The copy
+under `exports/` is ignored by Git.
 
 The archive includes owner and staff identities, schedules, hours, payroll files,
 import originals and journals, scoped access grants, product settings such as
