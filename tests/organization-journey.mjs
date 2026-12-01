@@ -119,6 +119,16 @@ export async function organizationBrowser(){
   await sign(reviewer);await screens('organization-approver');await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Approve time',exact:true}).click();assert.equal((await h.state()).timesheets.find(t=>t.id===sheet.id).status,'approved')
   await sign(payroller);await page.getByRole('button',{name:'Prepare payroll',exact:true}).click();const exportForm=page.locator('form[action*="name=payroll.export"]');await exportForm.locator('input[type=checkbox]').check();await exportForm.getByRole('button',{name:'Export payroll',exact:true}).click()
   const file=await context.request.get(h.origin+await page.getByRole('link',{name:'Download payroll',exact:true}).getAttribute('href'));assert.equal(file.status(),200);assert.ok((await file.text()).includes(alex.payrollId));await screens('organization-payroll')
+  const cafeLevel=roleLevels.find(l=>l.defaultRole==='Read-only analyst')
+  await h.cmd('access.level.save',{...pin(cafeLevel),name:cafeLevel.name,site:cafeLevel.site,permissions:['reports.view']})
+  const cafeGrant=await h.cmd('access.grant',{levelId:cafeLevel.id,staffId:analyst.id,site:'Ocean Beach'})
+  await sign(analyst)
+  await page.locator('form').filter({has:page.getByRole('button',{name:'Open interval report',exact:true})}).getByLabel('Day',{exact:true}).fill('2026-10-12')
+  await page.getByRole('button',{name:'Open interval report',exact:true}).click()
+  assert.deepEqual(await page.locator('td[data-label="Actual hours"]').allTextContents(),['1.00','1.00','1.00'])
+  assert.equal(await page.locator('td[data-label="Actual labor %"]').first().innerText(),'—')
+  await screens('organization-cafe-report')
+  await h.cmd('access.revoke',pin(cafeGrant))
   await h.cmd('time.prepare',{staffId:reviewer.id,start:'2026-10-12T09:00:00Z',end:'2026-10-12T11:00:00Z',breakMinutes:0,reason:'Kitchen missed clock',site:'Ocean Beach'})
   await sign(analyst)
   const options=page.locator('select[name="departmentId"]')
@@ -277,21 +287,32 @@ export async function departmentReportApi(h){
  const cafe=await h.cmd('organization.location.save',{name:'Ocean Beach',site:'Ocean Beach',timezone:'UTC',businessId:business.id})
  const counter=await h.cmd('organization.department.save',{name:'Counter',locationId:cafe.id})
  const kitchen=await h.cmd('organization.department.save',{name:'Kitchen',locationId:cafe.id})
+ const foreignBusiness=await h.cmd('organization.business.save',{name:'Second service group'})
+ const foreignCafe=await h.cmd('organization.location.save',{name:'Mission',site:'Mission',timezone:'UTC',businessId:foreignBusiness.id})
+ const foreignCounter=await h.cmd('organization.department.save',{name:'Counter',locationId:foreignCafe.id})
  const date='2026-10-12',start=date+'T09:00:00Z',shifts=[]
  for(const [person,department,position,hourlyRate,shiftEnd,workEnd] of [
   [worker,counter,'Cashier','18.00','11:00','10:30'],
   [other,kitchen,'Cook','24.00','12:00','11:00'],
  ]){
   await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'staff',active:true,site:cafe.site,position,hourlyRate})
-  await h.cmd('organization.member.save',{staffId:person.id,locationIds:[cafe.id],departmentIds:[department.id]})
+  const locations=person===worker?[cafe.id,foreignCafe.id]:[cafe.id]
+  const departments=person===worker?[department.id,foreignCounter.id]:[department.id]
+  await h.cmd('organization.member.save',{staffId:person.id,locationIds:locations,departmentIds:departments})
   const work={staffId:person.id,site:cafe.site,start,breakMinutes:0}
   shifts.push({...work,end:date+'T'+shiftEnd+':00Z'})
   await h.cmd('availability.save',{staffId:person.id,start,end:date+'T12:00:00Z'})
   const sheet=await h.cmd('time.prepare',{...work,end:date+'T'+workEnd+':00Z',reason:'Recorded missed clock'})
   await h.cmd('time.approve',pin(sheet))
  }
+ const foreignShift={staffId:worker.id,site:foreignCafe.site,start:date+'T13:00:00Z',end:date+'T14:00:00Z',breakMinutes:0}
+ await h.cmd('availability.save',{staffId:worker.id,start:foreignShift.start,end:foreignShift.end})
+ shifts.push(foreignShift)
  const draft=await h.cmd('roster.prepare',{week:date,shifts})
  await h.cmd('roster.publish',pin(draft))
+ const publishedForeignShift=(await h.state()).shifts.find(x=>x.site===foreignCafe.site&&x.status==='published')
+ const punch=await h.cmd('clock.in',{commandId:'foreign-cafe-shift',capturedAt:foreignShift.start},worker.cookie)
+ assert.equal(punch.shiftId,publishedForeignShift.id)
  await h.cmd('sales.save',{site:cafe.site,date,hour:9,metric:'sales',value:'250'})
  await h.cmd('daypart.save',{site:cafe.site,name:'Morning',start:'09:00',end:'12:00',targetPercent:'20'})
  const grant=async(department,name,permission)=>{
@@ -323,6 +344,7 @@ export async function departmentReportApi(h){
  assert.ok(hidden.intervals.every(x=>x.actual.cents===null&&x.scheduled.cents===null&&x.actual.laborPercent===null&&x.exceeded===null))
  await read(base+'&site=Ocean%20Beach',analyst.cookie,403)
  await read(base+'&departmentId='+kitchen.id,analyst.cookie,403)
+ await read(base+'&departmentId='+foreignCounter.id,analyst.cookie,403)
  await read(path+'&site=Mission',analyst.cookie,403)
  await h.cmd('roster.prepare',{week:date,shifts},analyst.cookie,403)
  const wages=await grant(counter,'Counter wages','wages.view')
@@ -330,8 +352,14 @@ export async function departmentReportApi(h){
  assert.equal(visible.wagesVisible,true)
  assert.deepEqual(totals(visible,'cents'),[3600,2700])
  assert.ok(visible.intervals.every(x=>x.salesCents===null&&x.forecast===null&&x.daypart===null))
+ const foreignReport=await read(base+'&departmentId='+foreignCounter.id,h.owner)
+ assert.deepEqual(totals(foreignReport,'minutes'),[60,60],'the open punch belongs to its matched shift at the second business')
+ assert.deepEqual(totals(foreignReport,'cents'),[1800,1800])
  await h.cmd('access.revoke',pin(wages))
  assert.deepEqual(await read(path),hidden,'revoking wages immediately hides costs while retaining the same hours')
+ const membership=(await h.state()).orgmemberships.find(m=>m.staffId===worker.id)
+ await h.cmd('organization.member.save',{...pin(membership),staffId:worker.id,locationIds:membership.locationIds,departmentIds:[foreignCounter.id]})
+ assert.deepEqual(totals(await read(path),'minutes'),[0,0],'the next report uses current department membership')
  await h.cmd('access.revoke',pin(reportGrant))
  await read(path,analyst.cookie,403)
  assert.deepEqual((await read('/api/lanyard/access')).reportDepartments,[])

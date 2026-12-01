@@ -4,7 +4,7 @@ import {priced} from './workforce'
 import {policyClassification} from './policy'
 import {workweek} from './payschedules'
 import {segmentPlan,reconcileSegments} from './worksegments'
-import {openPieces,startOf} from './transfers'
+import {openPieces} from './transfers'
 import {holidayBasis,workedHoliday} from './holidays'
 import {differentialBasis,differentialRules} from './differentials'
 import {premiumRecords,premiumCurrent} from './premiums'
@@ -13,7 +13,7 @@ export const liveTime=(t:Row)=>['submitted','approved','returned'].includes(t.st
 /** A pending correction replaces its source only in the estimated view. */
 export function workedRows(s:State,asOf:string,approved=false):Row[] {
  const times=s.timesheets.filter(t=>t.start<asOf&&(approved?t.status==='approved':liveTime(t)&&!s.timesheets.some(x=>x.corrects===t.id&&liveTime(x))))
- const open=approved?[]:s.clocks.filter(k=>k.status==='open'&&k.start<asOf).flatMap(k=>openPieces(s,{...k,...startOf(s,k)},asOf).map((p,i)=>{
+ const open=approved?[]:s.clocks.filter(k=>k.status==='open'&&k.start<asOf).flatMap(k=>openPieces(s,k,asOf).map((p,i)=>{
   const meal=(k.breaks??[]).filter((b:any)=>b.kind==='meal').reduce((n:number,b:any)=>n+Math.max(0,Math.floor((Math.min(Date.parse(b.end??asOf),Date.parse(p.end))-Math.max(Date.parse(b.start),Date.parse(p.start)))/60000)),0)
   return {...p,id:`${k.id}:${i}`,clockId:k.id,status:'open',minutes:Math.max(0,p.minutes-meal)}
  })).filter(p=>p.minutes>0)
