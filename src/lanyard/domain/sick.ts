@@ -52,28 +52,38 @@ export function sickBalance(s:State,staffId:string,plan:Row,on:string,exclude?:s
  return {staffId,policyId:plan.id,site:plan.site,asOf:on,preset:current?.preset,paid:current?.paid!==false,label:current?.label??'Not effective',code:current?.code,balanceMinutes:balance,annualAccrued,annualUsed,pendingMinutes:pending,reconciliationRequired:balance<0,permittedReasons:current?sickReasons(current,on):[],purposeRules:current?.purposeRules,bankBasis:current?.bankBasis,eligibility:sickEligibility(s,staffId,plan,on),sources,...(plan.bank==='vacation'?{bank:plan.bank,increment:current?.increment}: {})}
 }
 export function sickReports(s:State,on:string,staffId?:string){return s.sickpolicies.flatMap(p=>s.staff.filter(w=>!w.erased_at&&(!staffId||w.id===staffId)).map(w=>sickBalance(s,w.id,p,on)).filter(r=>r.sources.some(x=>x.kind!=='carry')||r.pendingMinutes||s.staff.find(w=>w.id===r.staffId)?.site===p.site))}
-function useAllowed(c:Context,u:any,minutes:number){
- const plan=get(c.s,'sickpolicies',u.policyId),retained=sickRule(plan,u.date);need(retained,'Leave policy is not effective',409);const rule=sickBankRule(c.s,u.staffId,plan,retained,u.date)
- const start=c.s.employment.find(e=>e.staffId===u.staffId)?.startDate
+function useAllowed(s:State,u:any,minutes:number){
+ const plan=get(s,'sickpolicies',u.policyId),retained=sickRule(plan,u.date);need(retained,'Leave policy is not effective',409);const rule=sickBankRule(s,u.staffId,plan,retained,u.date)
+ const start=s.employment.find(e=>e.staffId===u.staffId)?.startDate
  need(!rule.wait||start&&u.date>=dayAfter(start,rule.wait),'Waiting period is not complete or employment start date is missing',409)
- const eligibility=sickEligibility(c.s,u.staffId,plan,u.date);need(eligibility.status==='covered',eligibility.label,409)
+ const eligibility=sickEligibility(s,u.staffId,plan,u.date);need(eligibility.status==='covered',eligibility.label,409)
  need(minutes%rule.increment===0,'Use the policy usage increment',409)
  need(!u.policyRevision||u.policyRevision===rule.revision,'Leave policy changed; reject and resubmit the request',409)
- const balance=sickBalance(c.s,u.staffId,plan,u.date,u.id)
+ const balance=sickBalance(s,u.staffId,plan,u.date,u.id)
  need(balance.balanceMinutes>=minutes,'Insufficient accrued leave balance',409)
  need(rule.annualUse===null||balance.annualUsed+minutes<=rule.annualUse,'Annual paid-leave use limit exceeded',409)
  if(plan.bank==='vacation'){
-  const laterDates=new Set(c.s.sickuses.filter(x=>x.id!==u.id&&x.policyId===plan.id&&x.staffId===u.staffId&&x.status==='approved'&&x.date>u.date).map(x=>x.date))
-  const projected={...c.s,sickuses:[...c.s.sickuses.filter(x=>x.id!==u.id),{...u,id:u.id??'',status:'approved',minutes}]}
+  const laterDates=new Set(s.sickuses.filter(x=>x.id!==u.id&&x.policyId===plan.id&&x.staffId===u.staffId&&x.status==='approved'&&x.date>u.date).map(x=>x.date))
+  const projected={...s,sickuses:[...s.sickuses.filter(x=>x.id!==u.id),{...u,id:u.id??'',status:'approved',minutes}]}
   for(const date of laterDates){
    const after=sickBalance(projected,u.staffId,plan,date),laterRule=sickRule(plan,date)!
    need(after.balanceMinutes>=0&&(laterRule.annualUse===null||after.annualUsed<=laterRule.annualUse),'This request would overdraw previously approved vacation PTO',409)
   }
  }
 }
+export function vacationApprovalIssue(s:State,use:Row){
+ try{
+  useAllowed(s,use,use.minutes)
+  need(rateAt(s,use.staffId,'',use.date).cents!==null,'Set the employee rate first',409)
+  return null
+ }catch(error){
+  if(error instanceof Error&&'status' in error&&error.status===409)return error.message
+  throw error
+ }
+}
 function recordPaidDecision(c:Context,u:Row,decision:string,reference:string){
  if(decision==='approved'){
-  useAllowed(c,u,u.minutes)
+  useAllowed(c.s,u,u.minutes)
   need(!c.s.sickuses.some(x=>x.id!==u.id&&x.reference===reference)&&!c.s.holidaypay.some(x=>x.reference===reference),'Paid-service reference is already used',409)
   const credit=c.s.acaCredits.find(x=>x.reference===reference)
   need(u.paid!==false||!credit,'Unpaid leave cannot use a paid-service credit reference',409)
@@ -97,8 +107,9 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
   const policyFields=['id','revision','site','from','code','denominator','annualAccrual','bankCap','carry','annualUse','wait','increment']
   keys(p,vacation?policyFields:[...policyFields,'preset','reasons','normalDayMinutes','employeeCount','incomeAboveMillion','incomeAtLeastMillion','fullTimeEquivalents','portland','domesticWorkers','chainLocations','donations'])
   const presetId=vacation?'employer':p.preset
-  const site=text(p.site,'cafe',80),bank=vacation?'vacation':presetId==='NYC_UPFRONT'?'nyc-supplemental':presetId==='NY_PRENATAL'?'ny-prenatal':'accrued',old=c.s.sickpolicies.find(x=>x.site===site&&(x.bank??'accrued')===bank);need(!p.id||old?.id===p.id,'Add a separate policy for a different leave bank',409);if(old){need(p.id===old.id,'Reload the existing policy',409);exact(old,p)}
+  const site=text(p.site,'cafe',80,vacation),bank=vacation?'vacation':presetId==='NYC_UPFRONT'?'nyc-supplemental':presetId==='NY_PRENATAL'?'ny-prenatal':'accrued',old=c.s.sickpolicies.find(x=>x.site===site&&(x.bank??'accrued')===bank);need(!p.id||old?.id===p.id,'Add a separate policy for a different leave bank',409);if(old){need(p.id===old.id,'Reload the existing policy',409);exact(old,p)}
   const from=date(p.from,'effective date');need(bank!=='nyc-supplemental'||from>='2026-02-22','NYC supplemental entitlement starts February 22, 2026');need(bank!=='ny-prenatal'||from>='2025-01-01','New York prenatal entitlement starts January 1, 2025');need(!old||from>old.from,'New versions take effect after the prior version',409)
+  if(vacation&&old)need(!c.s.sickuses.some(u=>u.policyId===old.id&&u.status==='approved'&&u.date>=from),'Choose an effective date after already approved vacation PTO',409)
   const normalDayMinutes=integer(Number(p.normalDayMinutes??480),'longest normal workday minutes',1,1440)
   const preset=sickPreset(presetId,normalDayMinutes)
   need(preset||presetId==='employer','Choose a listed preset or employer-configured')
@@ -112,12 +123,16 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
   keys(p,vacation?['policyId','start','end','minutes']:['policyId','start','end','minutes','purpose'])
   const staffId=self(c.a)!,plan=get(c.s,'sickpolicies',p.policyId),w=window(p,1),on=localDate(w.start,c.s.timezone)
   need(vacation===(plan.bank==='vacation'),'Choose a policy for this leave type',409)
+  if(vacation){
+   const home=c.s.staff.find(w=>w.id===staffId)?.site??''
+   need(plan.site===home||sickWork(c.s,staffId,plan.site).some(work=>work.date<=on),'Not found',404)
+  }
   need(localDate(new Date(Date.parse(w.end)-1).toISOString(),c.s.timezone)===on,'Request one venue date at a time')
   const retained=sickRule(plan,on);need(retained,'Policy is not effective',409);const rule=sickBankRule(c.s,staffId,plan,retained,on)
   if(!vacation)need(sickReasons(rule,on).includes(p.purpose),'Choose a listed permitted reason effective on the absence date')
   const minutes=integer(Number(p.minutes),'paid-leave minutes',1,1440);need(minutes<=(Date.parse(w.end)-Date.parse(w.start))/60000,'Paid minutes exceed the absence')
   need(!c.s.leave.some(l=>l.staffId===staffId&&['approved','pending'].includes(l.status)&&overlap(l,w)),'Leave overlaps an existing request',409)
-  const facts={staffId,policyId:plan.id,site:plan.site,date:on,...w,minutes,paid:rule.paid!==false,bankBasis:rule.bankBasis??'',...(vacation?{bank:plan.bank,category:'vacation'}:{purpose:p.purpose})};useAllowed(c,facts,minutes)
+  const facts={staffId,policyId:plan.id,site:plan.site,date:on,...w,minutes,paid:rule.paid!==false,bankBasis:rule.bankBasis??'',...(vacation?{bank:plan.bank,category:'vacation'}:{purpose:p.purpose})};useAllowed(c.s,facts,minutes)
   const flags=vacation?requestFlags(c,{staffId,...w}):[]
   const leave=put(c,'leave',{staffId,...w,reason:vacation?'Vacation PTO':rule.paid===false?'Unpaid leave':'Paid leave',status:'pending',requestedBy:c.a.id,requestedAt:c.now,...(vacation?{vacationMinutes:minutes}:{}),...(flags.length?{flags}:{})})
   return put(c,'sickuses',{...facts,leaveId:leave.id,status:'pending',policyRevision:rule.revision,presetVersion:rule.version,code:rule.code,requestedBy:c.a.id,requestedAt:c.now})
@@ -132,7 +147,7 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
  }
  if(name==='sick.correct'){
   keys(p,['id','revision','minutes','reason']);const u=get(c.s,'sickuses',p.id);exact(u,p);need(u.status==='approved','Only approved use can be corrected',409);need(u.staffId!==c.a.staffId,'You cannot correct your own leave',403)
-  const minutes=integer(Number(p.minutes),'paid minutes',0,1440);need(minutes<=(Date.parse(u.end)-Date.parse(u.start))/60000,'Paid minutes exceed the absence');if(minutes)useAllowed(c,u,minutes)
+  const minutes=integer(Number(p.minutes),'paid minutes',0,1440);need(minutes<=(Date.parse(u.end)-Date.parse(u.start))/60000,'Paid minutes exceed the absence');if(minutes)useAllowed(c.s,u,minutes)
   const {versions,...prior}=u
   if(u.bank==='vacation'){
    const leave=get(c.s,'leave',u.leaveId)
@@ -143,7 +158,7 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
 }
 export function sickLines(c:Context){
  return c.s.sickuses.filter(u=>u.status==='approved'&&u.paid!==false&&!heldByPeriod(c.s,u)).map(u=>{const prior=c.s.batches.filter(b=>['exported','acknowledged'].includes(b.status)).flatMap(b=>b.lines).filter((l:any)=>l.sickUseId===u.id),report=sickBalance(c.s,u.staffId,get(c.s,'sickpolicies',u.policyId),u.date)
-  return {sickLine:true,sickUseId:u.id,revision:u.revision,staffId:u.staffId,payrollId:c.s.staff.find(p=>p.id===u.staffId)?.payroll_id,start:u.start,end:u.end,minutes:u.minutes-prior.reduce((n:number,l:any)=>n+l.minutes,0),costCents:u.costCents-prior.reduce((n:number,l:any)=>n+l.costCents,0),payCode:u.code,policyId:u.policyId,policyRevision:u.policyRevision,presetVersion:u.presetVersion,balanceMinutes:report.balanceMinutes,sourceReference:u.reference,...(u.bank==='vacation'?{leaveType:'vacation'}:{})}
+  return {sickLine:true,sickUseId:u.id,revision:u.revision,staffId:u.staffId,payrollId:c.s.staff.find(p=>p.id===u.staffId)?.payroll_id,start:u.start,end:u.end,minutes:u.minutes-prior.reduce((n:number,l:any)=>n+l.minutes,0),costCents:u.costCents-prior.reduce((n:number,l:any)=>n+l.costCents,0),payCode:u.code,policyId:u.policyId,policyRevision:u.policyRevision,presetVersion:u.presetVersion,balanceMinutes:report.balanceMinutes,sourceReference:u.reference,...(u.bank==='vacation'?{leaveType:'vacation',site:u.site}:{})}
  }).filter(l=>l.minutes||l.costCents)
 }
 export function sickCsv(s:State,on:string){

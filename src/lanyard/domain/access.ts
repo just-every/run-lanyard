@@ -99,6 +99,7 @@ function sitesFor(s:State,name:string,p:Record<string,any>):string[]{
  if(name==='payroll.prepare'){const ts=s.timesheets.filter(x=>p.ids?.includes(x.id)||!p.ids);return [...new Set(ts.map(x=>siteOf(s,x)))]}
  if(name.startsWith('payroll.')){const b=s.batches.find(x=>x.id===p.id);return [...new Set((b?.lines??[]).map((x:any)=>siteOf(s,x)))] as string[]}
  if(name==='time.approveMany')return [...new Set((p.items??[]).map((x:any)=>siteOf(s,s.timesheets.find(t=>t.id===x.id)??{})))] as string[]
+ if(name==='leave.decide')return [...new Set(commandTargets(s,name,p).map(x=>x.site??siteOf(s,x)))]
  const row=s.timesheets.find(x=>x.id===p.id)??s.leave.find(x=>x.id===p.id)??s.patterns.find(x=>x.id===p.id)??{staffId:p.staffId};return [...new Set([siteOf(s,row),...(p.site?[String(p.site)]:[]),...(p.corrects?[siteOf(s,s.timesheets.find(t=>t.id===p.corrects)??{})]:[])])]
 }
 /** Native managers review their home cafe; delegates enter only doors their current grants allow. */
@@ -113,7 +114,7 @@ export function authorizeCommand(c:Context,name:string,p:Record<string,any>){
  if(name==='time.approveMany'){need(c.s.accessgrants.some(g=>g.staffId===c.a.staffId&&!g.revoked&&!g.archivedAt&&allowed(c.s,c.a,'time.approve',g.site)),'Time approval permission required',403);c.a={...c.a,nativeRole:c.a.role,role:'manager'};return}
  const sites=sitesFor(c.s,name,p);need(sites.length&&sites.every(site=>allowed(c.s,c.a,permission,site)),'Permission not granted at this cafe',403)
  const targets=commandTargets(c.s,name,p)
- need(targets.every(x=>allowed(c.s,c.a,permission,siteOf(c.s,x),x.staffId)),'Permission not granted for this department',403)
+ need(targets.every(x=>allowed(c.s,c.a,permission,name==='leave.decide'&&x.site!==undefined?x.site:siteOf(c.s,x),x.staffId)),'Permission not granted for this department',403)
  if(permission==='payroll.export')need(targets.every(x=>allowed(c.s,c.a,'wages.view',siteOf(c.s,x),x.staffId)),'Payroll requires wage permission',403)
  c.a={...c.a,nativeRole:c.a.role,role:'manager'}
 }
@@ -124,6 +125,13 @@ export function commandTargets(s:State,name:string,p:Record<string,any>):Record<
  if(name==='payroll.prepare')return s.timesheets.filter(x=>p.ids?.includes(x.id)||!p.ids)
  if(name.startsWith('payroll.'))return s.batches.find(x=>x.id===p.id)?.lines??[]
  if(name==='time.approveMany')return (p.items??[]).flatMap((x:any)=>s.timesheets.find(t=>t.id===x.id)??[])
+ if(name==='leave.decide'){
+  const leave=s.leave.find(r=>r.id===p.id)
+  if(!leave)return [{staffId:p.staffId}]
+  const vacation=s.sickuses.find(u=>u.leaveId===leave.id&&u.bank==='vacation')
+  // A decision changes both the home-cafe schedule and the bank's retained cafe.
+  return vacation?[leave,{staffId:leave.staffId,site:vacation.site}]:[leave]
+ }
  return [s.timesheets.find(x=>x.id===p.id)??s.leave.find(x=>x.id===p.id)??{staffId:p.staffId,site:p.site},...(p.corrects?[s.timesheets.find(t=>t.id===p.corrects)??{}]:[])]
 }
 /** Generated payroll can include adjustments beyond the selected time; fence every resulting line. */

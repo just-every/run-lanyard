@@ -35,10 +35,12 @@ export function allowedNote(s:any) {
 }
 /** The approve control for a pending request: plain, or with the conflicts and an override reason. */
 export function approveLeave(s:any,r:any,back:string) {
- if(r.publishedShiftConflict)return '<p class="note">Remove the conflicting published shift before approving vacation PTO.</p>'
  const found=r.coverageConflicts??leaveConflicts(rows(s,'staff'),rows(s,'leave'),rows(s,'leaverules'),venue(s),r)
+ const conflicts=found.length?`<ul class="conflicts">${found.map((x:{text:string})=>`<li>${h(x.text)}</li>`).join('')}</ul>`:''
+ if(r.publishedShiftConflict||r.vacationApprovalIssue)return conflicts
+  +(r.publishedShiftConflict?'<p class="note">Remove the conflicting published shift before approving vacation PTO.</p>':'')
+  +(r.vacationApprovalIssue?`<p class="note">${h(r.vacationApprovalIssue)}</p>`:'')
  if(!found.length)return form('leave.decide',back,exact(r)+hidden('decision','approved'),'Approve','','primary small')
- const conflicts=`<ul class="conflicts">${found.map((x:{text:string})=>`<li>${h(x.text)}</li>`).join('')}</ul>`
  const approval=form('leave.decide',back,exact(r)+hidden('decision','approved')+field('override','Override reason','','text','required maxlength="500"'),'Approve with override','','primary small')
  if(r.vacationMinutes!==undefined)return `<div>${conflicts}${approval}</div>`
  return disclosure('Approve with override',conflicts+approval,false,'inline-menu')

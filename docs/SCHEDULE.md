@@ -18,9 +18,9 @@ Managers set **Time-off rules** under the week: **Add blackout dates** (such as 
 
 ### Vacation PTO
 
-The owner adds a vacation policy for a cafe under **Payroll → Vacation PTO policies**. Set its effective date, accrual rate, payroll code and any caps or waiting period. Approved hours worked at that cafe earn vacation PTO separately from sick and safe leave.
+The owner adds a vacation policy under **Payroll → Vacation PTO policies**. Leave **Cafe** blank for the default cafe, or enter the cafe used in People and Schedule. Set the effective date, accrual rate, payroll code and any caps or waiting period. Approved hours worked at that cafe earn vacation PTO separately from sick and safe leave.
 
-Staff open **Schedule → My vacation PTO** to see their available and pending hours. To request two hours, enter the start and end of the absence in venue time and enter 120 in **PTO minutes**. Staff see the decision under **Time off**. Managers review staffing warnings there, record an override reason when required and resolve any overlapping published shift before approval. Approved minutes come out of the vacation bank and appear under the configured code when the owner prepares payroll.
+Staff open **Schedule → My vacation PTO** to see their available and pending time. To request two hours, enter the start and end of the absence in venue time and enter 120 in **PTO minutes**. Staff see the decision under **Time off**. Managers review staffing warnings and policy limits there, record an override reason when required and resolve any overlapping published shift before approval. The owner reviews requests charged to a cafe other than the employee's home cafe. Approved minutes come out of the vacation bank and appear under the configured code when the owner prepares payroll.
 
 ## Build the week
 

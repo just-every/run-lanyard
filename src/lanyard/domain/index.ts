@@ -19,7 +19,7 @@ import {policyWorkerCommand} from './policy-coverage'
 import {policyCommand} from './policy-commands'
 import {geofenceCommand,locationBefore,locationReceipt,locationReplay,locationsForTime} from './geofence'
 import {photoCommand,photoBefore,photoReceipt,photosForTime} from './photos'
-import {sickCommand,sickReports} from './sick'
+import {sickCommand,sickReports,vacationApprovalIssue} from './sick'
 import {minorCommand,checkMinorAssignments} from './minors'
 import {differentialCommand} from './differentials'
 import {clockLanguage,kioskCheck,kioskReceipt} from './kiosk'
@@ -360,10 +360,15 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
   result.pickups=result.pickups.filter((r:any)=>s.openshifts.some(o=>o.id===r.openShiftId&&o.site===home))
   result.clocks=result.clocks.filter((r:any)=>siteOf(s,s.shifts.find(x=>x.id===r.shiftId)??r)===home)
  }
- if(manages)result.leave=result.leave.map((r:any)=>r.vacationMinutes!==undefined&&r.status==='pending'?{
-  ...r,coverageConflicts:leaveConflicts(s.staff,s.leave,s.leaverules,s.timezone,r),
-  publishedShiftConflict:s.shifts.some(x=>x.staffId===r.staffId&&x.status==='published'&&overlap(x,r))
- }:r)
+ if(manages)result.leave=result.leave.map((r:any)=>{
+  if(r.vacationMinutes===undefined||r.status!=='pending')return r
+  const use=s.sickuses.find(u=>u.leaveId===r.id&&u.bank==='vacation')
+  if(!use)return r
+  if(a.role==='manager'&&use.site!==siteOf(s,r))return {...r,vacationOwnerReview:true}
+  return {...r,coverageConflicts:leaveConflicts(s.staff,s.leave,s.leaverules,s.timezone,r),
+   publishedShiftConflict:s.shifts.some(x=>x.staffId===r.staffId&&x.status==='published'&&overlap(x,r)),
+   vacationApprovalIssue:vacationApprovalIssue(s,use)}
+ })
  // TIME-009: managers see each waiting timesheet's approval review.
  if(manages)result.timesheets=result.timesheets.map((t:any)=>t.status==='submitted'?{...t,review:review(s,t)}:t)
  if(a.role==='owner')result.timesheets=result.timesheets.map((t:any)=>({...t,photoReview:photosForTime(s,t)}))
