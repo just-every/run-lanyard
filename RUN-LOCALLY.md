@@ -55,9 +55,9 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Update the installed launcher with `rer update --version 0.2.80`. This keeps the
-launcher aligned with this edition's package pin. Then run `rer install` in the
-checkout. Backup and restore commands below preserve the original owner.
+`rer update` updates the user launcher. The checkout's own `package.json` pin
+controls project operations. Backup and restore commands below preserve the
+original owner.
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
@@ -252,6 +252,32 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases, outbox or state layout.
+
+## Recover a tool download
+
+RER prints the exact version and a recovery command when it cannot fetch a
+tool. If you can reach your npm registry, install the checkout's pinned pnpm in
+a user-owned directory and prepend it to `PATH`. From the checkout root:
+
+```sh
+pnpm_version=$(node -p 'require("./package.json").packageManager.split("@").at(-1)')
+pnpm_dir="$HOME/.rer/pnpm/manual-$pnpm_version"
+npm install --prefix "$pnpm_dir" --no-save "pnpm@$pnpm_version"
+export PATH="$pnpm_dir/node_modules/.bin:$HOME/.local/bin:$PATH"
+rer dev
+```
+
+If the official Node release download also fails, run RER with the exact Node
+version from `package.json` on `PATH` via npm:
+
+```sh
+node_version=$(node -p 'require("./package.json").engines.node')
+npm exec --yes --package="node@$node_version" -- rer dev
+```
+
+Use the same `npm exec` prefix for later RER or pnpm commands in a shell that
+still has a different system Node. These commands reuse the checkout's saved
+setup and keep the lockfile in effect.
 
 ## The front door (opt-in)
 
