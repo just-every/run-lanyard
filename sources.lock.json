@@ -1442,7 +1442,7 @@
       "executable": false
     },
     "src/lanyard/domain/activity.ts": {
-      "sha256": "12b69a745d9ff47d728911914c073ef639dabbd0fe9d46d8c5536fbe5f75a13d",
+      "sha256": "16671e616e834314acd2c01b85d86247a0c5c932fd7c655fcd89b1ce201669ad",
       "executable": false
     },
     "src/lanyard/domain/ai-provider.ts": {
@@ -1506,7 +1506,7 @@
       "executable": false
     },
     "src/lanyard/domain/cover.ts": {
-      "sha256": "c6de51806f06c89484be115217084654289543afec1185e9e0a7e0d347cfc119",
+      "sha256": "8586dc8ad9e84abf0340882b3288c3aa109e999c5273d3d4d02f749956f27c34",
       "executable": false
     },
     "src/lanyard/domain/coverage.ts": {
@@ -1614,7 +1614,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "72ec3427fd188cff4c613af02185e1025c81b21ff6ecc55327d82fafc5567e4f",
+      "sha256": "6a43b960f34fe8a84b19417e98ac04c7a39b8dc000b4661b841ea993390c270f",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -1926,7 +1926,7 @@
       "executable": false
     },
     "src/lanyard/domain/sick.ts": {
-      "sha256": "488e405330123867adb0fb16ece2e55a25e5c0adbbe9995475271d5bdc7c0cb6",
+      "sha256": "7fc298c0c198937f4a1c426e5a7ac37018a267c26769e904bd588a072459f652",
       "executable": false
     },
     "src/lanyard/domain/storage.ts": {
@@ -2042,7 +2042,7 @@
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
-      "sha256": "6e43e82fbef069f4919324087ef053883d35d0a46f5e2a103de03eb4b79e01a8",
+      "sha256": "d9a9b44aafaa5689da5f43fac9616385191356e8df2bfaef655731d599be823a",
       "executable": false
     },
     "src/lanyard/ui/aca.ts": {
@@ -2114,7 +2114,7 @@
       "executable": false
     },
     "src/lanyard/ui/commands.ts": {
-      "sha256": "b8330c7941274159974137a4c0fd14aea26178a4fefce30292fad702c85ea296",
+      "sha256": "551473c7779f70160476d07a610ca334fd5d72f063d65a06123fd12e480017b8",
       "executable": false
     },
     "src/lanyard/ui/contacts.ts": {
@@ -2342,7 +2342,7 @@
       "executable": false
     },
     "src/lanyard/ui/schedule.ts": {
-      "sha256": "2fc729644a12f9cbfe3a8543ac687a58c84eb1384d901cc146f8fc665c524328",
+      "sha256": "9fec0e2f225cdacca07966c224dc2720dee76230404eff8fcf91fdea9d6140c6",
       "executable": false
     },
     "src/lanyard/ui/shared.ts": {
@@ -2362,7 +2362,7 @@
       "executable": false
     },
     "src/lanyard/ui/sick.ts": {
-      "sha256": "39cb273c15c232210b78bf286eaff7edd6144867cd5922235ee5385072e5bd26",
+      "sha256": "9ca39cd8075d18c217a70caf42a4e3c87ae96cee1207e4fe1da63f94ace294f5",
       "executable": false
     },
     "src/lanyard/ui/swaps.ts": {
@@ -4822,7 +4822,7 @@
       "executable": false
     },
     "tests/coverage.test.mjs": {
-      "sha256": "13ffb9835f1ad97e16b9a661ef71507d23eebbb4e43b2a6cfb4003b5cc684b1f",
+      "sha256": "ef9cced968332f92e9632a069e07f70d828635b04be02be81784c54c7dfa0fe3",
       "executable": false
     },
     "tests/cutoff-journey.mjs": {

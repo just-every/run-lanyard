@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { run } from './harness.mjs'
+import { sickFixture } from './sick-journey.mjs'
+import { local } from './workforce-journey.mjs'
 
 const iso = ms => new Date(ms).toISOString()
 const localDate = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
@@ -9,6 +11,87 @@ const weekOf = ms => {
   return iso(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000).slice(0, 10)
 }
 const pin = row => ({ id: row.id, revision: row.revision })
+
+const sickCalloutNow = '2026-01-09T15:00:00Z'
+
+test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the replacement’s approved work in payroll', () => run(async h => {
+  const { alex, ben, morgan, policy } = await sickFixture(h, 'CA', 15, 48, { now: sickCalloutNow })
+  const history = await h.cmd('payroll.prepare', {})
+  await h.cmd('payroll.export', pin(history))
+  const date = '2026-01-09', start = local(date, '09:00'), end = local(date, '17:00'), week = '2026-01-05'
+  for (const person of [alex, ben]) await h.cmd('availability.save', { staffId: person.id, start, end })
+  const draft = await h.cmd('roster.prepare', { week, shifts: [{ staffId: alex.id, start, end, breakMinutes: 30, site: policy.site }] })
+  await h.cmd('roster.publish', pin(draft))
+  const shift = (await h.state()).shifts.find(x => x.rosterId === draft.id && x.status === 'published')
+  const input = { calloutShiftId: shift.id, policyId: policy.id, purpose: 'illness' }
+  await h.cmd('sick.request', input, alex.cookie, 404)
+  const { offers } = await h.cmd('shift.callout', pin(shift), alex.cookie)
+  await h.cmd('sick.request', input, ben.cookie, 404)
+  await h.cmd('sick.request', { ...input, minutes: 480 }, alex.cookie, 400)
+  const anotherCafe = await h.cmd('sickpolicy.save', { site: 'Mission', from: '2025-01-01', preset: 'CA', code: 'MISSION-SICK' })
+  await h.cmd('sick.request', { ...input, policyId: anotherCafe.id }, alex.cookie, 409)
+  const schedule = await h.send(`/app/schedule?week=${week}`, undefined, alex.cookie)
+  assert.equal(schedule.status, 200)
+  assert.match(schedule.text, /href="\/app\/time#sick-own">Request paid sick leave for a call-out/)
+  const time = await h.send('/app/time', undefined, alex.cookie)
+  assert.equal(time.status, 200)
+  assert.match(time.text, /Called-out shift[^<]+7\.5 paid hours/)
+  assert.match(time.text, /<input type="number" value="450" readonly>/)
+  const balance = async () => {
+    const report = await h.send('/api/lanyard/sick-balances?asOf=' + date, undefined, h.owner)
+    assert.equal(report.status, 200)
+    return report.value.find(b => b.staffId === alex.id && b.policyId === policy.id)
+  }
+  assert.equal((await balance()).balanceMinutes, 1440)
+
+  const action = time.text.match(/action="([^"]+)"[^>]*><input type="hidden" name="calloutShiftId"/)[1].replaceAll('&amp;', '&')
+  const submitted = await h.mf.dispatchFetch(h.origin + action, {
+    method: 'POST', redirect: 'manual', body: new URLSearchParams(input),
+    headers: { origin: h.origin, cookie: alex.cookie, 'x-test-now': String(Date.parse(sickCalloutNow)) },
+  })
+  assert.ok(submitted.ok || submitted.status === 303, await submitted.text())
+  const [use] = (await h.state(alex.cookie)).sickuses
+  assert.deepEqual([use.calloutShiftId, use.start, use.end, use.minutes, use.status], [shift.id, start, end, 450, 'pending'])
+  assert.equal((await balance()).balanceMinutes, 1440)
+  await h.cmd('sick.request', input, alex.cookie, 409)
+  for (const person of [ben, morgan]) {
+    const state = await h.state(person.cookie)
+    assert.deepEqual(state.sickCallouts, [])
+    assert.deepEqual(state.sickuses, [])
+    assert.ok(!state.leave.some(l => l.id === use.leaveId))
+    assert.ok(!state.events.some(e => e.entityId === use.id))
+  }
+  const review = await h.send('/app/payroll', undefined, h.owner)
+  assert.equal(review.status, 200, review.headers.get('location') ?? review.text)
+  assert.match(review.text, /7\.5 hrs paid · illness<\/h3><p>From a call-out<\/p>/)
+  const decision = { ...pin(use), decision: 'approved', reference: 'Reviewed call-out paid leave' }
+  await h.cmd('sick.decide', decision, morgan.cookie, 403)
+
+  const accepted = await h.cmd('cover.respond', { ...pin(offers.find(o => o.staffId === ben.id)), decision: 'accepted' }, ben.cookie)
+  const assigned = await h.cmd('cover.approve', pin(accepted), morgan.cookie)
+  assert.equal(assigned.staffId, ben.id)
+  assert.equal((await h.state()).sickuses[0].status, 'pending', 'cover approval leaves the request pending')
+  const at = stamp => ({ 'x-test-now': String(Date.parse(stamp)) })
+  const clock = await h.cmd('clock.in', { commandId: 'coverage-sick-in', capturedAt: start }, ben.cookie, 200, at(start))
+  assert.equal(clock.shiftId, assigned.id)
+  const { timesheet } = await h.cmd('clock.out', { commandId: 'coverage-sick-out', capturedAt: end, breakMinutes: 30 }, ben.cookie, 200, at(end))
+  const work = await h.cmd('time.approve', pin(timesheet), morgan.cookie, 200, at(end))
+  const before = await h.cmd('payroll.prepare', { ids: [work.id] }, h.owner, 200, at(end))
+  assert.deepEqual(before.lines.map(l => [l.staffId, l.minutes, Boolean(l.sickLine)]), [[ben.id, 450, false]])
+
+  await h.cmd('sick.decide', decision, h.owner, 200, at(end))
+  await h.cmd('sick.decide', decision, h.owner, 409, at(end))
+  const after = await h.send('/api/lanyard/sick-balances?asOf=' + date, undefined, h.owner, at(end))
+  assert.equal(after.status, 200)
+  const remaining = after.value.find(b => b.staffId === alex.id && b.policyId === policy.id)
+  assert.deepEqual([remaining.balanceMinutes, remaining.annualUsed], [990, 450])
+  await h.restart()
+  const batch = await h.cmd('payroll.prepare', { ids: [work.id] }, h.owner, 200, at(end))
+  assert.deepEqual(batch.lines.map(l => [l.staffId, l.minutes, l.payCode ?? 'regular', l.sickUseId ?? l.timeId]).sort(),
+    [[alex.id, 450, 'SICK-CA', use.id], [ben.id, 450, 'regular', work.id]].sort())
+  await h.cmd('payroll.export', pin(batch), h.owner, 200, at(end))
+  await h.cmd('payroll.prepare', {}, h.owner, 409, at(end))
+}, { now: sickCalloutNow }))
 
 test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals retain assignments and history through a scoped no-show reoffer until a real clock verifies coverage', () => run(async h => {
   const ana = await h.person('Ana'), ben = await h.person('Ben'), zoe = await h.person('Zoe'), cy = await h.person('Cy')
