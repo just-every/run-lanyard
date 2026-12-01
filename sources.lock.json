@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "3cbf9d754ed54824b8dfd933926f6530baab2895d6d04e4febc27307aca58e4c",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "b6567f741d1343c4513ad72d5db5dd2d57424eefb82369a5260a14038da4b363",
       "executable": false
     },
     "DEMO.md": {
@@ -402,7 +402,7 @@
       "executable": false
     },
     "docs/AGENTS-API.md": {
-      "sha256": "7434be9dddda98209b7ff81ccc0dea5901481196530cdde6b7729f1a5b2be563",
+      "sha256": "717ab66ed404592b1c6cd749857ec7f4cf0f17b899d2bd16c2088b79127df93a",
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
@@ -631,6 +631,10 @@
     },
     "migrations/core/0037_agent_door_relay_privacy.sql": {
       "sha256": "fb9e276013234f2f3afbd10dc654e93edc361b2165fd4cb2c0273ce44ab70a7a",
+      "executable": false
+    },
+    "migrations/core/0038_partner_webhooks.sql": {
+      "sha256": "f007f4ad03a9cafd1c763ba7ed1d7e9b74d5aba8080dc5f84adcf467e20e7394",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1973,6 +1977,10 @@
       "sha256": "e4af394763183f4fce2d9b35616ba7cba725544ac83ad14dc4243b4c311c9bc9",
       "executable": false
     },
+    "src/lanyard/domain/webhook-events.ts": {
+      "sha256": "b3bf5b430cc2543b1b3c68bf24a73abc514d030740f9ce6464d397a02f322531",
+      "executable": false
+    },
     "src/lanyard/domain/workforce.ts": {
       "sha256": "76f3641ded705600d0ff9fa578a99de5318fbc8da1e64da314e5f27ee23e91e3",
       "executable": false
@@ -2019,6 +2027,10 @@
     },
     "src/lanyard/partner-scope.ts": {
       "sha256": "de5c20f16b035ec93195d829f0bb23c46645f9633a26ae0612f29b9b36424ba0",
+      "executable": false
+    },
+    "src/lanyard/partner-webhooks.ts": {
+      "sha256": "e858af2781ecbe3e2ad998cbe37e18ed759a41efced75b77c5584c0fa05b03b6",
       "executable": false
     },
     "src/lanyard/pdf.ts": {
@@ -2397,8 +2409,16 @@
       "sha256": "3cccdbbea4f2eddf7485b9defdda65e4a66340e5c45905f37417e8fd928732a3",
       "executable": false
     },
+    "src/lanyard/ui/webhooks.ts": {
+      "sha256": "ef9c5ad2d8221f3e164caf603a01caee49371a1d00f6c94f34a15f6da03a135e",
+      "executable": false
+    },
     "src/lanyard/ui/week.ts": {
       "sha256": "323c33ff11d43f016e0883ccad26d15cd7ddeebe6ea769bb1953b492c1dbd834",
+      "executable": false
+    },
+    "src/lanyard/webhook-delivery.ts": {
+      "sha256": "45aae75933ba73aa0fc6bdb146dd017343cbbeba494aa8d9b2a3c29f9dd08ea5",
       "executable": false
     },
     "src/mail.server.d.mts": {
