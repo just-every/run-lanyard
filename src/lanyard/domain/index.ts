@@ -286,7 +286,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  result.sickCallouts=!agent&&a.staffId?sickCallouts(s,a.staffId):[]
  if(a.role==='manager'){
   const privatePending=new Set(s.sickuses.filter(u=>u.calloutShiftId&&u.staffId!==a.staffId&&u.status!=='approved').map(u=>u.leaveId))
-  result.leave=result.leave.filter((r:Row)=>!privatePending.has(r.id))
+  result.leave=s.leave.filter(r=>!privatePending.has(r.id))
  }
  if(a.role!=='owner'&&!earnSettings(s.earnings).estimates)result.sickuses=result.sickuses.map(wageRedact)
  result.sickBalances=a.role==='owner'?sickReports(s,localDate(new Date().toISOString(),s.timezone)):agent?[]:sickReports(s,localDate(new Date().toISOString(),s.timezone),a.staffId)
