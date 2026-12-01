@@ -12,9 +12,11 @@ export function movein(s:any,extras:any,now:number) {
   const apply=form('import.apply','import',hidden('fingerprint',preview.fingerprint)+hidden('reviewedCsv',preview.reviewedCsv)+`<label>Exact reviewed CSV<textarea rows="6" readonly>${h(csv)}</textarea></label><p class="note">Fingerprint <code>${h(preview.fingerprint)}</code></p><label class="check"><input type="checkbox" required> Apply this exact preview.</label>`,'Apply reviewed import','','primary')
   const diagnostics=preview.diagnostics?.length?`<h3>Diagnostics</h3><ul>${preview.diagnostics.map((d:any)=>`<li>${h(typeof d==='string'?d:[d.severity==='error'?'Error':'Warning',d.sourceId,d.field,d.message].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''
   const deputyScope=preview.unmappedColumns?`${preview.unmappedColumns.length?`<h3>Columns kept only in the original CSV</h3><p>${h(preview.unmappedColumns.join(', '))}</p>`:''}<p>Set home cafes, roles, pay rates and missing payroll IDs in People before activating staff. Export schedules, time, leave and payroll history separately from Deputy.</p>`:''
-  const conflicts=preview.conflicts?.length?`<h3>Conflicts</h3><ul>${preview.conflicts.map((d:any)=>`<li>${h(d.reason)} · ${h(d.staffId)}</li>`).join('')}</ul>`:''
+  const conflicts=preview.conflicts?.length?`<h3>Conflicts</h3><ul>${preview.conflicts.map((d:any)=>`<li>Line ${h(d.line)} · ${h(d.staffId)} · ${d.reason==='erased_identity'?'This staff identity was erased.':'Matches an existing staff ID, email or payroll ID.'}</li>`).join('')}</ul>`:''
   const people=disclosure('People in this file',`<ul>${(preview.staff??[]).map((p:any)=>`<li>${h(p.name)} · ${h(p.email)} · Payroll ID ${h(p.payroll_id)}</li>`).join('')}</ul>`)
-  const action=preview.completedJobId?`<p>This file has already been imported.</p>${form('import.journal','import',hidden('jobId',preview.completedJobId),'View job journal','','secondary')}`:apply
+  const job=preview.existingJob
+  const action=job?`<p>${job.state==='completed'?'This file has already been imported.':`This file has an existing import job. Status ${status(job.state)}`}</p>${form('import.journal','import',hidden('jobId',job.id),'View job journal','','secondary')}`
+   :conflicts?'<p>Resolve these conflicts in the CSV and preview it again before applying.</p>':apply
   body+=card('Review the preview',`<p>${h(preview.format)}</p>${counts(preview.counts)}${diagnostics}${deputyScope}${conflicts}${people}${action}`)
  }
  const jobs=[...rows(s,'importJobs')]; if(result?.job&&!jobs.some(j=>j.id===result.job.id)) jobs.unshift(result.job)

@@ -54,19 +54,25 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       const { format, source, unmappedColumns } = staffSource(input.csv)
       const context = importContext(db, actor, name, format)
       const plan = await planD1Import(source, { version: format.mappingVersion, map: mapStaff }, context)
+      const reviewedFingerprint = name === 'import.apply' ? requiredText(input.fingerprint, 'fingerprint') : plan.fingerprint
+      if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact CSV again before applying')
       const staff = staffValues(plan)
+      const existingJob = await ownerJobs(db, actor, 'AND fingerprint=?', plan.fingerprint).first<{ id: string }>()
+      const conflicts = existingJob ? [] : await nativeConflicts(db, staff)
       if (name === 'import.preview') {
-        const completed = await ownerJobs(db, actor, "AND fingerprint=? AND state='completed'", plan.fingerprint).first<{ id: string }>()
+        const importJob = existingJob ? await readD1ImportJob(existingJob.id, context) : undefined
+        const sourceLines = new Map(source.records.map(record => [record.sourceId, record.location?.row]))
         return {
           format: format.label, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
-          staff, unmappedColumns, conflicts: completed ? [] : await nativeConflicts(db, staff), completedJobId: completed?.id,
+          staff, unmappedColumns, conflicts: conflicts.map(conflict => ({ ...conflict, line: sourceLines.get(conflict.staffId) })),
+          existingJob: importJob ? { id: importJob.id, state: importJob.state } : undefined,
+          completedJobId: importJob?.state === 'completed' ? importJob.id : undefined,
         }
       }
-      const reviewedFingerprint = requiredText(input.fingerprint, 'fingerprint')
-      if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact CSV again before applying')
-      // Erasure checks happen before journal creation and again inside each native write.
-      const conflicts = await nativeConflicts(db, staff)
+      // A new job must be clear of known conflicts before it can write a first batch.
+      // The kit and native writes still check for changes that occur during or after this review.
       if (conflicts.some(c => c.reason === 'erased_identity')) throw new ImportError('erased_identity', 409, 'An erased staff identity cannot be imported again')
+      if (conflicts.length) throw new ImportError('existing_staff_requires_review', 409, 'This CSV matches existing staff. Preview it again and resolve the conflicts before applying.')
       const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint })
       return { job: await applyD1ImportBatches(job.id, context) }
     }

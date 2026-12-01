@@ -29,7 +29,7 @@ CSV supports CRLF/LF, quoted commas, doubled quotes and quoted line breaks. A UT
 { fingerprint, counts, diagnostics, staff, conflicts }
 ```
 
-The preview lists inert target staff values and existing staff/erased-identity conflicts. Existing records are never overwritten. The same retained source identity may be recognized as an earlier import; a changed source identity payload or later native edit produces a conflict.
+The preview lists inactive staff values and flags existing staff or erased identities by CSV line. A fresh import with any of these conflicts is refused before a job is created. Previewing the same file again returns its existing job and state.
 
 `import.apply { csv, fingerprint }` requires the exact CSV and the fingerprint shown in the preview. Changed bytes, even whitespace, change the fingerprint. The reviewed plan is bound to the creating owner's operator ID. Source bytes, rows, hashes, row locations, mapping version, effects and provenance are retained in the same D1 store as the native staff records. Job creation is idempotent for the same reviewed fingerprint.
 

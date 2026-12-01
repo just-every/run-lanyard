@@ -1848,6 +1848,9 @@ test('MIGRATE-002: Deputy team-member CSV uploads, reviews, resumes and replays 
   assert.ok(appliedHtml.includes('Checkpoint 10 of 13'), appliedHtml.match(/role="alert">([^<]+)/)?.[1] ?? 'Deputy job shows its checkpoint')
   const [job] = (await h.state()).importJobs
   assert.equal(job.state, 'applying')
+  const inProgress = await h.cmd('import.preview', { csv })
+  assert.deepEqual(inProgress.existingJob, { id: job.id, state: 'applying' })
+  assert.deepEqual(inProgress.conflicts, [])
   assert.equal((await h.cmd('import.resume', { jobId: job.id })).job.state, 'completed')
 
   const staff = (await h.state()).staff
@@ -1884,6 +1887,35 @@ test('MIGRATE-002: Deputy team-member CSV uploads, reviews, resumes and replays 
   assert.equal(undo.job.state, 'undoing')
   assert.equal((await h.cmd('import.resume', { jobId: job.id })).job.state, 'undone')
   assert.deepEqual((await h.state()).staff.map(p => p.id), [manager.id])
+  const undone = await h.cmd('import.preview', { csv })
+  assert.deepEqual(undone.existingJob, { id: job.id, state: 'undone' })
+  assert.equal(undone.completedJobId, undefined)
+  const undonePage = await (await post('import.preview', form)).text()
+  assert.ok(undonePage.includes('This file has an existing import job.'))
+  assert.ok(!undonePage.includes('Apply reviewed import'))
+}))
+
+test('MIGRATE-002: a native conflict beyond the first Deputy batch blocks the entire new job', () => run(async h => {
+  const csv = ['Deputy ID,First Name,Last Name,Email,Payroll ID', ...Array.from({ length: 100 }, (_, i) =>
+    `${i+1},Team,Member,member-${i+1}@market.example,${i+1}`)].join('\n')
+  const existing = await h.cmd('staff.save', { name: 'Existing person', email: 'existing@market.example', payrollId: '100', role: 'staff', active: false })
+  const preview = await h.cmd('import.preview', { csv })
+  assert.equal(preview.counts.mapped, 100)
+  assert.deepEqual(preview.conflicts, [{ staffId: 'deputy-100', reason: 'existing_staff_requires_review', line: 101 }])
+  await h.finishSetup()
+  const response = await h.mf.dispatchFetch(`${h.origin}/app/action?name=import.preview&returnTo=/app/import`, {
+    method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csv }).toString(),
+  })
+  const html = await response.text()
+  assert.equal(response.status, 200)
+  assert.match(html, /Line 101 · deputy-100 · Matches an existing staff ID, email or payroll ID/)
+  assert.ok(!html.includes('Apply reviewed import'))
+  await h.cmd('import.apply', { csv, fingerprint: preview.fingerprint }, h.owner, 409)
+  const state = await h.state()
+  assert.deepEqual(state.staff.map(p => p.id), [existing.id])
+  assert.deepEqual(state.importJobs, [])
+  assert.ok(!state.events.some(event => event.action === 'import.apply'))
 }))
 
 test('unused identity erasure removes personal values and fences recreation; used identities remain retained', () => run(async h => {
