@@ -29,7 +29,10 @@ function authority(s:State,a:Actor,site:string){manager(a);need(!restricted(s,a)
 // The generated draft itself is excluded; its exact rows are separately bound below.
 async function facts(s:State,week:string,ignoreDraft?:string){
  const collections=['availability','leave','patterns','workforce','jobs','orgmemberships','locations','policies','minors','paygroups','fairworkpolicies','mealrules','forecasts','sales','demandrules','demandforecasts','holidays','holidayrules','accessgrants','accesslevels'] as const
- return sha(canonical({timezone:s.timezone,staff:s.staff,inputs:Object.fromEntries(collections.map(k=>[k,s[k]])),
+ const travelrules=s.travelrules.filter(r=>r.minimumMinutes>0)
+ // Keep existing generation reviews valid when there are no active travel rules.
+ const inputs={...Object.fromEntries(collections.map(k=>[k,s[k]])),...(travelrules.length?{travelrules}:{})}
+ return sha(canonical({timezone:s.timezone,staff:s.staff,inputs,
   rosters:s.rosters.filter(r=>r.id!==ignoreDraft&&['draft','published'].includes(r.status)),
   shifts:s.shifts.filter(x=>x.rosterId!==ignoreDraft&&['draft','published'].includes(x.status)),openshifts:s.openshifts.filter(x=>x.rosterId!==ignoreDraft),week}))
 }

@@ -5,7 +5,7 @@ import {minorIssues} from './minors'
 import {type Context,type Row,type State,keys,text,need,manager,self,get,exact,put,overlap} from './model'
 import {workweek} from './payschedules'
 import {qualification,rateBasis,profileOf} from './workforce'
-import {available,onLeave} from './roster'
+import {available,onLeave,insufficientTravel,travelConflict} from './roster'
 import {localDate} from './settings'
 import {patternFit} from './patterns'
 import {replacementOrder,tiers} from './offerorder'
@@ -21,21 +21,23 @@ export function calloutAbsence(s:State,r:Row) {
 }
 
 const WEEK_LIMIT=40*60, DAY_LIMIT=8*60
-type Fit={staffId:string;before:number;after:number;reason?:'overtime'|'already on'|'unavailable'|'time off'|'not qualified'|'maximum hours'|'minor rule';minorRule?:string;shiftId?:string;overlap?:number}
+type Fit={staffId:string;before:number;after:number;reason?:'overtime'|'already on'|'unavailable'|'time off'|'not qualified'|'maximum hours'|'minor rule'|typeof travelConflict;minorRule?:string;shiftId?:string;overlap?:number}
 
 /** Minutes a person is already published for in the shift's workweek and on its day. */
 function load(s:State,staffId:string,shift:Row,skip:string[]) {
  const day=localDate(shift.start,s.timezone),week=workweek(s,staffId,day)
  const mine=s.shifts.filter(x=>x.staffId===staffId&&x.status==='published'&&x.id!==shift.id&&!skip.includes(x.id))
  const inWeek=mine.filter(x=>workweek(s,staffId,localDate(x.start,s.timezone))===week)
- return {week:inWeek.reduce((n,x)=>n+x.minutes,0),day:inWeek.filter(x=>localDate(x.start,s.timezone)===day).reduce((n,x)=>n+x.minutes,0),clash:mine.find(x=>overlap(x,shift))}
+ return {week:inWeek.reduce((n,x)=>n+x.minutes,0),day:inWeek.filter(x=>localDate(x.start,s.timezone)===day).reduce((n,x)=>n+x.minutes,0),mine}
 }
 /** One teammate measured against the shift (ignoring shifts they would give up, for a swap): qualified, or the reason they are left out. */
 export function fit(s:State,staffId:string,shift:Row,skip:string[]=[]):Fit {
- const {week,day,clash}=load(s,staffId,shift,skip),f:Fit={staffId,before:week,after:week+shift.minutes}
+ const {week,day,mine}=load(s,staffId,shift,skip),f:Fit={staffId,before:week,after:week+shift.minutes}
  const minors=minorIssues(s,staffId,shift,undefined,skip);if(minors.length)return {...f,reason:'minor rule',minorRule:minors.join('; ')}
  if(qualification(s,staffId,shift))return {...f,reason:'not qualified'}
+ const clash=mine.find(x=>overlap(x,shift))
  if(clash)return {...f,reason:'already on',shiftId:clash.id,overlap:(Math.min(Date.parse(clash.end),Date.parse(shift.end))-Math.max(Date.parse(clash.start),Date.parse(shift.start)))/60000}
+ if(insufficientTravel(s,{...shift,site:siteOf(s,shift),staffId},mine))return {...f,reason:travelConflict}
  if(!available(s,staffId,shift))return {...f,reason:'unavailable'}
  if(onLeave(s,staffId,shift))return {...f,reason:'time off'}
  if(f.after>(profileOf(s,staffId)?.maxHours??168)*60)return {...f,reason:'maximum hours'}
@@ -45,7 +47,7 @@ export function fit(s:State,staffId:string,shift:Row,skip:string[]=[]):Fit {
 /** Teammates in the caller's position (everyone, if positions are not set): qualified by least hours after,
  * left out by reason (overtime first, then whoever overlaps the shift least: the nearest to covering it). */
 export function shortlist(s:State,shift:Row) {
- const caller=s.staff.find(p=>p.id===shift.staffId),order={'overtime':0,'already on':1,'time off':2,'unavailable':3,'not qualified':4,'maximum hours':5,'minor rule':6}
+ const caller=s.staff.find(p=>p.id===shift.staffId),order={'overtime':0,'already on':1,'time off':2,'unavailable':3,'not qualified':4,'maximum hours':5,'minor rule':6,[travelConflict]:7}
  const team=s.staff.filter(p=>p.id!==shift.staffId&&p.active&&!p.erased_at&&(!caller?.position||p.position===caller.position)).map(p=>fit(s,p.id,shift))
  // AVAIL-001: whoever's effective pattern marks the whole shift preferred ranks first.
  const preferred=(f:Fit)=>patternFit(s,f.staffId,shift)?.preferred?0:1

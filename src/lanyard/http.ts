@@ -163,6 +163,7 @@ async function inputBody(request: Request): Promise<Record<string, unknown>> {
     for (const key of ['contactName', 'contactRelationship', 'contactPhone']) delete input[key]
   }
   for (const key of ['periodRevision','templateRevision','revision', 'shiftRevision', 'breakMinutes', 'minutes', 'closeOpenHours']) if (key in input) input[key] = Number(input[key])
+  if(params.has('minimumMinutes'))input.minimumMinutes=Number(params.get('minimumMinutes')?.trim()||NaN)
   if(params.has('completed'))input.completed=params.getAll('completed');else if(new URL(request.url).searchParams.get('name')==='shiftwork.respond')input.completed=[]
   if(params.has('taskLines')){input.tasks=String(input.taskLines).split(/\r?\n/).map(v=>v.trim()).filter(Boolean);delete input.taskLines}
   if(params.has('taskText')){input.tasks=params.getAll('taskText').filter(v=>v.trim());delete input.taskText}
