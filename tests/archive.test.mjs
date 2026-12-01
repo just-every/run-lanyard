@@ -133,13 +133,13 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal(scopedAudit.status,200,scopedAudit.text)
     assert.deepEqual(scopedAudit.value.rows.map(r=>r.sourceId).sort(),[kioskOut.value.result.timesheet.id,nativeOut.timesheet.id].sort())
     const quarterPackets=await auditLargeQuarter(h)
-    const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
-    const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
-    const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
     const payrollManager=await h.person('Archived-payroll-manager','manager')
     await h.cmd('settings.payrollPasskey',{required:true})
     const enrollment=await h.cmd('payroll.passkey.register-options',{},payrollManager.cookie)
     assert.ok(enrollment.challenge,'native enrollment creates a pending challenge before export')
+    const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
+    const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
+    const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
     const journal=await h.cmd('import.journal',{jobId:imported.job.id}),original=await h.state()
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null

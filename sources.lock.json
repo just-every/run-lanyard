@@ -4790,7 +4790,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "817d906eb1d7d6bd896a3cc725fe7d8671e94fd9fd57a024da87415878ce9406",
+      "sha256": "0f5b538d5daf479b60a50f56a642f535062e98ba0ce01dac14217ff0f02d9e19",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
