@@ -9,7 +9,21 @@ test('Juniper Legal uses its brand, exports a hearing coverage entry and reviews
   assert.match((await h.send('/')).text, /Juniper Legal/)
   assert.match((await h.send('/signin')).text, /Juniper Legal/)
   await h.finishSetup()
-  await h.cmd('settings.save', { timezone: 'America/Toronto' })
+  const submit = async (name, page, fields, cookie) => {
+    const form = new FormData()
+    for (const [field, value] of Object.entries(fields)) form.set(field, value)
+    const encoded = new Response(form)
+    const saved = await h.mf.dispatchFetch(h.origin + '/app/action?' + new URLSearchParams({ name, returnTo: page }), {
+      method: 'POST',
+      headers: { origin: h.origin, cookie, 'content-type': encoded.headers.get('content-type'), 'x-test-now': String(Date.parse(now)) },
+      body: await encoded.arrayBuffer(),
+    })
+    assert.equal((await saved.text()).match(/role="(?:alert|status)">([^<]*)/)?.[1], 'Saved.')
+  }
+  const people = (await h.send('/app/people', undefined, h.owner)).text
+  assert.match(people, /<option value="America\/Toronto"[^>]*>Eastern \(Toronto\)<\/option>/)
+  await submit('settings.save', '/app/people', { timezone: 'America/Toronto' }, h.owner)
+  assert.equal((await h.state()).settings.timezone, 'America/Toronto')
   const place = async (name, role, site = 'Toronto Office') => {
     const person = await h.person(name, role)
     await h.cmd('staff.save', {
@@ -23,7 +37,7 @@ test('Juniper Legal uses its brand, exports a hearing coverage entry and reviews
   const employee = await place('Nora', 'staff')
   const rule = JSON.parse(await readFile(new URL('./clock-rule.json', import.meta.url), 'utf8'))
   await h.cmd('clockrule.save', rule, manager.cookie, 403)
-  await h.cmd('clockrule.save', rule)
+  await submit('clockrule.save', '/app/people', rule, h.owner)
 
   const app = await h.send('/app/time', undefined, manager.cookie)
   assert.equal(app.status, 200)
@@ -31,22 +45,14 @@ test('Juniper Legal uses its brand, exports a hearing coverage entry and reviews
   assert.match(app.text, /--rer-brand-accent:#244C43/)
   assert.match(app.text, /Office handover log/)
   assert.match(app.text, /Leave client names and case details/)
+  assert.match(app.text, /<select name="site"><option value="Toronto Office" selected>Toronto Office<\/option><\/select>/)
   assert.match(app.text, /<select name="category">[^<]*(?:<option[^>]*>[^<]*<\/option>)*<option value="hearing-coverage"[^>]*>Hearing coverage<\/option>/)
 
   const date = '2026-10-13'
   const entry = { site: rule.site, date, category: 'hearing-coverage', text: 'Litigation team confirmed afternoon intake coverage.' }
   await h.cmd('log.save', { ...entry, category: 'unknown' }, manager.cookie, 400)
   await h.cmd('log.save', { ...entry, category: 'staffing', text: 'Reviewed desk roster.' }, manager.cookie)
-  const form = new FormData()
-  for (const [name, value] of Object.entries(entry)) form.set(name, value)
-  const encoded = new Response(form)
-  const saved = await h.mf.dispatchFetch(h.origin + '/app/action?name=log.save&returnTo=%2Fapp%2Ftime', {
-    method: 'POST',
-    headers: { origin: h.origin, cookie: manager.cookie, 'content-type': encoded.headers.get('content-type'), 'x-test-now': String(Date.parse(now)) },
-    body: await encoded.arrayBuffer(),
-  })
-  const result = (await saved.text()).match(/role="(?:alert|status)">([^<]*)/)?.[1]
-  assert.equal(result, 'Saved.')
+  await submit('log.save', '/app/time', entry, manager.cookie)
   const listed = (await h.state(manager.cookie)).logbook.find(row => row.category === entry.category)
   assert.equal(listed.text, entry.text)
   const searchPath = '/api/lanyard/logbook?category=hearing-coverage&month=2026-10'

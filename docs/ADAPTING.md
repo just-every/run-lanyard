@@ -30,13 +30,19 @@ Logbook**, corrections and search. Entries retain the ID, and `GET
 `GET /api/lanyard/logbook/ENTRY_ID/export` route for the category’s scoped
 readers. The built-in Incident category already exports. Other built-in
 categories retain their current behaviour. The owner and the location’s managers
-can write and read entries. Category configuration carries across builds while
-archives carry the records. Keep the corresponding configuration with an archive.
+can write and read entries. A text download is a human-readable report. Use
+`rer export` and `rer import` for backup and restore. The archive carries the
+records (including category IDs, versions and attachments). Keep the source
+configuration with it to restore labels and export settings. If a category is
+unconfigured after restore, its entries remain searchable and editable under
+their stored ID, and text export stays disabled until the category is configured.
 
 ## Clock-in review
 
-As owner, choose your IANA venue time zone in **People** before publishing the
-first roster. Match your staff’s home location in **People → Clock-in rules**.
+As owner, choose your venue time zone in **People** before publishing the first
+roster. For an IANA time zone outside the list, call `settings.save` with
+`timezone` set to the IANA ID. Match your staff’s home location in **People →
+Clock-in rules**.
 Leave the position blank to set the location-wide rule. A rule for a particular
 position takes precedence. **Accept pending approval (flagged)** records a clock-in
 without a shift and marks the resulting timesheet for individual review. A

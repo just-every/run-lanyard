@@ -3,7 +3,9 @@
 Juniper Legal is a fictional 25-lawyer employment-law firm in Toronto. Its
 intake and administrative staff cover the office on a weekly rota. Staff can
 clock in to handle an urgent hearing or cover a colleague, and the operations
-manager reviews those hours individually before they reach payroll.
+manager reviews those hours individually before they reach payroll. This
+example covers office handover and time review. Lanyard's payroll rules and
+provider support are designed for the United States.
 
 ## Try it locally
 
@@ -19,8 +21,9 @@ rer dev
 ```
 
 Use the private owner entry to finish setup. Juniper Legal’s evergreen accent
-appears in the installed app. In **People**, set the venue to `America/Toronto`
-and add synthetic staff whose home site is `Toronto Office`. Under **Clock-in
+appears in the installed app. In **People → Venue time zone**, select **Eastern
+(Toronto)** and save. Add active synthetic staff with **Home cafe** set to
+`Toronto Office`. Under **Clock-in
 rules**, choose **Add a rule**, select **Toronto Office**, leave **Position** blank,
 choose **Any time before the shift** and set **Clock-in without a shift** to
 **Accept pending approval (flagged)**. Save the rule. The matching public command
@@ -36,6 +39,8 @@ case details in the firm’s practice management system.
 To check the clock rule, have a Toronto Office employee clock in and out without
 a published shift. Their timesheet should carry an **unscheduled punch** exception.
 Bulk approval should skip it, and the manager can review and approve it individually.
+For local testing, stop dev and use `rer dev --as EMAIL` to open a native session
+for a synthetic staff member or manager.
 
 ## Verify the example
 

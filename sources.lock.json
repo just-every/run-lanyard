@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "2885b8b81f619a26a799a9c7a5d5d24a7b9c7a462f797a52736f4087100966fb",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "50ddffeb3f91cf124a201d03c8f4dacc3380d7de3d6f196fa858355ae58fb813",
       "executable": false
     },
     "DEMO.md": {
@@ -402,7 +402,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "88a6968317ba008db9f83466b56a7c5a28584bfa89959115fe2cb792c47f4c47",
+      "sha256": "6807266cf33b71ffa37a535afa00496d1e36f01406669bab8a1cea731f7cb79c",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -486,7 +486,7 @@
       "executable": false
     },
     "examples/juniper-legal/example.test.mjs": {
-      "sha256": "b9fbdc1784f7c497d991edb52fe11a0f38bb458e5cc70bcd1a2d32f0352975d3",
+      "sha256": "435ee1f13d4fcf07d22bc5855d9a21c891b0cd00ded5f9dd4ff4b3c91f485e93",
       "executable": false
     },
     "examples/juniper-legal/logbook.config.json": {
@@ -494,7 +494,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "67da121bfe57798fbe5a514b9cce19ee9270cdf338864d96bcfc747eac396066",
+      "sha256": "f72687ba121e100ed282195ea22a56eb346e64c0bda6302865a2e2f00df8e56a",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1678,7 +1678,7 @@
       "executable": false
     },
     "src/lanyard/domain/logbook.ts": {
-      "sha256": "809cee1f8dd2ed5824f422390ec176af123ab683eaca0f1567731cdd1c93bb3d",
+      "sha256": "2640bb75a909ee32c6d6751a817f054cd8c075208f76692ec920257be7e6f40e",
       "executable": false
     },
     "src/lanyard/domain/logfiles.ts": {
@@ -2190,7 +2190,7 @@
       "executable": false
     },
     "src/lanyard/ui/format.ts": {
-      "sha256": "3cfd9b6dc50d2010cf252e11feecebafce553291759d46a443843d4050ca9f2b",
+      "sha256": "6f7a0fc2a9b2cc07ff392324df85eef21dab08b256a74d942f42995f99797172",
       "executable": false
     },
     "src/lanyard/ui/geofence.ts": {
@@ -2246,7 +2246,7 @@
       "executable": false
     },
     "src/lanyard/ui/logbook.ts": {
-      "sha256": "6b8f328a5158f5f85780ed9bde13e4854b21b9b3a35065ae393da2943628fc6e",
+      "sha256": "092e26d68e4a9dda7ccf48d7c49b06914fc6ef912c2bbec8f04c0f746fd2530e",
       "executable": false
     },
     "src/lanyard/ui/mealrules.ts": {
@@ -4806,7 +4806,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "63b332b2d8a323b35f9808ed5cfc25a81f5a8b375661beb378466c029e9208c9",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4974,7 +4974,7 @@
       "executable": false
     },
     "tests/logbook.test.mjs": {
-      "sha256": "1cf69e03ef8f9ceb4d7ecf33e37d3ac6b73c992bfd0043c7927b0cf6d9ae0810",
+      "sha256": "a5c67d6155bdf8c701a6ae1268e67f9a7384a46adb19278dba310eebacbbd14b",
       "executable": false
     },
     "tests/minors-journey.mjs": {
