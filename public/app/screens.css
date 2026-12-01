@@ -90,6 +90,7 @@ html.rer-themed .lanyard-app dl.command-docs{display:block}
  .people .pid{grid-area:pid}
  .people .role{grid-area:role}
  .people .edit{grid-area:edit;align-self:center;text-align:right}
+ .people.people-scoped tbody.person>tr:not(.edit-row){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who edit" "site site"}
 }
 
 /* Keep the consent panel out of the clock status/action columns. */
