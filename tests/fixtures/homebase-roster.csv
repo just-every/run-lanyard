@@ -1,0 +1,16 @@
+First Name,Last Name,Email Address,Mobile Phone,Role(s),Hire Date,Employee ID,Payroll ID
+Anaïs,"Rivera, Jr.",ANAIS@example.test,,Barista,09/21/2024,1101,00081
+"Jae ""JJ""",Park,jae@example.test,415-555-0102,Shift lead,02/03/2025,1102,
+Marisol,,marisol@example.test,,Baker,07/15/2024,1103,BK-03
+Nicolás,Muñoz,nicolas@example.test,415-555-0104,Prep cook,03/04/2025,1104,00084
+Amara,Okafor,amara@example.test,,Cashier,12/02/2024,1105,00085
+Zoë,Andersen,zoe@example.test,,Barista,,1106,00086
+Daniel,O’Connor,daniel@example.test,415-555-0107,"Opener,
+barista",04/27/2025,1107,00087
+Mei,陳,mei@example.test,,Baker,08/12/2024,1108,00088
+
+Elias,Haddad,elias@example.test,,Server,05/06/2025,1109,00089
+Sofia,Hayes,sofia@example.test,415-555-0110,Manager,03/14/2023,1110,00090
+Ivy,Tran,ivy@example.test,,Barista,04/23/2025,,00091
+Kamil,Nowak,kamil@example.test,,Dishwasher,10/15/2025,1112,00092
+Anaïs,"Rivera, Jr.",anais@example.test,,Barista,09/21/2024,1101,00081

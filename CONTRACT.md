@@ -542,8 +542,8 @@ SCHEDULE-005 is rechecked on this round's exact candidate, named with its execut
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 10 | 6 | 0 | 16 |
-| Target and push further | 41 | 54 | 29 | 124 |
-| All | 51 | 60 | 29 | 140 |
+| Target and push further | 41 | 55 | 28 | 124 |
+| All | 51 | 61 | 28 | 140 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -664,7 +664,7 @@ SCHEDULE-005 is rechecked on this round's exact candidate, named with its execut
 | `MIGRATE-001` | Reviewed complete workforce migration and cutover | target | partial | `src/lanyard/movein/index.ts`; `src/lanyard/movein/csv.ts`; `src/lanyard/movein/when-i-work.ts`; `tests/lanyard.test.mjs` | Reviewed import, journal and undo cover inactive staff from Lanyard, Deputy and When I Work files. Workforce history, broader mappings, reconciliation and operational cutover remain open. |
 | `MIGRATE-002` | Deputy migration | target | partial | `docs/MOVE-IN.md`; `src/lanyard/movein/deputy.ts`; `tests/fixtures/deputy-team-members.csv`; `tests/lanyard.test.mjs`; `tests/archive.test.mjs` | The documented team-member CSV has synthetic upload, preview, conflict, replay, undo and archive journeys. Preview lists source columns retained only in the original CSV. A buyer-authorized export, sites, schedules, time, leave, wage and policy history, and cutover reconciliation remain open. |
 | `MIGRATE-003` | When I Work migration | target | partial | `src/lanyard/movein/when-i-work.ts`; `tests/when-i-work-import.mjs`; `tests/archive.test.mjs` | Owners can preview, import and undo current staff with email from the documented Users spreadsheet. Synthetic CSV and XLSX fixtures cover unmapped columns, downloadable originals, archive restore and installation isolation. A buyer-authorized export, wider workforce records, reconciliation and cutover remain open. |
-| `MIGRATE-004` | Homebase migration | target | missing |  | No Homebase adapter or verified offline-punch/POS cutover. |
+| `MIGRATE-004` | Homebase migration | target | partial | `src/lanyard/movein/homebase.ts`; `tests/homebase-roster-journey.mjs` — reviewed staff roster CSV import, column dispositions and original download exercised using synthetic data. | Buyer-authorized export compatibility, migration of staff without email, other workforce fields and history, offline punches and POS cutover remain open. |
 | `MIGRATE-005` | 7shifts restaurant migration | target | missing |  | No 7shifts extraction, restaurant/tip mapping or real-source migration acceptance. |
 | `MIGRATE-006` | Connecteam workforce migration | target | missing |  | No Connecteam adapter, lock/clock-settings import or workforce cutover. |
 | `MIGRATE-007` | Legion workforce migration | target | missing |  | No Legion extraction, constraint/demand migration or verified reconciliation. |

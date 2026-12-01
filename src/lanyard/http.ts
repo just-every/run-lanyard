@@ -84,7 +84,7 @@ async function inputBody(request: Request): Promise<Record<string, unknown>> {
     const log = name === 'log.save', maxFile = log ? 10_000_000 : 1_000_000
     if (Number(request.headers.get('content-length') ?? 0) > (staffPreview ? staffCsvLimit + 10_000 : log ? 50_100_000 : 1_500_000)) fail('Request is too large', 413)
     const form = await request.formData(), input: Record<string, unknown> = {}
-    if (staffPreview && form.get('format') !== 'when-i-work') {
+    if (staffPreview && form.get('format') === null) {
       const file = form.get('staffFile'), pasted = form.get('csv')
       if (file && typeof file !== 'string' && file.name) {
         if (typeof pasted === 'string' && pasted.trim()) fail('Choose a staff CSV file or paste CSV text', 400)
@@ -334,12 +334,10 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           return new Response(bytes, { headers: { ...headers, 'content-type': 'application/octet-stream',
             'content-disposition': `attachment; filename="${file.name.replace(/[^\w.-]/g, '_')}"` } })
         }
-        if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
-        if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
-        if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
         let displayed:any=name === 'import.preview' ? { ...shown, csv: input.csv, ...(shown.format === 'when-i-work'
           ? { exportFile: input.exportFile }
           : { reviewedCsv: Buffer.from(String(input.csv), 'utf8').toString('base64') }) } : name === 'sales.preview' ? { ...shown, csv: input.csv, mapping: input.mapping, site: input.site } : name.startsWith('clockbrowser.') ? shown : result
+        if (name === 'import.homebase.preview') displayed = { homebasePreview: shown, fileData: input.fileData }
         if(name==='policy.worker.save') displayed={workerInput:input}
         if(name==='policy.worker.preview') displayed={workerInput:input,workerPreview:{review:(result as any).result??result,input}}
         if(name==='policy.preview') displayed={policyInput:input,policyPreview:{review:(result as any).result??result,input}}
@@ -352,7 +350,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           displayed={demand,learning:await learnProposalRead(env.DB,who,demand.site,8)}
         }
         if(new URL(back,url.origin).pathname==='/app/access')displayed={access:await customAccessRead(env.DB,who)}
-        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: ['policy.preview','import.preview'].includes(name)?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
+        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='import.homebase.preview'?undefined:['policy.preview','import.preview'].includes(name)?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
         if(name==='kiosk.enroll')response.headers.append('set-cookie',String((result as any).cookie))
         return response
       }

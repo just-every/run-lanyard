@@ -121,7 +121,7 @@ Generated from [CONTRACT.md](../CONTRACT.md). Each status carries the evidence a
 | MIGRATE-001 | Reviewed complete workforce migration and cutover | partial |
 | MIGRATE-002 | Deputy migration | partial |
 | MIGRATE-003 | When I Work migration | partial |
-| MIGRATE-004 | Homebase migration | missing |
+| MIGRATE-004 | Homebase migration | partial |
 | MIGRATE-005 | 7shifts restaurant migration | missing |
 | MIGRATE-006 | Connecteam workforce migration | missing |
 | MIGRATE-007 | Legion workforce migration | missing |

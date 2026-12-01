@@ -1,3 +1,4 @@
+import {homebaseImport,homebaseJournal} from './homebase-import'
 import {commandDocs} from './commands'
 import {h,rows,form,field,hidden,textarea,disclosure,card,status,empty,outcome,moment,titleRow,venue} from './shared'
 const counts=(c:Record<string,unknown>)=>`<dl class="counts">${Object.entries(c).map(([k,v])=>`<div><dt>${h(k.replace(/([A-Z])/g,' $1').toLowerCase())}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>`
@@ -38,6 +39,7 @@ export function movein(s:any,extras:any,now:number) {
    :conflicts?'<p>Resolve these conflicts in the CSV and preview it again before applying.</p>':apply
   body+=card('Review the preview',`<p>${h(preview.format)}</p>${counts(preview.counts)}${diagnostics}${deputyScope}${conflicts}${people}${action}`)
  }
+ body+=homebaseImport(result?.homebasePreview, result?.fileData)
  const jobs=[...rows(s,'importJobs')]; if(result?.job&&!jobs.some(j=>j.id===result.job.id)) jobs.unshift(result.job)
  body+=card('Import jobs',jobs.length?`<table class="list"><thead><tr><th>Job</th><th>State</th><th>Progress</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${jobs.map(j=>`<tr><td><code>${h(j.id.slice(0,8))}</code></td><td>${status(j.state)}${j.error?`<p role="alert" class="note">${h(j.error)}</p>`:''}</td><td>Checkpoint ${h(j.checkpoint)} of ${h(j.total)}</td><td><div class="row-actions">${form('import.journal','import',hidden('jobId',j.id),'View journal','','secondary small')}${['applying','undoing','rolling_back','failed','interrupted'].includes(j.state)?form('import.resume','import',hidden('jobId',j.id),'Resume import','','secondary small'):''}${j.state==='completed'?form('import.undo','import',hidden('jobId',j.id),'Undo import','','secondary small'):''}${!['completed','undone','rolled_back','undoing','rolling_back'].includes(j.state)?form('import.rollback','import',hidden('jobId',j.id),'Roll back partial import','','secondary small'):''}</div></td></tr>`).join('')}</tbody></table><p class="note">Resume continues in small batches. Undo and rollback keep later edits and dependent work, and keep the journal and original file.</p>`:empty('No import jobs yet. Preview a staff file to begin.'))
  body+=disclosure('Find an existing import job',form('import.journal','import',field('jobId','Job ID','','text','required'),'View job journal','','secondary'))
@@ -45,7 +47,8 @@ export function movein(s:any,extras:any,now:number) {
    const originals = result.originals?.map(({ original, ...file }:any) => ({ ...file, original: original.status === 'retained' ? { status: original.status } : original }))
    const downloads = originals?.filter((file:any) => file.original.status === 'retained').map((file:any) =>
      form('import.journal','import',hidden('jobId',result.job.id)+hidden('downloadOriginal',file.key),`Download ${file.name}`,'','secondary')).join('') ?? ''
-   body+=card('Job journal',`${downloads}<pre>${h(JSON.stringify({job:result.job,originals,batches:result.batches},null,2))}</pre>`)
+   const homebase = result.homebaseColumns ? homebaseJournal(result.homebaseColumns,result.originals) : undefined
+   body+=card('Job journal',`${homebase ?? downloads}<pre>${h(JSON.stringify({job:result.job,originals,batches:result.batches},null,2))}</pre>`)
  }
  return body
 }

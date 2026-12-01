@@ -1,6 +1,6 @@
 # Move in
 
-Bring staff details into Lanyard with a Deputy team-member export or a Lanyard Staff CSV. Each file can contain 1–100 staff rows and up to 100,000 UTF-8 bytes.
+Bring staff details into Lanyard with a Deputy, When I Work or Homebase export or a Lanyard Staff CSV. Each file can contain 1–100 staff rows and up to 100,000 UTF-8 bytes.
 
 ## Move staff from Deputy
 
@@ -29,6 +29,14 @@ Read the [Staff CSV reference](STAFF-IMPORT.md) for quoting, limits and validati
 5. Review **Exact reviewed CSV**, tick **Apply this exact preview**, then select **Apply reviewed import**.
 
 Apply uses the exact CSV and fingerprint you reviewed. Changing even whitespace needs a new preview. Existing people are never overwritten. Resolve conflicts before applying; do not expect the importer to merge records silently.
+
+## Import from Homebase
+
+In the Homebase dashboard, open **Team → Roster** and download the employee roster as CSV. In Lanyard, sign in as the owner, open **Import staff**, and upload the file under **Import from Homebase**. Review the staff list and line-level messages, then select **Apply Homebase import**. Use **Import jobs** to resume, view the journal or undo. Uploading the same bytes again opens the existing job. [Homebase employee roster export](https://www.joinhomebase.com/free-employee-database)
+
+The preview shows where each CSV column goes. Lanyard uses **First Name** and **Last Name** (or **Name**), **Email Address**, and **Payroll ID** when present. It uses employee IDs for source matching when available and otherwise identifies people by email. Extra columns such as phone, role and hire date stay in the original CSV. Download it from the job journal, which also shows the column mapping. Shifts and payroll history require a separate migration.
+
+Upload up to 100 rows and 100,000 UTF-8 bytes. Rows with the same mapped staff values appear as warnings and create one staff record. Lanyard requires a unique, valid email for each person. Correct missing or invalid emails and conflicting rows before applying. Imported people start inactive and uninvited. The included fixture uses synthetic data. [Homebase team member fields](https://support.joinhomebase.com/s/article/Step-2-Adding-Your-Team-to-Homebase)
 
 ## Finish the import
 
