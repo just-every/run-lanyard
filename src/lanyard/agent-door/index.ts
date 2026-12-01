@@ -1,4 +1,5 @@
 import { createAgentDoor, type Trust, type AgentDoor } from '../../modules/agent-door/index.ts'
+import branding from '../../branding.json'
 import { businessSettings, runtimeBindings, type Bindings } from '../../auth.server'
 import { people, localCredentials, LOCAL_KEY_SCOPE } from './people.ts'
 import { tools } from './tools.ts'
@@ -14,7 +15,7 @@ export function agentDoor(env: Bindings): AgentDoor {
   trust = {issuer: env.RER_OWNER_CLAIM_ISSUER, installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID, appOrigin: env.AUTH_ORIGIN, publicKeys: JSON.parse(keys)}
  }
  return createAgentDoor({
-  seed: 'lanyard', name: 'Lanyard', specialist, db: env.DB, origin: env.AUTH_ORIGIN, trust,
+  seed: 'lanyard', name: branding.name, specialist, db: env.DB, origin: env.AUTH_ORIGIN, trust,
   capabilities, limits,
   people: people(env), tools: tools(env), resources,
   localCredentials: request => localCredentials(request, env),

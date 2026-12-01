@@ -2,7 +2,7 @@
 
 ## 0.1.6
 
-The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.156.
+The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160.
 
 ## 0.1.5
 
