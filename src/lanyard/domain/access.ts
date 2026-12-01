@@ -1,8 +1,9 @@
 import {type Actor,type State,type Context,type Row,need,text,keys,get,exact,put} from './model'
 import {siteOf} from './team'
-export const catalog=['draft.view','draft.edit','schedule.publish','swap.approve','leave.approve','time.approve','punch.edit','wages.view','tips.manage','payroll.export','payroll.submit','people.manage','reports.view','integrations.manage','contacts.view'] as const
+export const kioskPermission='kiosk.manage'
+export const catalog=['draft.view','draft.edit','schedule.publish','swap.approve','leave.approve','time.approve','punch.edit','wages.view','tips.manage','payroll.export','payroll.submit','people.manage','reports.view','integrations.manage','contacts.view',kioskPermission] as const
 export const defaultRoles=['Scheduler','Site manager','Time approver','Payroll administrator','Read-only analyst']
-const managerDefault=catalog.filter(p=>!['people.manage','integrations.manage','payroll.submit'].includes(p))
+const managerDefault=catalog.filter(p=>!['people.manage','integrations.manage','payroll.submit',kioskPermission].includes(p))
 export function restricted(s:State,a:Actor){return a.role!=='owner'&&a.role!=='agent'&&s.accessgrants.some(g=>g.staffId===a.staffId&&!g.archivedAt)}
 export function levelSite(s:State,l:Row,site:string){
  if(l.businessId)return s.locations.some(x=>x.site===site&&x.businessId===l.businessId)
@@ -63,6 +64,10 @@ export function accessCommand(c:Context,name:string,p:Record<string,any>){
   if(old){exact(old,p);need(old.site===site,'Cannot move an access level',409)}
   need(businessId||c.s.locations.some(l=>l.site===site)||c.s.staff.some(x=>x.site===site),'Choose an existing cafe')
   need(Array.isArray(p.permissions)&&p.permissions.every((v:any)=>catalog.includes(v))&&new Set(p.permissions).size===p.permissions.length,'Choose catalog permissions')
+  if([...(old?.permissions??[]),...p.permissions].includes(kioskPermission)){
+   need(c.a.role==='owner','Only the owner maintains shared clock permissions',403)
+   need(!departmentId,'Shared clock permissions require a whole cafe')
+  }
   const held=permissions(c.s,c.a,site)
   need(c.a.role==='owner'||[...(old?.permissions??[]),...p.permissions].every((v:string)=>held.includes(v)),'Cannot create or change a level beyond your permissions',403)
   const name=text(p.name,'level name',80);need(!c.s.accesslevels.some(l=>l.id!==old?.id&&l.site===site&&(l.businessId??'')===businessId&&(l.departmentId??'')===departmentId&&l.name.toLowerCase()===name.toLowerCase()),'Level name already used',409)
@@ -75,6 +80,10 @@ export function accessCommand(c:Context,name:string,p:Record<string,any>){
   administerSite(c,site,String(p.staffId))
   need(c.s.staff.some(x=>x.id===p.staffId&&x.active&&!x.erased_at),'Active person required')
   const target=c.s.staff.find(x=>x.id===p.staffId)!
+  if(level.permissions.includes(kioskPermission)){
+   need(c.a.role==='owner','Only the owner assigns shared clock permissions',403)
+   need(target.role==='manager','Shared clock permissions require a manager')
+  }
   need(c.a.role==='owner'||target.role!=='manager'||c.s.accessgrants.some(g=>g.staffId===target.id&&!g.archivedAt),'Only the owner replaces native manager authority',403)
   need(level.permissions.every((v:string)=>allowed(c.s,c.a,v,site)),'Cannot grant permissions you do not hold',403)
   need(c.a.role==='owner'||c.a.staffId!==p.staffId,'Only the owner changes their own custom grants',403)
@@ -84,6 +93,7 @@ export function accessCommand(c:Context,name:string,p:Record<string,any>){
  if(name==='access.revoke'){
   keys(p,['id','revision']);const g=get(c.s,'accessgrants',p.id),level=get(c.s,'accesslevels',g.levelId);exact(g,p);need(!g.archivedAt,'Assignment is archived',409);administerSite(c,g.site,g.staffId)
   if(level.businessId||level.departmentId)need(c.a.role==='owner','Only the owner revokes organization-scoped levels',403)
+  if(level.permissions.includes(kioskPermission))need(c.a.role==='owner','Only the owner revokes shared clock permissions',403)
   need(c.a.role==='owner'||c.a.staffId!==g.staffId,'Only the owner changes their own custom grants',403)
   need(level.permissions.every((v:string)=>allowed(c.s,c.a,v,g.site)),'Cannot revoke a level beyond your permissions',403)
   return put(c,'accessgrants',{...g,revoked:true,changes:[...g.changes,{actor:c.a.id,at:c.now,before:level.permissions,after:[]}]},g)

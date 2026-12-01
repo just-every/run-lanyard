@@ -4,8 +4,8 @@ import {breakQuestions} from './ui/breaks'
 import {operatorAuth,type Bindings} from '../auth.server'
 import {type Actor,command} from './domain'
 import {load,actor} from './domain/storage'
-import {need,keys,text,keyed,sha} from './domain/model'
-import {restricted} from './domain/access'
+import {type State,need,keys,text,keyed,sha} from './domain/model'
+import {kioskPermission,restricted,wholeSiteAllowed} from './domain/access'
 import {networkOf} from './clockbrowsers'
 import {startOf} from './domain/transfers'
 import {kioskPage} from './ui/kiosk'
@@ -14,17 +14,43 @@ const cookie=(name:string,token:string,age:number)=>`${name}=${token}; Path=/; M
 const token=(r:Request,name:string)=>r.headers.get('cookie')?.split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)??''
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
 const audit=(env:Bindings,a:Actor,name:string,id:string)=>env.DB.prepare('INSERT INTO l_events(id,actor_id,actor_role,action,entity_id,at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),a.id,a.role,name,id,new Date().toISOString())
+const cafes=(s:State)=>[...new Set([...s.staff.flatMap(p=>p.site?[p.site]:[]),...s.locations.map(l=>String(l.site))])]
+export function canManageKiosk(s:State,a:Actor,site:string){
+ return a.role==='owner'||a.role==='manager'&&wholeSiteAllowed(s,a,kioskPermission,site)
+}
+export function kioskEnrollSites(s:State,a:Actor){return cafes(s).filter(site=>canManageKiosk(s,a,site))}
+
+async function saveKioskAdmin(env:Bindings,a:Actor,s:State,write:D1PreparedStatement,event:D1PreparedStatement,device?:{id:string;site:string}){
+ // Access changes advance l_meta. Check the version and native identity in the same batch as the write.
+ const guard=env.DB.prepare(`INSERT INTO l_guard(id,ok) VALUES(?,CASE WHEN
+  EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND version=?)
+  AND (?='owner' OR (EXISTS(SELECT 1 FROM l_meta WHERE id=1 AND version=?)
+   AND EXISTS(SELECT 1 FROM l_staff WHERE id=? AND email=? COLLATE NOCASE AND role='manager' AND active=1 AND erased_at IS NULL)))
+  AND (? IS NULL OR EXISTS(SELECT 1 FROM l_kiosk_devices WHERE id=? AND site=? AND revoked_at IS NULL))
+  THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(),a.id,a.ownerVersion,a.role,s.version,a.staffId??null,a.email,device?.id??null,device?.id??null,device?.site??null)
+ try{await env.DB.batch([guard,write,event,env.DB.prepare('DELETE FROM l_guard')])}
+ catch(error){if(/CHECK constraint/i.test(String(error)))need(false,'Shared clock access or device changed; reload before retrying',409);throw error}
+}
 export async function kioskAdmin(env:Bindings,a:Actor,name:string,p:Record<string,any>){
- need(a.role==='owner','Owner required for kiosk administration',403)
+ need(a.role==='owner'||a.role==='manager','Shared clock permission required',403)
+ const s=await load(env.DB)
  if(name==='kiosk.enroll'){
-  keys(p,['site','label','photo','consent']);const site=text(p.site,'cafe',80),label=text(p.label,'label',80),s=await load(env.DB)
-  need(s.staff.some(p=>p.site===site),'Choose an existing cafe');need(typeof p.photo==='boolean'||['true','false'].includes(p.photo),'Choose photo policy')
+  keys(p,['site','label','photo','consent']);const site=text(p.site,'cafe',80),label=text(p.label,'label',80)
+  need(canManageKiosk(s,a,site),'Shared clock permission required at this cafe',403)
+  need(cafes(s).includes(site),'Choose an existing cafe');need(typeof p.photo==='boolean'||['true','false'].includes(p.photo),'Choose photo policy')
   const photo=p.photo===true||p.photo==='true',photoConsent=p.consent===true||p.consent==='on';need(!photo||photoConsent,'Explicit approval of private photo custody required')
-  const id=crypto.randomUUID(),value=random();await env.DB.batch([env.DB.prepare('INSERT INTO l_kiosk_devices(id,site,label,token_hash,photo,created_at,photo_consent) VALUES(?,?,?,?,?,?,?)').bind(id,site,label,await sha(value),photo?1:0,new Date().toISOString(),photoConsent?1:0),audit(env,a,name,id)])
+  const id=crypto.randomUUID(),value=random()
+  const write=env.DB.prepare('INSERT INTO l_kiosk_devices(id,site,label,token_hash,photo,created_at,photo_consent) VALUES(?,?,?,?,?,?,?)').bind(id,site,label,await sha(value),photo?1:0,new Date().toISOString(),photoConsent?1:0)
+  await saveKioskAdmin(env,a,s,write,audit(env,a,name,id))
   return {id,cookie:cookie(DEVICE,value,31536000)}
  }
  if(name==='kiosk.revoke'){
-  keys(p,['id']);const id=text(p.id,'device');const updated=await env.DB.prepare('UPDATE l_kiosk_devices SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(new Date().toISOString(),id).run();need(updated.meta.changes===1,'Device not found',404);await audit(env,a,name,id).run();return {id}
+  keys(p,['id']);const id=text(p.id,'device')
+  const device=await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE id=? AND revoked_at IS NULL').bind(id).first<{id:string;site:string}>()
+  need(device&&canManageKiosk(s,a,device.site),'Device not found',404)
+  const write=env.DB.prepare('UPDATE l_kiosk_devices SET revoked_at=? WHERE id=? AND site=? AND revoked_at IS NULL').bind(new Date().toISOString(),id,device.site)
+  await saveKioskAdmin(env,a,s,write,audit(env,a,name,id),device)
+  return {id}
  }
  need(false,'Unknown kiosk administration command',404)
 }
@@ -34,7 +60,7 @@ export async function kioskPin(env:Bindings,a:Actor,p:Record<string,any>){
  await env.DB.batch([env.DB.prepare('INSERT INTO l_kiosk_pins(staff_id,digest,version) VALUES(?,?,1) ON CONFLICT(staff_id) DO UPDATE SET digest=excluded.digest,version=version+1').bind(a.staffId,await keyed(env.SESSION_SECRET,`kiosk-pin:${a.staffId}:${p.pin}`)),audit(env,a,'kiosk.pin',a.staffId)])
  return {saved:true}
 }
-async function device(request:Request,env:Bindings){const d=await env.DB.prepare('SELECT * FROM l_kiosk_devices WHERE token_hash=? AND revoked_at IS NULL AND locked=0').bind(await sha(token(request,DEVICE))).first<any>();need(d,'Kiosk is unavailable; ask the owner to enroll this device',403);return d}
+async function device(request:Request,env:Bindings){const d=await env.DB.prepare('SELECT * FROM l_kiosk_devices WHERE token_hash=? AND revoked_at IS NULL AND locked=0').bind(await sha(token(request,DEVICE))).first<any>();need(d,'Kiosk is unavailable; ask the owner or an authorized manager to enroll this device',403);return d}
 async function session(request:Request,env:Bindings,d:any){
  const hash=await sha(token(request,SESSION)),v=await env.DB.prepare(`SELECT k.*,p.version AS current_pin,s.email,s.version AS current_staff,s.active,s.erased_at,s.site,o.status AS operator_status FROM l_kiosk_sessions k JOIN l_kiosk_pins p ON p.staff_id=k.staff_id JOIN l_staff s ON s.id=k.staff_id JOIN oa_operators o ON o.id=k.operator_id WHERE k.token_hash=? AND k.device_id=? AND k.revoked_at IS NULL AND k.expires_at>?`).bind(hash,d.id,Date.now()).first<any>()
  need(v&&v.current_pin===v.pin_version&&v.current_staff===v.staff_version&&v.active&&!v.erased_at&&v.operator_status==='active'&&v.site===d.site,'Kiosk employee session expired or revoked',401)

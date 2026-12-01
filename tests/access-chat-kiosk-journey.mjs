@@ -141,6 +141,91 @@ export async function chatApi(h){
  assert.equal((await read(ben.cookie)).status,403);assert.deepEqual((await h.state()).chatmessages,[])
  return f
 }
+export async function kioskDelegationApi(h){
+ await h.finishSetup()
+ const {alex,lead,foreign}=await crew(h)
+ const access=async cookie=>{
+  const page=await h.send('/app/access',undefined,cookie)
+  assert.equal(page.status,200)
+  return page.text
+ }
+ const form=async (name,input,cookie,status=200)=>{
+  const r=await h.mf.dispatchFetch(h.origin+`/app/action?name=${name}&returnTo=/app/access`,{
+   method:'POST',headers:{origin:h.origin,cookie,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams(input).toString(),redirect:'manual',
+  })
+  assert.equal(r.status,status)
+  return r
+ }
+ const command='/api/lanyard/command',ocean={site:'Ocean Beach',label:'Counter tablet',photo:false}
+ const mission={site:'Mission',label:'Service tablet',photo:false}
+ const noWrites=async (name,input,cookie,status)=>{
+  const before=await retained(h),reply=await h.send(command,{name,input},cookie)
+  assert.equal(reply.status,status,reply.text)
+  assert.deepEqual(await retained(h),before)
+  return reply
+ }
+
+ assert.match(await access(h.owner),/Manage shared clocks/)
+ assert.doesNotMatch(await access(lead.cookie),/Enroll this device/)
+ await noWrites('kiosk.enroll',ocean,lead.cookie,403)
+ await noWrites('access.level.save',{name:'Self-delegated kiosk',site:ocean.site,permissions:['kiosk.manage']},lead.cookie,403)
+ await form('access.level.save',{name:'Ocean kiosk setup',site:ocean.site,permissions:'kiosk.manage'},h.owner)
+ const oceanLevel=(await h.send('/api/lanyard/access',undefined,h.owner)).value.levels.find(l=>l.name==='Ocean kiosk setup')
+ await form('access.grant',{levelId:oceanLevel.id,staffId:lead.id,site:ocean.site},h.owner)
+ const missionLevel=await h.cmd('access.level.save',{name:'Mission kiosk setup',site:mission.site,permissions:['kiosk.manage']})
+ const missionGrant=await h.cmd('access.grant',{levelId:missionLevel.id,staffId:foreign.id,site:mission.site})
+ const missionDevice=await h.cmd('kiosk.enroll',mission,foreign.cookie)
+ await noWrites('access.grant',{levelId:oceanLevel.id,staffId:alex.id,site:ocean.site},lead.cookie,403)
+ await noWrites('kiosk.enroll',mission,lead.cookie,403)
+ assert.deepEqual((await h.state(lead.cookie)).kioskSites,[ocean.site])
+ const leadPage=await access(lead.cookie)
+ assert.match(leadPage,/<option value="Ocean Beach">Ocean Beach<\/option>/)
+ assert.doesNotMatch(leadPage,/<option value="Mission">|Service tablet/)
+
+ const enrolled=await form('kiosk.enroll',{...ocean,photo:'false'},lead.cookie,303)
+ assert.equal(enrolled.headers.get('location'),'/app/kiosk')
+ const device=enrolled.headers.get('set-cookie')?.split(';')[0]
+ const [tablet]=(await h.state(lead.cookie)).kiosks
+ assert.equal(tablet.label,ocean.label)
+ assert.deepEqual((await h.state(lead.cookie)).kiosks.map(d=>d.id),[tablet.id])
+ assert.deepEqual((await h.state()).kiosks.map(d=>d.id).sort(),[tablet.id,missionDevice.id].sort())
+ assert.deepEqual((await h.state(foreign.cookie)).kiosks.map(d=>d.id),[missionDevice.id])
+ assert.deepEqual((await h.state(alex.cookie)).kiosks,[])
+ assert.ok(!(await access(foreign.cookie)).includes(tablet.id))
+ assert.doesNotMatch(await access(foreign.cookie),/Counter tablet/)
+ await noWrites('kiosk.enroll',ocean,foreign.cookie,403)
+ const crossSite=await noWrites('kiosk.revoke',{id:tablet.id},foreign.cookie,404)
+ assert.deepEqual(crossSite.value,(await noWrites('kiosk.revoke',{id:crypto.randomUUID()},foreign.cookie,404)).value)
+
+ await h.cmd('kiosk.pin',{pin:'123456',language:'en',consent:true},alex.cookie)
+ const login=await h.send('/api/lanyard/kiosk/signin',{email:alex.email,pin:'123456'},device)
+ assert.equal(login.status,200,login.text)
+ const session=device+'; '+login.cookie,now=Date.now()
+ const punch=(name,minutesAgo)=>h.send('/api/lanyard/kiosk/capture',{
+  name,input:{commandId:crypto.randomUUID(),capturedAt:new Date(now-minutesAgo*60000).toISOString(),...(name==='clock.out'?{breakMinutes:0}:{})},
+ },session)
+ assert.equal((await punch('clock.in',60)).status,200)
+ await form('kiosk.revoke',{id:tablet.id},lead.cookie)
+ assert.match(await access(lead.cookie),/Counter tablet · Ocean Beach · Revoked/)
+ assert.ok(!(await access(foreign.cookie)).includes(tablet.id))
+ const before=await retained(h)
+ const refused=await punch('clock.out',0)
+ assert.equal(refused.status,403)
+ assert.match(refused.value.error,/Kiosk is unavailable/)
+ assert.deepEqual(await retained(h),before)
+ const actor=(await h.state(lead.cookie)).actor.id
+ assert.deepEqual((await h.state()).events.filter(e=>e.entityId===tablet.id&&e.action!=='kiosk.signin').map(e=>[e.action,e.actorId,e.actorRole]).sort(),[
+  ['kiosk.enroll',actor,'manager'],['kiosk.revoke',actor,'manager'],
+ ])
+
+ await h.cmd('access.revoke',pin(missionGrant))
+ assert.deepEqual((await h.state(foreign.cookie)).kiosks,[])
+ assert.doesNotMatch(await access(foreign.cookie),/Enroll this device|Service tablet/)
+ await noWrites('kiosk.enroll',mission,foreign.cookie,403)
+ await noWrites('kiosk.revoke',{id:missionDevice.id},foreign.cookie,404)
+}
+
 export async function kioskApi(h){
  const f=await crew(h),{alex,ben,lead,foreign}=f
  await h.cmd('kiosk.enroll',{site:'Ocean Beach',label:'Attempt',photo:false},lead.cookie,403)

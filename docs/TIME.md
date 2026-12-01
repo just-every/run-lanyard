@@ -62,6 +62,12 @@ The employee or a manager confirms the end or enters the real one. That submits 
 
 On **People**, under **Web time clock**, the owner can limit a cafe's clock-in and clock-out to its approved public IP ranges (one per line, such as `203.0.113.0/24`) and to browsers enrolled as that cafe's clock. Choose whether a punch from another network is refused or accepted and flagged; a flagged punch waits for a manager's single approval. To enrol the store computer, open **People** on that computer and select **Enrol this browser**; revoke it from the same card. Each punch records only the network address it came from and which approval matched.
 
+## Set up a shared clock
+
+In **Access**, the owner can create a level with **Manage shared clocks** and assign it to a manager at a specific cafe. Add a separate assignment for each approved cafe. Custom assignments replace the manager’s default access, so include any other permissions the manager needs.
+
+On the tablet, open **Access → Shared kiosk devices**, choose the cafe, enter a label and select **Enroll this device**. The tablet opens the shared clock, where employees verify with their email and personal PIN. To take a tablet out of service, select **Revoke device** in Access. Its next punch is refused, even during an employee session.
+
 ## Punch photo notice and custody
 
 When the work site's photo policy requires a still, read its notice and consent at each punch. The camera opens at the punch and stops immediately afterwards. A declined or unavailable camera keeps the punch with a named exception for review; bulk approval skips it. This does not compare faces. Current photo readers are the employee and owner; wider manager readers await policy confirmation.

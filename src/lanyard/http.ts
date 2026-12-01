@@ -15,7 +15,8 @@ import {type AiConfiguration} from './domain/ai-provider'
 import {policyForm} from './policy-form'
 import {sickCsv,sickReports} from './domain/sick'
 import {localDate} from './domain/settings'
-import {kioskResponse,kioskAdmin,kioskPin,revokedKioskSessions} from './kiosk'
+import {kioskResponse,kioskAdmin,kioskPin,revokedKioskSessions,canManageKiosk,kioskEnrollSites} from './kiosk'
+import {restricted} from './domain/access'
 import {chatRead,chatFile,chatMembershipAudit} from './domain/chat'
 import {load} from './domain/storage'
 import {customAccessRead} from './domain'
@@ -46,12 +47,17 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   // A new installation takes the time zone its owner gave at setup until anything is saved.
   if (env.VENUE_TIMEZONE) await env.DB.prepare('UPDATE l_meta SET timezone=? WHERE id=1 AND version=0 AND timezone<>?').bind(zone(env.VENUE_TIMEZONE), zone(env.VENUE_TIMEZONE)).run()
   // Independent reads go to D1 together, so a page waits for one round trip instead of several in a row.
-  const [snap, keys, partners, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), who.role === 'owner' ? env.DB.prepare("SELECT id,state,checkpoint,total,fingerprint,error FROM ik_jobs WHERE destination='lanyard:staff' AND namespace='lanyard.staff.csv.v1' AND mapping_version='staff-csv-v1' AND principal_id=? ORDER BY rowid DESC LIMIT 30").bind(who.id).all() : null])
-  const revokedKiosks=who.role==='owner'||who.role==='manager'?(await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE revoked_at IS NOT NULL OR locked=1').all<{id:string;site:string}>()).results.filter(d=>who.role==='owner'||d.site===(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site).map(d=>d.id):[]
+  const [snap, keys, partners, browsers, jobs, current] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), who.role === 'owner' ? env.DB.prepare("SELECT id,state,checkpoint,total,fingerprint,error FROM ik_jobs WHERE destination='lanyard:staff' AND namespace='lanyard.staff.csv.v1' AND mapping_version='staff-csv-v1' AND principal_id=? ORDER BY rowid DESC LIMIT 30").bind(who.id).all() : null, who.role==='owner'||who.role==='manager'?load(env.DB):null])
+  const kioskSites=current?kioskEnrollSites(current,who):[]
+  const kiosks=current&&(who.role==='owner'||restricted(current,who))
+    ? (await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices ORDER BY site,label,id').all<{site:string}>()).results.filter(d=>canManageKiosk(current,who,d.site)) : []
+  const recoveryActor=current&&restricted(current,who)?{...who,role:'staff' as const}:who
+  const recoverySite=(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??''
+  const revokedKiosks=recoveryActor.role==='owner'||recoveryActor.role==='manager'?(await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE revoked_at IS NOT NULL OR locked=1').all<{id:string;site:string}>()).results.filter(d=>recoveryActor.role==='owner'||d.site===recoverySite).map(d=>d.id):[]
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
-  const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
-  const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  const revokedSessions=await revokedKioskSessions(env,recoveryActor,recoverySite)
+  const tipPoolSources=who.role==='owner'&&current?tipPoolReviewSources(current):undefined
+  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks,kioskSites, ...(withChat?{chat:chatRead(current??await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
