@@ -1857,6 +1857,9 @@ test('MIGRATE-002: Deputy team-member CSV uploads, reviews, resumes and replays 
   assert.equal(journal.originals[0].name, 'deputy-team-members.csv')
   assert.equal(Buffer.from(journal.originals[0].original.base64, 'base64').toString('utf8'), csv)
   const reviewedAgain = await h.cmd('import.preview', { csv })
+  assert.equal(reviewedAgain.completedJobId, job.id)
+  assert.deepEqual(reviewedAgain.conflicts, [])
+  assert.ok((await (await post('import.preview', form)).text()).includes('This file has already been imported.'))
   assert.equal((await h.cmd('import.apply', { csv, fingerprint: reviewedAgain.fingerprint })).job.id, job.id)
   assert.deepEqual((await h.state()).staff, staff)
 

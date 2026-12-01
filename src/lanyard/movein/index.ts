@@ -54,14 +54,18 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       const { format, source } = staffSource(input.csv)
       const context = importContext(db, actor, name, format)
       const plan = await planD1Import(source, { version: format.mappingVersion, map: mapStaff }, context)
-      if (name === 'import.preview') return {
-        format: format.label, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
-        staff: staffValues(plan), conflicts: await nativeConflicts(db, staffValues(plan)),
+      const staff = staffValues(plan)
+      if (name === 'import.preview') {
+        const completed = await ownerJobs(db, actor, "AND fingerprint=? AND state='completed'", plan.fingerprint).first<{ id: string }>()
+        return {
+          format: format.label, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
+          staff, conflicts: completed ? [] : await nativeConflicts(db, staff), completedJobId: completed?.id,
+        }
       }
       const reviewedFingerprint = requiredText(input.fingerprint, 'fingerprint')
       if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact CSV again before applying')
       // Erasure checks happen before journal creation and again inside each native write.
-      const conflicts = await nativeConflicts(db, staffValues(plan))
+      const conflicts = await nativeConflicts(db, staff)
       if (conflicts.some(c => c.reason === 'erased_identity')) throw new ImportError('erased_identity', 409, 'An erased staff identity cannot be imported again')
       const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint })
       return { job: await applyD1ImportBatches(job.id, context) }

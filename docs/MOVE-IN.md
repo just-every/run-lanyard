@@ -32,7 +32,7 @@ Apply uses the exact CSV and fingerprint you reviewed. Changing even whitespace 
 
 ## Finish the import
 
-Open **Import jobs** and inspect the job's state and checkpoint. A request processes at most ten rows. Use **Resume import** until the job is completed. Resume continues the retained plan. Applying the same reviewed file again returns the existing job without adding people.
+Open **Import jobs** and inspect the job's state and checkpoint. A request processes at most ten rows. Use **Resume import** until the job is completed. Resume continues the retained plan. Previewing the same file after completion links to the existing journal without adding people.
 
 Open **View job journal** to inspect originals, batches and effects. The journal contains personal data and the retained source CSV; keep it private. Operations stay with the owner identity that created the job.
 
