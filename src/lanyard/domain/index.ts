@@ -453,7 +453,7 @@ export async function salesRead(db:D1Database,identity:Actor,week:string,site:st
  return salesWeek(s,week,cafe)
 }
 /** REPORT-003 and ACCESS-003: cafe or department labor by interval, under current report and wage permissions. */
-export async function intervalsRead(db:D1Database,identity:Actor,site:string,date:string,size:number,departmentId:string) {
+export async function intervalsRead(db:D1Database,identity:Actor,site:string,date:string,size:number,departmentId='') {
  const a=await live(db,identity),s=await load(db),f=fresh(a,s)
  const now=new Date().toISOString()
  const scopedReport=(report:ReturnType<typeof intervalReport>,wagesVisible:boolean)=>{
@@ -562,6 +562,10 @@ export async function customAccessRead(db:D1Database,identity:Actor){
  v.exportableTime=s.timesheets.filter(x=>x.status==='approved'&&pay(x)&&!s.claims.some(cl=>cl.time_id===x.id&&cl.time_revision===x.revision)).map(x=>({...wageRedact(x),personName:s.staff.find(p=>p.id===x.staffId)?.name??'Former person'}))
  v.batches=s.batches.filter(b=>!b.exportTemplate&&!b.lines.some((x:any)=>x.sickLine)&&b.lines.length&&b.lines.every(pay))
  v.reportSites=v.sites.filter((site:string)=>wholeSiteAllowed(s,a,'reports.view',site))
+ v.reportDepartments=s.departments.flatMap(d=>{
+  const location=s.locations.find(l=>l.id===d.locationId)
+  return location&&departmentAllowed(s,a,'reports.view',location.site,d.id)?[{id:d.id,name:d.name,site:location.site}]:[]
+ })
  v.jobs=s.jobs.map(j=>({id:j.id,name:j.name}))
  v.draftSites=v.sites.filter((site:string)=>allowed(s,a,'draft.edit',site))
  v.drafts=s.rosters.filter(r=>r.status==='draft').flatMap(r=>{const shifts=s.shifts.filter(x=>x.rosterId===r.id&&x.status==='draft');return shifts.length&&shifts.every(x=>can('draft.view',x)||can('draft.edit',x))?[{...r,shifts}]:[]})

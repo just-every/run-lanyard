@@ -9,8 +9,11 @@ export function levelSite(s:State,l:Row,site:string){
  return l.site===site
 }
 function activeLevels(s:State,a:Actor,site:string){
- const ids=new Set(s.accessgrants.filter(g=>g.staffId===a.staffId&&g.site===site&&!g.revoked&&!g.archivedAt).map(g=>g.levelId))
- return s.accesslevels.filter(l=>ids.has(l.id)&&levelSite(s,l,site))
+ return s.accessgrants.flatMap(g=>{
+  if(g.staffId!==a.staffId||g.site!==site||g.revoked||g.archivedAt)return []
+  const level=s.accesslevels.find(l=>l.id===g.levelId)
+  return level&&levelSite(s,level,site)?[level]:[]
+ })
 }
 export function permissions(s:State,a:Actor,site:string,staffId?:string):string[]{
  if(a.role==='owner')return [...catalog]
