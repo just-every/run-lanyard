@@ -91,6 +91,21 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
     [[alex.id, 450, 'SICK-CA', use.id], [ben.id, 450, 'regular', work.id]].sort())
   await h.cmd('payroll.export', pin(batch), h.owner, 200, at(end))
   await h.cmd('payroll.prepare', {}, h.owner, 409, at(end))
+
+  const nextStart = local('2026-01-12', '09:00'), nextEnd = local('2026-01-12', '17:00')
+  for (const person of [alex, ben]) await h.cmd('availability.save', { staffId: person.id, start: nextStart, end: nextEnd })
+  const next = await h.cmd('roster.prepare', { week: '2026-01-12', shifts: [{ staffId: alex.id, start: nextStart, end: nextEnd, breakMinutes: 30, site: policy.site }] })
+  await h.cmd('roster.publish', pin(next))
+  const nextShift = (await h.state()).shifts.find(x => x.rosterId === next.id && x.status === 'published')
+  const waiting = await h.cmd('shift.callout', pin(nextShift), alex.cookie)
+  const nextUse = await h.cmd('sick.request', { ...input, calloutShiftId: nextShift.id }, alex.cookie)
+  await h.cmd('sick.decide', { ...pin(nextUse), decision: 'approved', reference: 'Reviewed second call-out' })
+  const uncovered = await h.state()
+  assert.equal(uncovered.shifts.find(x => x.id === nextShift.id).staffId, alex.id, 'leave approval leaves the coverage assignment alone')
+  const offer = waiting.offers.find(o => o.staffId === ben.id)
+  const acceptedAfterLeave = await h.cmd('cover.respond', { ...pin(offer), decision: 'accepted' }, ben.cookie)
+  const coveredAfterLeave = await h.cmd('cover.approve', pin(acceptedAfterLeave), morgan.cookie)
+  assert.equal(coveredAfterLeave.staffId, ben.id, 'the original offer stays valid after leave approval')
 }, { now: sickCalloutNow }))
 
 test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals retain assignments and history through a scoped no-show reoffer until a real clock verifies coverage', () => run(async h => {
