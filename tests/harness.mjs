@@ -11,11 +11,15 @@ import { unstable_splitSqlQuery } from 'wrangler'
 let bundle
 export async function harness(options = {}) {
   const buildWorker = (plugins = []) => build({ entryPoints: ['tests/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['browser', 'module', 'main'], conditions: ['workerd', 'worker', 'browser'], external: ['node:*'], target: 'es2023', plugins })
-  const worker = options.customization ? await buildWorker([{
+  const worker = options.customization || options.brandName !== undefined ? await buildWorker([{
     name: 'installed-business-files',
     setup(builder) {
-      builder.onLoad({filter: /[\/]src[\/](?:branding|lanyard[\/](?:customization|logbook\.config))\.json$/}, ({path}) => {
-        const { branding, lanyard, logbook } = options.customization
+      builder.onLoad({filter: /[\/]src[\/](?:branding|lanyard[\/](?:customization|logbook\.config))\.json$/}, async ({path}) => {
+        const { branding, lanyard, logbook } = options.customization ?? {}
+        if (path.endsWith('branding.json') && options.brandName !== undefined) {
+          const current = branding ?? JSON.parse(await readFile(path, 'utf8'))
+          return {contents: JSON.stringify({...current, name: options.brandName}), loader: 'json'}
+        }
         const config = path.endsWith('branding.json') ? branding : path.endsWith('logbook.config.json') ? logbook : lanyard
         if (config !== undefined) return {contents: JSON.stringify(config), loader: 'json'}
       })

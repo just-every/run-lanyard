@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {localDay,localWeekday,html,t as tr} from '../localization'
 // SCHEDULE-006 on the schedule: the week's shift changes (who, when, why, acknowledgments and notice
 // state), each published revision with a compare link for managers, and the change log export.
@@ -6,8 +7,11 @@ import {clock,dateKey,day,span} from './format'
 
 const verb:Record<string,string>={created:'Published',moved:'Moved',extended:'Extended',reassigned:'Reassigned',republished:'Republished unchanged',canceled:'Canceled',swapped:'Swapped',covered:'Covered after call-out',acknowledged:'Acknowledged'}
 function noticeText(s:any,value:string){
- if(value==='not sent: in-app schedule only until NOTICE-001')return tr(s,value)
- return value.replace(/In Lanyard: (superseded|employee acknowledged|available; not acknowledged); external delivery not attempted/g,source=>tr(s,source))
+ if(value==='not sent: in-app schedule only until NOTICE-001')return tr(s,'not sent: {brand} schedule only until NOTICE-001',{brand:branding.name})
+ return value
+  .replace(/In Lanyard: (superseded|employee acknowledged|available; not acknowledged)/g,source=>tr(s,source.replace('Lanyard','{brand}'),{brand:branding.name}))
+  .replace(/external delivery not recorded/g,()=>tr(s,'External delivery not recorded'))
+  .replace(/browser push (acceptance unconfirmed|accepted by provider|failed)/g,source=>tr(s,'Browser'+source.slice('browser'.length)))
 }
 export function historyCard(s:any,week:string,tz:string,canManage:boolean) {
  const list=rows(s,'shiftChanges').filter(e=>e.week===week&&e.action!=='republished');if(!list.length)return ''

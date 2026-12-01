@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {html,t as tr} from '../localization'
 // TIME-007 screens: the owner's clock-out rule per cafe (on People), and on Time the employee's
 // in-app reminder with a confirm-or-correct form and the managers' list of provisionally closed punches.
@@ -12,7 +13,7 @@ function fields(s:any,r:any={}) {
 export function closeRulesCard(s:any) {
  const list=rows(s,'closerules')
  const table=list.length?`<table class="list stack"><thead><tr><th>Cafe</th><th>Reminder</th><th>Longest punch</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cafe">${h(r.site||'Your cafe')}</td><td data-label="Reminder">${h(r.graceMinutes)} min after the scheduled end</td><td data-label="Longest punch">${h(r.capHours)} hours</td><td>${disclosure('Edit',form('closerule.save','people',fields(s,r),'Save rule','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No clock-out rules: a forgotten clock-out stays open until someone closes it.')
- return card('Forgotten clock-outs',`<p class="note">A punch still open after the reminder point stops counting at the scheduled end (or at the longest punch when there is no shift) and waits for the employee or a manager to confirm or correct the end. The reminder shows in Lanyard; no push or text message is sent.</p>${table}${disclosure('Add a rule',form('closerule.save','people',fields(s),'Save rule','','secondary'))}`,'','close-rules')
+ return card('Forgotten clock-outs',`<p class="note">A punch still open after the reminder point stops counting at the scheduled end (or at the longest punch when there is no shift) and waits for the employee or a manager to confirm or correct the end. The reminder shows in ${h(branding.name)}; no push or text message is sent.</p>${table}${disclosure('Add a rule',form('closerule.save','people',fields(s),'Save rule','','secondary'))}`,'','close-rules')
 }
 const confirmForm=(s:any,k:any,back:string)=>form('time.confirm',back,`${exact(k)}${utc('end',tr(s,'Work ended'),k.provisional.end)}${field('breakMinutes',tr(s,'Meal minutes'),0,'number','required min="0" max="1440"')}${field('reason',tr(s,'Reason (optional)'),'','text','maxlength="500"')}`,tr(s,'Confirm end time'),'','primary')
 /** The employee's reminder for their own provisionally closed punch. */

@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import {type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
 import {type Context,type Row,canonical,get,need,put,sha} from './domain/model'
@@ -45,7 +46,7 @@ export async function deliverReports(env:Bindings,now:string) {
    need(approved.revision===schedule.revision&&!claimed.revokedAt,'Report authorization changed',403)
    const recipient=await deliveryReader(env.DB,fresh,await currentOwner(env),approved,env.SESSION_SECRET)
    const link=env.AUTH_ORIGIN+'/api/lanyard/report-deliveries/'+id+'.csv?token='+encodeURIComponent(token)
-   const result=await operatorMail(env)!.send({deliveryId:id,html:`<p>Your scheduled operational report is ready.</p><p><a href="${link}">Download your report</a> using your own signed-in account. This link expires in 24 hours and can be revoked.</p><p>No report data is included in this email. Provider acceptance does not establish mailbox delivery.</p>`,headers:{},from:env.MAIL_FROM!,to:[recipient.email],subject:'Your scheduled Lanyard report',text:'Your scheduled operational report is ready. Sign in with your own account to download current authorized sources. This link expires in 24 hours and can be revoked.\n\n'+link+'\n\nNo report data is included in this email. Provider acceptance does not establish mailbox delivery.'})
+   const result=await operatorMail(env)!.send({deliveryId:id,html:`<p>Your scheduled operational report is ready.</p><p><a href="${link}">Download your report</a> using your own signed-in account. This link expires in 24 hours and can be revoked.</p><p>No report data is included in this email. Provider acceptance does not establish mailbox delivery.</p>`,headers:{},from:env.MAIL_FROM!,to:[recipient.email],subject:`Your scheduled ${branding.name} report`,text:'Your scheduled operational report is ready. Sign in with your own account to download current authorized sources. This link expires in 24 hours and can be revoked.\n\n'+link+'\n\nNo report data is included in this email. Provider acceptance does not establish mailbox delivery.'})
    status=result.status;reason=result.status==='accepted'?'Provider accepted; mailbox delivery unconfirmed':'Provider did not confirm acceptance; no automatic retry';providerId=result.providerMessageId??null
   }catch{reason='Submission unavailable or uncertain; no automatic retry'}
   const final=await context(env,now),old=get(final.c.s,'reportdeliveries',id)

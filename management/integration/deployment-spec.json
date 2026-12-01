@@ -244,6 +244,18 @@
       "name": "0039_schedule_push_outcomes.sql",
       "sha256": "455da5618390718890a66eaae53f9ce2f36249440540e0f11121b6167e671a1b",
       "sql": "-- Delivery outcomes contain opaque device IDs, so they can outlive consent\n-- without retaining push addresses or keys.\nCREATE TABLE l_schedule_push_outcomes (\n  notice_id TEXT NOT NULL,\n  device_id TEXT NOT NULL,\n  state TEXT NOT NULL CHECK (state IN ('attempted', 'accepted', 'failed')),\n  attempted_at TEXT NOT NULL,\n  PRIMARY KEY (notice_id, device_id)\n);\n\nINSERT INTO l_schedule_push_outcomes (notice_id, device_id, state, attempted_at)\n  SELECT notice_id, device_id, state, attempted_at FROM l_schedule_push_deliveries;\nDROP TABLE l_schedule_push_deliveries;\nALTER TABLE l_schedule_push_outcomes RENAME TO l_schedule_push_deliveries;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0040_partner_webhooks.sql",
+      "sha256": "f007f4ad03a9cafd1c763ba7ed1d7e9b74d5aba8080dc5f84adcf467e20e7394",
+      "sql": "CREATE TABLE l_partner_webhooks (\n  id TEXT PRIMARY KEY,\n  owner_id TEXT NOT NULL,\n  owner_version INTEGER NOT NULL,\n  label TEXT NOT NULL,\n  site TEXT NOT NULL,\n  endpoint_host TEXT NOT NULL,\n  sealed_receiver TEXT,\n  created_at INTEGER NOT NULL,\n  revoked_at INTEGER,\n  request_id TEXT NOT NULL,\n  request_digest TEXT NOT NULL,\n  UNIQUE(owner_id, request_id)\n);\nCREATE INDEX l_partner_webhooks_site ON l_partner_webhooks(site) WHERE revoked_at IS NULL;\n\nCREATE TABLE l_partner_webhook_deliveries (\n  subscription_id TEXT NOT NULL REFERENCES l_partner_webhooks(id),\n  event_id TEXT NOT NULL,\n  payload TEXT NOT NULL,\n  week TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sending','retrying','delivered','failed','cancelled')),\n  attempts INTEGER NOT NULL DEFAULT 0,\n  next_attempt_at INTEGER,\n  last_attempt_at INTEGER,\n  last_http_status INTEGER,\n  last_error TEXT,\n  claim_id TEXT,\n  PRIMARY KEY(subscription_id, event_id)\n);\nCREATE INDEX l_partner_webhook_due ON l_partner_webhook_deliveries(next_attempt_at)\n  WHERE status IN ('pending','sending','retrying');\nCREATE INDEX l_partner_webhook_recent ON l_partner_webhook_deliveries(subscription_id, created_at DESC);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0041_timesheet_history.sql",
+      "sha256": "6649b0c40dffdec10d5228c2c97456124ff9aea8df365415de6712e96c36de21",
+      "sql": "-- Imported history has no live approvals, payroll claims or clock records.\nCREATE TABLE l_timesheet_imports (\n id TEXT PRIMARY KEY,\n source TEXT NOT NULL,\n request_hash TEXT NOT NULL,\n csv TEXT NOT NULL,\n actor_id TEXT NOT NULL,\n imported_at TEXT NOT NULL,\n review TEXT NOT NULL CHECK(json_valid(review))\n);\n\nCREATE TABLE l_timesheet_history (\n source_key TEXT NOT NULL,\n source_id TEXT NOT NULL,\n batch_id TEXT NOT NULL REFERENCES l_timesheet_imports(id),\n staff_id TEXT NOT NULL REFERENCES l_staff(id),\n staff_name TEXT NOT NULL,\n payroll_id TEXT NOT NULL,\n work_date TEXT NOT NULL,\n minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440),\n PRIMARY KEY(source_key, source_id)\n);\n\nCREATE INDEX l_timesheet_history_staff ON l_timesheet_history(staff_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

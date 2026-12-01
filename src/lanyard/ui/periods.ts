@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {localDay,localWeekday,html,t as tr} from '../localization'
 // TIME-004 screens: pay periods on Payroll (the owner defines, locks, reopens with a reason and
 // closes with the provider reference; managers sign off), and the employee's signoff on Time.
@@ -12,7 +13,7 @@ function actions(s:any,r:any) {
  const out:string[]=[]
  if(r.status==='open'&&manager(s)&&!signed(s,r,'manager'))out.push(form('period.signoff','payroll',signoffInput(s,r,'manager'),tr(s,'Sign off as manager'),'','secondary small'))
  if(r.status==='open'&&owner(s))out.push(form('period.lock','payroll',exact(r),'Lock period','','primary small'))
- if(r.status==='locked'&&owner(s))out.push(disclosure('Reopen',form('period.reopen','payroll',exact(r)+field('reason','Reason','','text','required maxlength="500"'),'Reopen period','','secondary'),false,'inline-menu'),disclosure('Close after the provider run',form('period.close','payroll',exact(r)+field('reference','Provider reference','','text','required maxlength="120"')+'<p class="note">Your record of the provider run; Lanyard does not check it with the provider.</p>','Close period','','secondary'),false,'inline-menu'))
+ if(r.status==='locked'&&owner(s))out.push(disclosure('Reopen',form('period.reopen','payroll',exact(r)+field('reason','Reason','','text','required maxlength="500"'),'Reopen period','','secondary'),false,'inline-menu'),disclosure('Close after the provider run',form('period.close','payroll',exact(r)+field('reference','Provider reference','','text','required maxlength="120"')+`<p class="note">Your record of the provider run; ${h(branding.name)} does not check it with the provider.</p>`,'Close period','','secondary'),false,'inline-menu'))
  return out.join('')
 }
 export function periodsCard(s:any,tz:string) {

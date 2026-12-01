@@ -1,17 +1,24 @@
 // Native schedule events are distinct from NOTICE-002's timed reminders.
 // Source decisions and their recipient records use the same guarded D1 batch.
+import branding from '../../branding.json'
 import {type Actor,type Context,type Row,type State,canonical,exact,get,keys,need,put,self,sha} from './model'
 import {lineageOf} from './history'
 import {siteOf} from './team'
 import {translate} from '../localization'
+import type {PushOutcome} from '../schedule-push'
 
 export const scheduleInboxLink='/app/schedule#schedule-inbox'
 export const schedulePushTtl=86400
 
 /** Leave assignment details behind sign-in, including on shared lock screens. */
 export function schedulePushMessage(id:string,kind:string,language:'en'|'es'){
+ const brand=branding.name
+ if(kind==='acknowledgment')return {
+  id,title:translate(language,'Confirm your current shift'),body:translate(language,'Open {brand} to review and confirm your shift.',{brand}),
+  lang:language,href:'/app/schedule#reminder-inbox'
+ }
  const title=translate(language,kind==='publication'?'Shift published':kind==='cancellation'?'Shift canceled':'Shift changed')
- return {id,title,body:translate(language,'Open your Lanyard schedule inbox to review.'),lang:language,href:scheduleInboxLink}
+ return {id,title,body:translate(language,'Open your {brand} schedule inbox to review.',{brand}),lang:language,href:scheduleInboxLink}
 }
 
 const active=(s:State,id:string)=>s.staff.some(p=>p.id===id&&p.active&&!p.erased_at)
@@ -77,8 +84,16 @@ export function scheduleNoticeCommand(c:Context,name:string,p:Record<string,any>
  return scheduleNoticesFor(c.s,c.a).find(r=>r.id===n.id)
 }
 
-/** History reports native availability and explicit receipt. */
-export function historyNoticeState(s:State,a:Actor,lineage:string,at:string){
+/** History shows provider outcomes separately from the employee's receipt. */
+export function historyNoticeState(s:State,a:Actor,lineage:string,at:string,push:Record<string,PushOutcome[]>){
  const list=s.schedulenotices.filter(n=>n.lineage===lineage&&n.createdAt===at&&(a.role==='owner'||a.role==='manager'||n.recipient===a.staffId))
- return list.length?list.map(n=>`In Lanyard: ${n.status==='superseded'?'superseded':n.acknowledgedAt?'employee acknowledged':'available; not acknowledged'}`).join('; '):'No schedule notice recorded'
+ const external={queued:'browser push queued',attempted:'browser push acceptance unconfirmed',accepted:'browser push accepted by provider',failed:'browser push failed'}
+ const home=s.staff.find(p=>p.id===a.staffId)?.site??''
+ return list.length?list.map(n=>{
+  const receipt=n.status==='superseded'?'superseded':n.acknowledgedAt?'employee acknowledged':'available; not acknowledged'
+  const site=(n.assignment??n.previous)?.site
+  if(a.role==='manager'&&n.recipient!==a.staffId&&site!==home)return `In Lanyard: ${receipt}`
+  const attempts=push[n.id]?.map(({state,devices})=>`${external[state]} (${devices})`).join('; ')
+  return `In Lanyard: ${receipt}; ${attempts||'external delivery not recorded'}`
+ }).join('; '):'No schedule notice recorded'
 }

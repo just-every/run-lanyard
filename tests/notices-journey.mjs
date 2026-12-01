@@ -178,7 +178,7 @@ export async function noticesBrowser() {
    const shot=async key=>{if(process.env.NOTICE_SCREENS){await mkdir(process.env.NOTICE_SCREENS,{recursive:true});await page.screenshot({path:join(process.env.NOTICE_SCREENS,`${key}-page-${width}.png`)});await page.locator('#reminder-inbox').screenshot({path:join(process.env.NOTICE_SCREENS,`${key}-${width}.png`)})}}
    for(const screen of ['schedule','time']){
     await page.goto(h.origin+`/app/${screen}?week=${f.week}&site=all`,{waitUntil:'networkidle'})
-    assert.ok((await page.locator('#reminder-inbox').innerText()).includes('In Lanyard only'))
+    await page.locator('#reminder-inbox').getByText('Shift confirmation reminders can also arrive by browser notification.').waitFor()
     await shot(screen)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
    }

@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {html,t as tr} from '../localization'
 // BREAK-002 screens: the owner's meal deduction per cafe (on People), the question the
 // phone clock asks at clock-out, and what each timesheet recorded about the deduction.
@@ -11,7 +12,7 @@ function fields(s:any,r:any={}) {
 export function mealRulesCard(s:any) {
  const list=rows(s,'mealrules')
  const table=list.length?`<table class="list stack"><thead><tr><th>Cafe</th><th>Deduction</th><th>Status</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cafe">${h(r.site||'Your cafe')}</td><td data-label="Deduction">${h(r.deductMinutes)} min on shifts over ${h((r.afterMinutes/60).toFixed(1))} hours</td><td data-label="Status">${r.enabled?'On':'Off'}</td><td>${disclosure('Edit',form('mealrule.save','people',fields(s,r),'Save deduction','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No automatic meal deductions: staff record their own meal minutes.')
- return card('Meal deductions',`<p class="note">When nobody records a meal on a long shift, Lanyard deducts it and asks the employee at clock-out whether they took it. A missed or interrupted meal is paid in full and flagged for approval; an unanswered deduction is flagged too.</p>${table}${disclosure('Add a deduction',form('mealrule.save','people',fields(s),'Save deduction','','secondary'))}`,'','meal-rules')
+ return card('Meal deductions',`<p class="note">When nobody records a meal on a long shift, ${h(branding.name)} deducts it and asks the employee at clock-out whether they took it. A missed or interrupted meal is paid in full and flagged for approval; an unanswered deduction is flagged too.</p>${table}${disclosure('Add a deduction',form('mealrule.save','people',fields(s),'Save deduction','','secondary'))}`,'','meal-rules')
 }
 /** The clock-out question, when the person's cafe deducts meals. */
 export function mealQuestion(s:any,open:any) {

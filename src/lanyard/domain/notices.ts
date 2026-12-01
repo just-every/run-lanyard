@@ -1,12 +1,29 @@
 // NOTICE-002: durable in-app work. The same reconciliation runs in every command's
 // transaction and from cron, so a decision cannot leave an obsolete follow-up live.
-import {type Actor,type Context,type Row,type State,canonical,keys,text,integer,need,manager,put,sha} from './model'
+import {type Actor,type Context,type Row,type State,canonical,exact,keys,text,integer,need,manager,put,self,sha} from './model'
 import {noticeSubjects} from './notice-subjects'
 import {salesSite} from './sales'
+import {wall} from './settings'
 export {scheduleNoticeCommand,reconcileScheduleNotices,scheduleNoticesFor,historyNoticeState} from './schedule-notices'
 
 export const noticeFields=['shiftLeadMinutes','ackMinutes','offerLeadMinutes','exceptionMinutes','reviewMinutes','payrollLeadMinutes','escalationMinutes'] as const
+function inQuietHours(time:string,settings?:Row) {
+ if(!settings?.quietStart)return false
+ const {quietStart,quietEnd}=settings
+ return quietStart<quietEnd?time>=quietStart&&time<quietEnd:time>=quietStart||time<quietEnd
+}
+
 export function noticeCommand(c:Context,name:string,p:Record<string,any>) {
+ if(name==='notice.quiet.save'){
+  keys(p,['quietStart','quietEnd','revision'])
+  const staffId=self(c.a),old=c.s.noticepreferences.find(r=>r.staffId===staffId)
+  if(old)exact(old,p);else need(!p.revision,'Quiet hours changed; reload before saving',409)
+  const {quietStart='',quietEnd=''}=p,validTime=/^(?:[01]\d|2[0-3]):[0-5]\d$/
+  need((quietStart===''&&quietEnd==='')||
+   (typeof quietStart==='string'&&typeof quietEnd==='string'&&validTime.test(quietStart)&&validTime.test(quietEnd)&&quietStart!==quietEnd),
+   'Enter two different quiet hours or leave both blank')
+  return put(c,'noticepreferences',{staffId,quietStart,quietEnd},old)
+ }
  if(name!=='noticerule.save')return undefined
  manager(c.a);keys(p,['site','revision',...noticeFields])
  const site=text(p.site,'site',80,true);need(salesSite(c.s,c.a,site),'Only a manager of this cafe',403)
@@ -59,10 +76,21 @@ export async function reconcileNotices(c:Context,owner:Actor) {
   // An inactive employee can return to the same certificate. Reuse that reminder's
   // identity and first display time. Completed reminders stay withdrawn.
   if(old?.status==='withdrawn'&&!(x.kind==='certification-expiry'&&old.withdrawalReason==='recipient inactive'))continue
-  const status=x.due<=c.now?'active':'pending'
+  const status=(x.kind!=='certification-expiry'&&old?.shownAt)||x.due<=c.now?'active':'pending'
   if(old&&old.status===status&&Object.entries(x).every(([k,v])=>canonical(old[k])===canonical(v)))continue
   const shownAt=status==='active'?old?.shownAt??c.now:x.kind==='certification-expiry'?old?.shownAt:undefined
-  const r={...x,id,revision:(old?.revision??0)+1,status,createdAt:old?.createdAt??c.now,...(shownAt?{shownAt}:{})} as Row
+  let pushVersion=old?.pushVersion
+  let pushDueWall=old?.pushDueWall
+  if(x.kind==='acknowledgment'&&!x.escalation&&status==='active'&&!old?.shownAt){
+   const settings=c.s.noticepreferences.find(r=>r.staffId===x.recipient),dueWall=wall(x.due,c.s.timezone).time
+   // Only a newly due reminder can queue a push. One held for quiet hours
+   // stays in the app when the quiet window ends or the settings change.
+   if(!inQuietHours(dueWall,settings)){
+    pushVersion=c.s.version+1
+    pushDueWall=dueWall
+   }
+  }
+  const r={...x,id,revision:(old?.revision??0)+1,status,createdAt:old?.createdAt??c.now,shownAt,pushVersion,pushDueWall} as Row
   if(old)c.s.notices=c.s.notices.map(v=>v.id===id?r:v);else c.s.notices.push(r)
   if(x.escalation&&status==='active'&&old?.status!=='active')c.sql.push(c.db.prepare('INSERT INTO l_events(id,actor_id,actor_role,action,entity_id,at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),owner.id,'owner','notice.escalate',id,c.now))
  }

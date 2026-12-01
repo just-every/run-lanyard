@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 // COVER-004 screens: the offer order fields (open shifts and each cafe's call-out replacements),
 // an open shift's offer log, the access-to-hours line, and the per-cafe rule card on People.
 import {h,rows,form,field,hidden,card,disclosure,empty,owner,person,moment} from './shared'
@@ -40,5 +41,5 @@ function ruleFields(s:any,r:any={}) {
 export function offerRulesCard(s:any) {
  const list=rows(s,'offerrules')
  const table=list.length?`<table class="list stack"><thead><tr><th>Cafe</th><th>Replacements</th><th>Access to hours</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cafe">${h(r.site||'Your cafe')}</td><td data-label="Replacements">${h(orderLabel(r))}</td><td data-label="Access to hours">${r.accessToHours?'On':'Off'}</td><td>${disclosure('Edit',form('offerrule.save','people',ruleFields(s,r),'Save rule','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No offer rules: call-out replacements go to every qualified teammate at once.')
- return card('Offer order',`<p class="note">Call-out replacements follow the cafe's order; each open shift chooses its own when posted. With access to hours on, the open shift and People flag a person added at the cafe while its hours are not yet offered to every existing part-time employee there (people without an employment type count until the owner sets one). Lanyard records the offers; it does not decide whether an ordinance applies.</p>${table}${disclosure('Add a rule',form('offerrule.save','people',ruleFields(s),'Save rule','','secondary'))}`,'','offer-rules')
+ return card('Offer order',`<p class="note">Call-out replacements follow the cafe's order; each open shift chooses its own when posted. With access to hours on, the open shift and People flag a person added at the cafe while its hours are not yet offered to every existing part-time employee there (people without an employment type count until the owner sets one). ${h(branding.name)} records the offers; it does not decide whether an ordinance applies.</p>${table}${disclosure('Add a rule',form('offerrule.save','people',ruleFields(s),'Save rule','','secondary'))}`,'','offer-rules')
 }
