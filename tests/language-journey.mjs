@@ -189,9 +189,13 @@ export async function languageJourney(){
 export async function untranslatedBuildRefusal(){
  const root=await mkdtemp(join(tmpdir(),'lanyard-language-'))
  try{
-  for(const path of ['./src/lanyard/ui','src/lanyard/localization.ts','src/lanyard/staff-catalog.json','src/lanyard/domain/photos.ts','src/lanyard/domain/geofence.ts','public'])await cp(path,join(root,path),{recursive:true})
+  const paths=[
+   'src/lanyard/ui','src/lanyard/localization.ts','src/lanyard/staff-catalog.json',
+   'src/lanyard/domain/photos.ts','src/lanyard/domain/geofence.ts','src/lanyard/domain/schedule-notices.ts','public',
+  ]
+  for(const path of paths)await cp(path,join(root,path),{recursive:true})
   const run=()=>spawnSync(process.execPath,['scripts/check-staff-strings.mjs','--root',root],{encoding:'utf8'})
-  assert.equal(run().status,0)
+  const baseline=run();assert.equal(baseline.status,0,baseline.stderr)
   const file=join(root,'src/lanyard/ui/swaps.ts'),source=await readFile(file,'utf8')
   await writeFile(file,source.replace('<p>Nothing changes','<p>synthetic-lanyard-untranslated</p><p>Nothing changes'))
   let result=run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing Spanish.*synthetic-lanyard-untranslated/)
