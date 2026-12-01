@@ -1,6 +1,10 @@
 // Old log entries used the record revision for receipts, including receipt-only
 // writes. Map those numbers onto retained edit boundaries, keeping the originals.
 export const entryFiles=(r:any):any[]=>r?.attachments??(r?.attachment?[r.attachment]:[])
+export function matchesLogReference(reference:string|undefined,query='') {
+ const search=query.trim().toLowerCase()
+ return !search||Boolean(reference?.toLowerCase().includes(search))
+}
 export function normalizeLog(r:any) {
  if(r.contentRevision!==undefined)return r
  const {attachment,...entry}=r

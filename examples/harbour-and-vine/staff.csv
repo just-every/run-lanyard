@@ -1,0 +1,19 @@
+staff_id,name,email,payroll_id
+hv-001,Mara Quinn,member@dev.localhost,HV001
+hv-002,Ethan Lau,ethan@harbour-and-vine.example,HV002
+hv-003,Priya Rao,priya@harbour-and-vine.example,HV003
+hv-004,Rosie Tran,rosie@harbour-and-vine.example,HV004
+hv-005,Jordan Ellis,jordan@harbour-and-vine.example,HV005
+hv-006,Violet Tan,violet@harbour-and-vine.example,HV006
+hv-007,Will Dean,will@harbour-and-vine.example,HV007
+hv-008,Tara Watt,tara@harbour-and-vine.example,HV008
+hv-009,Leo Chen,leo@harbour-and-vine.example,HV009
+hv-010,Ava Reid,ava@harbour-and-vine.example,HV010
+hv-011,Noah Bennett,noah@harbour-and-vine.example,HV011
+hv-012,Amira Bashir,amira@harbour-and-vine.example,HV012
+hv-013,Ruby Singh,ruby@harbour-and-vine.example,HV013
+hv-014,Sam Patel,sam@harbour-and-vine.example,HV014
+hv-015,Hugh Miller,hugh@harbour-and-vine.example,HV015
+hv-016,Jess Wong,jess@harbour-and-vine.example,HV016
+hv-017,Indi Murray,indi@harbour-and-vine.example,HV017
+hv-018,Eli Brooks,eli@harbour-and-vine.example,HV018

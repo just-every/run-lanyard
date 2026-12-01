@@ -1,0 +1,8 @@
+{
+  "APP_NAME": "Harbour & Vine",
+  "PRIMARY_COLOR": "#783D50",
+  "APP_SCHEDULE_LABEL": "Roster",
+  "VENUE_TIMEZONE": "Australia/Melbourne",
+  "OWNER_EMAIL": "owner@harbour-and-vine.example",
+  "MAIL_PROVIDER": "development"
+}

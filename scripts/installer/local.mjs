@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { operatorInstaller, developmentTarget, previewTarget } from '@runeditrun/rer/operator-installer';
 import { selectLocalState } from '@runeditrun/rer/local/state';
 import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter';
@@ -41,7 +42,14 @@ const lifecycle = operatorInstaller({
    return;
   }
   await mkdir(join(root, '.rer/local'), { recursive: true });
-  await writeFile(join(root, localBrandingFile), JSON.stringify(branding, null, 2) + '\n', { mode: 0o600 });
+  const destination = join(root, localBrandingFile), temporary = destination + '.' + randomUUID();
+  const customAccent = branding.primaryColor.toLowerCase() !== defaults.primaryColor.toLowerCase();
+  try {
+   await writeFile(temporary, JSON.stringify({ ...branding, customAccent }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+   await rename(temporary, destination);
+  } finally {
+   await rm(temporary, { force: true });
+  }
  },
 });
 export const adapter = lifecycle;

@@ -84,7 +84,7 @@ export async function organizationBrowser(){
   const defaults=page.locator('form[action*="name=access.defaults.create"]');await defaults.locator('[name=site]').fill('Ocean Beach');await defaults.getByRole('button',{name:'Create role defaults',exact:true}).click()
   const scope=(await h.send('/api/lanyard/access',undefined,h.owner)).value.levels.find(l=>l.name==='Business scheduler')
   const assign=page.locator('form[action*="name=access.grant"]')
-  for(const site of ['Ocean Beach','Mission']){await assign.locator('[name=levelId]').selectOption(scope.id);await assign.locator('[name=staffId]').selectOption(alex.id);await assign.locator('[name=site]').fill(site);await assign.getByRole('button',{name:'Assign level',exact:true}).click()}
+  for(const site of ['Ocean Beach','Mission']){await assign.locator('[name=levelId]').selectOption(scope.id);await assign.locator('[name=staffId]').selectOption(alex.id);await assign.locator('[name=site]').selectOption(site);await assign.getByRole('button',{name:'Assign level',exact:true}).click()}
   for(const width of [1440,390]){await page.setViewportSize({width,height:1000});if(process.env.ORGANIZATION_SCREENS)await page.screenshot({path:join(process.env.ORGANIZATION_SCREENS,`organization-access-${width}.png`),fullPage:true})}
   await context.clearCookies();const [staffName,...staffValue]=alex.cookie.split('=');await context.addCookies([{name:staffName,value:staffValue.join('='),url:h.origin,secure:true}]);await page.setViewportSize({width:1440,height:1000});await page.goto(h.origin+'/app/access')
   const draft=page.locator('form[action*="name=roster.prepare"]').filter({has:page.getByRole('button',{name:'Prepare draft',exact:true})})

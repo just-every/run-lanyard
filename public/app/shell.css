@@ -18,6 +18,7 @@ html.rer-themed .lanyard-app .tabs a{position:relative;display:flex;align-items:
 html.rer-themed .lanyard-app .tabs a:hover{color:var(--ink)}
 html.rer-themed .lanyard-app .tabs a[aria-current=page]{color:var(--ink);font-weight:600}
 .tabs a[aria-current=page]::after{content:'';position:absolute;left:0;right:0;bottom:4px;height:3px;border-radius:3px;background:var(--claret)}
+.lanyard-app.custom-accent .tabs a[aria-current=page]::after{background:var(--rer-brand-accent)}
 .site-pick{font-size:16px;color:var(--body);white-space:nowrap}
 html.rer-themed .lanyard-app .site-pick .menu-list a{color:var(--ink)}
 .site-pick summary{display:flex;align-items:center;gap:8px;min-height:40px}

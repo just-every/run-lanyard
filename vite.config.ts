@@ -2,13 +2,13 @@ import { demoSockets } from './src/modules/demo/vite.mjs'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, normalizePath } from 'vite'
 import { archiveOutputGuard } from '@runeditrun/rer/archive-output'
 import { seedIcons } from '@runeditrun/rer/seed-icons'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
-const seedBranding = fileURLToPath(new URL('./src/branding.json', import.meta.url))
+const seedBranding = normalizePath(fileURLToPath(new URL('./src/branding.json', import.meta.url)))
 const installationBranding = new URL('./.rer/local/lanyard-branding.json', import.meta.url)
 const brandingOverride = {
   name: 'lanyard-installation-branding',

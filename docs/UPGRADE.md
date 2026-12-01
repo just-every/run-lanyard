@@ -18,7 +18,8 @@ use the incoming seed defaults for that file.
    or commit so the rehearsal and installation use the same version.
 3. Merge into a rehearsal checkout of your adapted commit. The example assumes
    a remote named `seed` points to the original seed and the adapted checkout
-   incorporates `v0.1.4`. Replace the tags and paths with yours.
+   incorporates `v0.1.4`. Add the remote once if needed. Replace the tags and
+   paths with yours.
 
    ```sh
    git fetch seed --tags
@@ -35,8 +36,10 @@ use the incoming seed defaults for that file.
    migration history and dependencies. If a local migration has the same
    number as an incoming migration and has already run anywhere, keep its
    history intact and review a forward migration plan before starting the app.
-   Resolve the source first, then regenerate `sources.lock.json` using
-   `node scripts/edition-authoring/cli.mjs lock` and review the result.
+   Stage the resolved source files, then regenerate `sources.lock.json` using
+   `node scripts/edition-authoring/cli.mjs lock`. Stage the resulting lock,
+   run `node scripts/edition-authoring/cli.mjs check`,
+   review the staged diff and commit the rehearsal merge.
    If you need to abandon the rehearsal merge, use `git merge --abort`.
 5. For an in-place upgrade rehearsal, restore the archive into an empty checkout
    of the **pre-upgrade** adapted commit, finish setup as the archived owner
@@ -46,8 +49,8 @@ use the incoming seed defaults for that file.
    `rer dev`. Setup applies pending local migrations. Use the restored data
    to check your records, business-specific screens and each role you rely on.
    Run `rer verify` with dev stopped.
-6. Take a fresh backup before changing the working installation. Apply the tested
-   commit and repeat the install, setup and spot checks. To roll back after a
+6. Stop the working installation and take a fresh backup. Apply the tested
+   commit, then repeat the install, setup and spot checks. To roll back after a
    migration, restore the pre-upgrade archive into an empty checkout of the
    pre-upgrade revision. Keep the upgraded data available if you need to
    reconcile work recorded after cutover.

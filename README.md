@@ -39,8 +39,10 @@ For an installation with your own email, run `npx -y @runeditrun/rer install jus
 
 The [Lanyard guide](docs/README.md) is built into the public site's `/docs` pages from the same repository Markdown. Start with [getting started](docs/GETTING-STARTED.md), then follow [schedule, call-outs and time off](docs/SCHEDULE.md), [clock and timesheets](docs/TIME.md), and [payroll exports](docs/PAYROLL.md). There are also step-by-step guides for [moving in](docs/MOVE-IN.md) and [backup and restore](docs/BACKUP-RESTORE.md).
 
-If you maintain an adapted copy, follow the [upgrade rehearsal](docs/UPGRADE.md)
-before merging a seed release into the running installation.
+Use the [Harbour & Vine example](examples/harbour-and-vine/README.md) to try
+business-specific setup, logbook and clock settings, and a second user's
+scoped access. Follow the [upgrade rehearsal](docs/UPGRADE.md) before merging
+a seed release into a working installation.
 
 ## First week
 
@@ -53,24 +55,9 @@ before merging a seed release into the running installation.
 
 ## Back up, restore and remove access
 
-Stop the app before CLI data operations. Store exports privately:
-
-```sh
-rer dev --stop
-rer export --output exports/lanyard.rer
-```
-
-Restore into a fresh clone of the same revision, before setup or staff data:
-
-```sh
-npx -y @runeditrun/rer install just-every/run-lanyard
-cd run-lanyard
-rer import --input /private/path/lanyard.rer --yes
-rer setup --owner-email original-owner@example.com
-rer dev
-```
-
-The original owner and staff identities, schedules, hours, payroll files, import originals and journals travel. Sessions, sign-in links, agent keys, credentials and the development outbox do not. Re-enter private configuration and sign in again. Setup must use the archived owner's email. Import rejects damaged archives and populated destinations. After erasure, supply a later archive as the journal: `rer import --input OLD.rer --journal LATER.rer --yes`. A destination or later journal holding the erasure fence refuses the earlier archive. Old offline backups cannot know about later erasure; protect and retire old copies yourself.
+The [backup and restore guide](docs/BACKUP-RESTORE.md) covers the complete
+local installation archive, its exclusions, a read-only inventory check
+and a restore into an empty checkout of your adapted commit.
 
 Deactivate staff in **People** to revoke app access immediately. Revoke keys in **Agent access**. **Erase unused staff** is limited to a record never invited, imported or used in work; it replaces identity details and fences older backups. Employment history remains retained for used staff. `rer reset --yes` destroys local state and settings; export first if needed.
 

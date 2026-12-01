@@ -312,3 +312,39 @@ test('LINK-001: public CLI archive round trip preserves a partner draft and repl
   const after=await h.state(owner);assert.deepEqual(after.rosters,back.rosters);assert.deepEqual(after.shifts,back.shifts)
  }finally{if(h)await h.close();await rm(temporary,{recursive:true,force:true})}
 })
+
+test('ARCHIVE-001: configured logbook reference and file survive a verified archive', {timeout:300_000}, async()=>{
+ const temporary=await mkdtemp(join(tmpdir(),'lanyard-reference-archive-')),source=join(temporary,'source'),restored=join(temporary,'restored')
+ let h
+ try {
+  for(const root of [source,restored])await checkout(root)
+  await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
+  h=await harness({root:source})
+  const identity={auth:h.auth,owner:h.owner}
+  await h.cmd('log.settings.save',{referenceLabel:'Inspection number'})
+  const fileText='Synthetic inspection record'
+  const entry=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Inspection filed',reference:'INS-276',attachments:[{name:'inspection.txt',type:'text/plain',data:btoa(fileText)}]})
+  await h.close();h=null
+  const archive=join(temporary,'inspection.rer')
+  await command(source,['export','--output',archive,'--no-queue'])
+  const inventory=JSON.parse((await exec(process.execPath,['scripts/archive-inventory.mjs',archive])).stdout)
+  assert.equal(inventory.objects,1)
+  assert.equal(inventory.tables.l_log_files,1)
+  assert.ok(inventory.excludedTables.includes('l_clock_browsers'))
+  assert.ok(!JSON.stringify(inventory).includes('inspection.txt'))
+  const corrupt=join(temporary,'corrupt.rer')
+  await writeFile(corrupt,(await readFile(archive,'utf8')).replace('INS-276','INS-999'),{mode:0o600})
+  await assert.rejects(exec(process.execPath,['scripts/archive-inventory.mjs',corrupt]),{code:1,stdout:''})
+  await command(restored,['import','--input',archive,'--yes','--no-queue'])
+  h=await harness({root:restored,...identity})
+  const owner=await h.signIn(h.auth.OWNER_EMAIL)
+  assert.equal((await h.state(owner)).logbookSettings[0].referenceLabel,'Inspection number')
+  assert.deepEqual((await h.send('/api/lanyard/logbook?reference=ins-276',undefined,owner)).value.map(r=>r.id),[entry.id])
+  const path='/api/lanyard/logbook/'+entry.id
+  assert.match((await h.send(path+'/export',undefined,owner)).text,/Inspection number: INS-276/)
+  assert.equal((await h.send(path+'/files/'+entry.attachments[0].id,undefined,owner)).text,fileText)
+ } finally {
+  await h?.close()
+  await rm(temporary,{recursive:true,force:true})
+ }
+})
