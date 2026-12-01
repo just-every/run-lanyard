@@ -1,8 +1,14 @@
 # Move in
 
-Bring staff details into Lanyard using a CSV you have checked. The importer accepts Lanyard Staff CSV v1; it is not a verified export adapter for another scheduling or payroll product.
+Bring staff details into Lanyard with a Deputy team-member export or a Lanyard Staff CSV. Each file can contain 1–100 staff rows and up to 100,000 UTF-8 bytes.
 
-## Prepare your staff file
+## Move staff from Deputy
+
+In Deputy, open **People** → **Add People** → **Bulk import and update** → **Update team members** → **Download** and choose **CSV**. Upload that file under **Import staff** in Lanyard and preview it. This Deputy download covers active team members. [Deputy export instructions](https://help.deputy.com/hc/en-au/articles/5898002694287-Bulk-import-or-bulk-update-team-member-data#h_01GY6CYBY9PKBJ1M41B4TKC30D)
+
+Lanyard uses **Deputy ID** as the stable source identifier, joins **First Name** and **Last Name**, and carries over **Email** and optional **Payroll ID**. Other columns, including hire dates and locations, stay in the private original CSV. Shifts, leave, timesheets and payroll history are outside this staff import. The preview reports missing required values and duplicate IDs, emails or payroll IDs by line. Fix those rows before applying.
+
+## Prepare a Lanyard staff file
 
 Use UTF-8 CSV with exactly these headings:
 
@@ -10,14 +16,14 @@ Use UTF-8 CSV with exactly these headings:
 staff_id,name,email,payroll_id
 ```
 
-Give each person a stable staff ID and a unique email. Payroll IDs can be blank during move-in, but must be set before exporting hours. The import accepts 1–100 rows and up to 100,000 UTF-8 bytes.
+Give each person a stable staff ID and a unique email. Payroll IDs can be blank during move-in, but must be set before exporting hours.
 
-Read the [Staff CSV reference](STAFF-IMPORT.md) for quoting, limits and validation. If your old system has a different format, map it to these columns first. The import brings staff details across, not past shifts, hours or payroll history.
+Read the [Staff CSV reference](STAFF-IMPORT.md) for quoting, limits and validation. For other source formats, map your staff data to these columns first.
 
 ## Preview before applying
 
 1. Sign in as the owner and open **Import staff** from your account menu (top right), or **Import a staff CSV** in **People**.
-2. Paste your CSV into **Staff CSV**, then select **Preview import**.
+2. Choose the **Staff CSV file** and select **Preview import**. To work from CSV text, open **Paste CSV instead** and select **Preview pasted CSV**.
 3. Review the counts, diagnostics, conflicts and **People in this file**. Preview does not change staff records.
 4. Fix the source and preview again if anything is wrong.
 5. Review **Exact reviewed CSV**, tick **Apply this exact preview**, then select **Apply reviewed import**.
@@ -26,7 +32,7 @@ Apply uses the exact CSV and fingerprint you reviewed. Changing even whitespace 
 
 ## Finish the import
 
-Open **Import jobs** and inspect the job's state and checkpoint. A request processes at most ten rows. Use **Resume import** until the job is completed. Resume continues the retained plan; it does not fetch or reparse another file.
+Open **Import jobs** and inspect the job's state and checkpoint. A request processes at most ten rows. Use **Resume import** until the job is completed. Resume continues the retained plan. Applying the same reviewed file again returns the existing job without adding people.
 
 Open **View job journal** to inspect originals, batches and effects. The journal contains personal data and the retained source CSV; keep it private. Operations stay with the owner identity that created the job.
 

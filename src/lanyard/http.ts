@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import {cutoffReports} from './domain/cutoff'
 import {tipPoolReviewSources} from './domain/tip-pools'
 import {demandGenerationRead,demandComparisonRead,demandCoverageRead} from './domain'
@@ -21,7 +22,8 @@ import {load} from './domain/storage'
 import {customAccessRead} from './domain'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
-import { importCommand } from './movein'
+import { importCommand, listImportJobs } from './movein'
+import { decodeStaffCsv, staffCsvLimit } from './movein/csv'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
@@ -46,12 +48,12 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   // A new installation takes the time zone its owner gave at setup until anything is saved.
   if (env.VENUE_TIMEZONE) await env.DB.prepare('UPDATE l_meta SET timezone=? WHERE id=1 AND version=0 AND timezone<>?').bind(zone(env.VENUE_TIMEZONE), zone(env.VENUE_TIMEZONE)).run()
   // Independent reads go to D1 together, so a page waits for one round trip instead of several in a row.
-  const [snap, keys, partners, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), who.role === 'owner' ? env.DB.prepare("SELECT id,state,checkpoint,total,fingerprint,error FROM ik_jobs WHERE destination='lanyard:staff' AND namespace='lanyard.staff.csv.v1' AND mapping_version='staff-csv-v1' AND principal_id=? ORDER BY rowid DESC LIMIT 30").bind(who.id).all() : null])
+  const [snap, keys, partners, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), listImportJobs(env.DB, who)])
   const revokedKiosks=who.role==='owner'||who.role==='manager'?(await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE revoked_at IS NOT NULL OR locked=1').all<{id:string;site:string}>()).results.filter(d=>who.role==='owner'||d.site===(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site).map(d=>d.id):[]
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
@@ -74,11 +76,22 @@ function withClockCookie(response: Response, result: unknown) {
 }
 
 async function inputBody(request: Request): Promise<Record<string, unknown>> {
+  const url = new URL(request.url), name = url.searchParams.get('name')
   // JOURNAL-001 keeps its 1 MB attachment; LOG-001 accepts five 10 MB files.
   if (request.headers.get('content-type')?.includes('multipart/form-data')) {
-    const log = new URL(request.url).searchParams.get('name') === 'log.save', maxFile = log ? 10_000_000 : 1_000_000
-    if (Number(request.headers.get('content-length') ?? 0) > (log ? 50_100_000 : 1_500_000)) fail('Request is too large', 413)
+    const staffPreview = url.pathname === '/app/action' && name === 'import.preview'
+    const log = name === 'log.save', maxFile = log ? 10_000_000 : 1_000_000
+    if (Number(request.headers.get('content-length') ?? 0) > (staffPreview ? staffCsvLimit + 10_000 : log ? 50_100_000 : 1_500_000)) fail('Request is too large', 413)
     const form = await request.formData(), input: Record<string, unknown> = {}
+    if (staffPreview) {
+      const file = form.get('staffFile'), pasted = form.get('csv')
+      if (file && typeof file !== 'string' && file.name) {
+        if (typeof pasted === 'string' && pasted.trim()) fail('Choose a staff CSV file or paste CSV text', 400)
+        if (file.size > staffCsvLimit) fail('Staff CSV is limited to 100,000 UTF-8 bytes', 413)
+        return { csv: decodeStaffCsv(await file.arrayBuffer()) }
+      }
+      return { csv: pasted }
+    }
     for (const [key, value] of form) {
       if (typeof value === 'string') input[key] = key === 'mentions' ? [...((input[key] as string[] | undefined) ?? []), value] : value
       else if (value.size) {
@@ -302,6 +315,10 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       if (path === '/api/lanyard/schedule/review') return json(await previewSchedule(env.DB, who, await inputBody(request)))
       if (path === '/app/action') {
         const input = await inputBody(request), name = url.searchParams.get('name') ?? ''
+        if (name === 'import.apply' && typeof input.reviewedCsv === 'string') {
+          // HTML forms normalize line endings. Round-trip the reviewed UTF-8 bytes as base64.
+          input.csv = decodeStaffCsv(Buffer.from(input.reviewedCsv, 'base64'))
+        }
         if (['policy.worker.preview','policy.worker.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') workerInput = input
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
@@ -309,7 +326,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
-        let displayed:any=name === 'import.preview' || name === 'sales.preview' ? { ...shown, csv: input.csv, mapping: input.mapping, site: input.site } : name.startsWith('clockbrowser.') ? shown : result
+        let displayed:any=name === 'import.preview' ? { ...shown, csv: input.csv, reviewedCsv: Buffer.from(String(input.csv), 'utf8').toString('base64') } : name === 'sales.preview' ? { ...shown, csv: input.csv, mapping: input.mapping, site: input.site } : name.startsWith('clockbrowser.') ? shown : result
         if(name==='policy.worker.save') displayed={workerInput:input}
         if(name==='policy.worker.preview') displayed={workerInput:input,workerPreview:{review:(result as any).result??result,input}}
         if(name==='policy.preview') displayed={policyInput:input,policyPreview:{review:(result as any).result??result,input}}
@@ -322,7 +339,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           displayed={demand,learning:await learnProposalRead(env.DB,who,demand.site,8)}
         }
         if(new URL(back,url.origin).pathname==='/app/access')displayed={access:await customAccessRead(env.DB,who)}
-        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='policy.preview'?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
+        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: ['policy.preview','import.preview'].includes(name)?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
         if(name==='kiosk.enroll')response.headers.append('set-cookie',String((result as any).cookie))
         return response
       }

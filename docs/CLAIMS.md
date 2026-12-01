@@ -119,7 +119,7 @@ Generated from [CONTRACT.md](../CONTRACT.md). Each status carries the evidence a
 | LINK-001 | Scoped APIs webhooks and workflow automation | partial |
 | OPS-001 | Accountable connector operations and recovery | missing |
 | MIGRATE-001 | Reviewed complete workforce migration and cutover | partial |
-| MIGRATE-002 | Deputy migration | missing |
+| MIGRATE-002 | Deputy migration | partial |
 | MIGRATE-003 | When I Work migration | missing |
 | MIGRATE-004 | Homebase migration | missing |
 | MIGRATE-005 | 7shifts restaurant migration | missing |

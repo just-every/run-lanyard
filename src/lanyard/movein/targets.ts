@@ -3,7 +3,6 @@ import type { D1Database, D1Sql, D1TargetAdapter, TargetRow } from '../../module
 import { ImportError } from './errors'
 
 export const destination = 'lanyard:staff'
-export const mappingVersion = 'staff-csv-v1'
 export const staffFields = ['id', 'name', 'email', 'payroll_id', 'role', 'active', 'version', 'erased_at'] as const
 // Dependence, including exported batch lines, is part of the complete native snapshot.
 const inUse = `(EXISTS(SELECT 1 FROM l_records d WHERE json_extract(d.data,'$.staffId')=s.id)
