@@ -103,7 +103,7 @@ function fresh(a:Actor,s:State) {
  const person=s.staff.find(v=>v.id===a.staffId&&v.email.toLowerCase()===a.email.toLowerCase()&&v.active&&!v.erased_at)
  need(person,'Staff access revoked',403);return {...a,role:person.role}
 }
-export async function command(db:D1Database,identity:Actor,name:string,input:unknown,secret?:string,net?:Context['net'],files?:R2Bucket,kiosk?:Context['kiosk'],aiConfig?:AiConfiguration,partnerRequest?:PartnerRequest):Promise<object> {
+export async function command(db:D1Database,identity:Actor,name:string,input:unknown,secret?:string,net?:Context['net'],files?:R2Bucket,kiosk?:Context['kiosk'],aiConfig?:AiConfiguration,partnerRequest?:PartnerRequest,afterScheduleNotices?:(at:string)=>void):Promise<object> {
  need(commands.includes(name)||['aca.plan.save','aca.credit.save','job.save','workforce.save','shiftwork.save','shiftwork.respond'].includes(name),'Unknown command',404);const a=await live(db,identity),p=object(input)
  if(a.partner){need(name==='roster.prepare'&&partnerRequest,'Partner credentials prepare roster drafts only',403);await currentPartner(db,a)}
  if(a.role==='agent')need(['roster.prepare','time.prepare','payroll.prepare','learn.propose'].includes(name),'Agents may prepare drafts only; a human manager must approve',403)
@@ -219,7 +219,9 @@ export async function command(db:D1Database,identity:Actor,name:string,input:unk
  await reconcileScheduleNotices(c,before,name,p)
  const ownerRow=await db.prepare("SELECT id,email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at LIMIT 1").first<{id:string;email:string}>()
  if(ownerRow){const owner=await actor(db,{userId:ownerRow.id,email:ownerRow.email,isOwner:true});await reconcileNotices(c,owner);await reconcileEventNotices(c,owner,name,p)}
- return await commit(c,before,name,commandId,digest,result)
+ const committed=await commit(c,before,name,commandId,digest,result)
+ if(s.schedulenotices.length>before.schedulenotices.length)afterScheduleNotices?.(c.now)
+ return committed
  } catch(error) {
   for(const rollback of c.rollback??[])await rollback()
   throw error

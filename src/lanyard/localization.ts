@@ -4,7 +4,8 @@ declare global {
  var LanyardI18n:{translate:(catalog:Record<string,string>,language:string,source:string,values?:Record<string,unknown>)=>string;template:(catalog:Record<string,string>,language:string,strings:readonly string[],values:unknown[])=>string}
 }
 export const languageOf=(s:any):'en'|'es'=>(s.clocklanguages??[]).find((r:any)=>r.staffId===s.actor?.staffId)?.language==='es'?'es':'en'
-export const t=(s:any,source:string,values:Record<string,unknown>={})=>globalThis.LanyardI18n.translate(catalog,languageOf(s),source,values)
+export const translate=(language:'en'|'es',source:string,values:Record<string,unknown>={})=>globalThis.LanyardI18n.translate(catalog,language,source,values)
+export const t=(s:any,source:string,values:Record<string,unknown>={})=>translate(languageOf(s),source,values)
 export const html=(s:any)=>(strings:TemplateStringsArray,...values:unknown[])=>globalThis.LanyardI18n.template(catalog,languageOf(s),strings,values)
 // An inert encoded payload keeps unused catalog messages separate from rendered page content.
 export const languageScript=()=>{

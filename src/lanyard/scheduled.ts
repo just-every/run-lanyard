@@ -1,5 +1,6 @@
 import {reconcileEventNotices} from './domain/event-notices'
 import {deliverReports} from './report-delivery'
+import {deliverSchedulePush} from './schedule-push'
 import {type Bindings} from '../auth.server'
 import {actor,load,commit} from './domain/storage'
 import {reconcileNotices} from './domain/notices'
@@ -17,5 +18,5 @@ export async function lanyardScheduled(controller:Pick<ScheduledController,'sche
   const id=crypto.randomUUID()
   await commit(c,before,'notice.tick',id,await sha(id),{processedAt:c.now})
  }
- await deliverReports(env,c.now)
+ await Promise.all([deliverReports(env,c.now),deliverSchedulePush(env,c.now)])
 }
