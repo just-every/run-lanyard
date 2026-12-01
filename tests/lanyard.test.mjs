@@ -1794,6 +1794,124 @@ test('staff CSV dry run, exact reviewed apply, original journal, undo and native
   await h.cmd('staff.erase', { id: after[0].id, revision: after[0].revision }, h.owner, 409)
 }))
 
+test('MIGRATE-002: Deputy team-member CSV uploads, reviews, resumes and replays within one company', () => run(async h => {
+  const fixture = await readFile('tests/fixtures/deputy-team-members.csv', 'utf8')
+  const duplicateLine = fixture.trimEnd().split('\n').length
+  const duplicate = await h.cmd('import.preview', { csv: fixture }, h.owner, 422)
+  assert.match(duplicate.error, new RegExp(`Duplicate staff ID, email or payroll ID at line ${duplicateLine}`))
+  assert.deepEqual((await h.state()).importJobs, [])
+
+  const csv = '\uFEFF' + fixture.slice(0, fixture.trimEnd().lastIndexOf('\n') + 1).replaceAll('\n', '\r\n')
+  const blankEmail = await h.cmd('import.preview', { csv: csv.replace('ANA.VEGA@market.example', '') }, h.owner, 422)
+  assert.match(blankEmail.error, /Email are required at line 2/)
+  const missingId = await h.cmd('import.preview', { csv: csv.replace('Deputy ID,', '') }, h.owner, 422)
+  assert.match(missingId.error, /Missing Deputy CSV columns: Deputy ID/)
+  const preview = await h.cmd('import.preview', { csv })
+  assert.equal(preview.format, 'Deputy team members')
+  assert.equal(preview.counts.mapped, 13)
+  assert.match(preview.diagnostics[0].message, /Other columns stay in the original CSV only/)
+  assert.deepEqual(preview.unmappedColumns, fixture.split('\n')[0].split(',')
+    .filter(column => !['Deputy ID', 'First Name', 'Last Name', 'Email', 'Payroll ID'].includes(column)))
+  assert.deepEqual((await h.state()).staff, [])
+
+  await h.finishSetup()
+  const form = new FormData()
+  form.set('staffFile', new Blob([csv], { type: 'text/csv' }), 'DeputyPremiumEmployeeSync.csv')
+  const post = async (name, body) => {
+    const encoded = new Response(body)
+    return h.mf.dispatchFetch(`${h.origin}/app/action?name=${name}&returnTo=/app/import`, {
+      method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': encoded.headers.get('content-type') }, body: await encoded.arrayBuffer(),
+    })
+  }
+  const page = await post('import.preview', form)
+  assert.equal(page.status, 200)
+  const html = await page.text()
+  assert.ok(html.includes('Ana María Vega, Jr.'), html.match(/role="alert">([^<]+)/)?.[1] ?? 'Deputy rows appear in the preview')
+  assert.ok(html.includes('Renée &quot;Ren&quot; D’Amato'))
+  assert.ok(html.includes('Columns kept only in the original CSV'))
+  assert.ok(html.includes('Mobile, Location Name, Location Code'))
+  assert.ok(html.includes('Export schedules, time, leave and payroll history separately from Deputy.'))
+  const fingerprint = html.match(/name="fingerprint" value="([^"]+)"/)[1]
+  const reviewedCsv = html.match(/name="reviewedCsv" value="([^"]+)"/)[1]
+  assert.equal(fingerprint, preview.fingerprint)
+  assert.equal(Buffer.from(reviewedCsv, 'base64').toString('utf8'), csv)
+  await h.cmd('import.apply', { csv: csv.replace('21.75', '22.75'), fingerprint }, h.owner, 409)
+  const applied = await post('import.apply', new URLSearchParams({ fingerprint, reviewedCsv }))
+  assert.equal(applied.status, 200)
+  const appliedHtml = await applied.text()
+  assert.ok(appliedHtml.includes('Checkpoint 10 of 13'), appliedHtml.match(/role="alert">([^<]+)/)?.[1] ?? 'Deputy job shows its checkpoint')
+  const [job] = (await h.state()).importJobs
+  assert.equal(job.state, 'applying')
+  const inProgress = await h.cmd('import.preview', { csv })
+  assert.deepEqual(inProgress.existingJob, { id: job.id, state: 'applying' })
+  assert.deepEqual(inProgress.conflicts, [])
+  assert.equal((await h.cmd('import.resume', { jobId: job.id })).job.state, 'completed')
+
+  const staff = (await h.state()).staff
+  assert.equal(staff.length, 13)
+  assert.ok(staff.every(p => !p.active && p.role === 'staff'))
+  assert.deepEqual(['deputy-201', 'deputy-202'].map(id => {
+    const { name, email, payrollId } = staff.find(p => p.id === id)
+    return [name, email, payrollId]
+  }), [['Ana María Vega, Jr.', 'ana.vega@market.example', '00047'], ['Renée "Ren" D’Amato', 'renee.damato@market.example', null]])
+  assert.deepEqual(h.mailbox, [])
+  const journal = await h.cmd('import.journal', { jobId: job.id })
+  assert.equal(journal.originals[0].name, 'deputy-team-members.csv')
+  assert.equal(Buffer.from(journal.originals[0].original.base64, 'base64').toString('utf8'), csv)
+  const reviewedAgain = await h.cmd('import.preview', { csv })
+  assert.equal(reviewedAgain.completedJobId, job.id)
+  assert.deepEqual(reviewedAgain.conflicts, [])
+  assert.ok((await (await post('import.preview', form)).text()).includes('This file has already been imported.'))
+  assert.equal((await h.cmd('import.apply', { csv, fingerprint: reviewedAgain.fingerprint })).job.id, job.id)
+  assert.deepEqual((await h.state()).staff, staff)
+
+  await run(async other => {
+    await other.cmd('import.preview', { csv }, h.owner, 401)
+    await other.cmd('import.journal', { jobId: job.id }, other.owner, 404)
+    await other.cmd('import.resume', { jobId: job.id }, other.owner, 404)
+    await other.cmd('import.apply', { csv, fingerprint }, other.owner, 409)
+    assert.deepEqual((await other.state()).staff, [])
+    assert.deepEqual((await other.state()).importJobs, [])
+  }, { auth: { OWNER_EMAIL: 'owner@other-company.example' } })
+
+  const manager = await h.person('Morgan', 'manager')
+  await h.cmd('import.preview', { csv }, manager.cookie, 403)
+  await h.cmd('import.journal', { jobId: job.id }, manager.cookie, 403)
+  const undo = await h.cmd('import.undo', { jobId: job.id })
+  assert.equal(undo.job.state, 'undoing')
+  assert.equal((await h.cmd('import.resume', { jobId: job.id })).job.state, 'undone')
+  assert.deepEqual((await h.state()).staff.map(p => p.id), [manager.id])
+  const undone = await h.cmd('import.preview', { csv })
+  assert.deepEqual(undone.existingJob, { id: job.id, state: 'undone' })
+  assert.equal(undone.completedJobId, undefined)
+  const undonePage = await (await post('import.preview', form)).text()
+  assert.ok(undonePage.includes('This file has an existing import job.'))
+  assert.ok(!undonePage.includes('Apply reviewed import'))
+}))
+
+test('MIGRATE-002: a native conflict beyond the first Deputy batch blocks the entire new job', () => run(async h => {
+  const csv = ['Deputy ID,First Name,Last Name,Email,Payroll ID', ...Array.from({ length: 100 }, (_, i) =>
+    `${i+1},Team,Member,member-${i+1}@market.example,${i+1}`)].join('\n')
+  const existing = await h.cmd('staff.save', { name: 'Existing person', email: 'existing@market.example', payrollId: '100', role: 'staff', active: false })
+  const preview = await h.cmd('import.preview', { csv })
+  assert.equal(preview.counts.mapped, 100)
+  assert.deepEqual(preview.conflicts, [{ staffId: 'deputy-100', reason: 'existing_staff_requires_review', line: 101 }])
+  await h.finishSetup()
+  const response = await h.mf.dispatchFetch(`${h.origin}/app/action?name=import.preview&returnTo=/app/import`, {
+    method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csv }).toString(),
+  })
+  const html = await response.text()
+  assert.equal(response.status, 200)
+  assert.match(html, /Line 101 · deputy-100 · Matches an existing staff ID, email or payroll ID/)
+  assert.ok(!html.includes('Apply reviewed import'))
+  await h.cmd('import.apply', { csv, fingerprint: preview.fingerprint }, h.owner, 409)
+  const state = await h.state()
+  assert.deepEqual(state.staff.map(p => p.id), [existing.id])
+  assert.deepEqual(state.importJobs, [])
+  assert.ok(!state.events.some(event => event.action === 'import.apply'))
+}))
+
 test('unused identity erasure removes personal values and fences recreation; used identities remain retained', () => run(async h => {
   const p = { name: 'Never joined', email: 'unused@venue.example', payrollId: 'UNUSED', role: 'staff', active: false }
   const staff = await h.cmd('staff.save', p)

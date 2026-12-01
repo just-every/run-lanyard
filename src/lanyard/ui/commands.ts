@@ -81,7 +81,7 @@ const human = [
  ['swap.decide','Manager','id, revision, decision (approved or refused), note?: an agreed swap at your cafe'],
  ['payroll.export','Manager','id, revision: reviewed CSV batch'],
  ['payroll.acknowledge','Manager','id, revision, reference: provider acknowledgement'],
- ['import.preview','Owner','csv: exact staff CSV text'],
+ ['import.preview','Owner','csv: exact Deputy team-member export or Lanyard Staff CSV text'],
  ['import.apply','Owner','csv, fingerprint: from exact reviewed preview'],
  ['import.journal / import.resume / import.undo / import.rollback','Owner','jobId'],
  ['agent.create / agent.revoke','Owner','label to create; optional scopes: [comparison.read], cafes: named cafe list and comparisonConsent: true; id to revoke'],

@@ -3,7 +3,6 @@ import type { D1Database, D1Sql, D1TargetAdapter, TargetRow } from '../../module
 import { ImportError } from './errors'
 
 export const destination = 'lanyard:staff'
-export const mappingVersion = 'staff-csv-v1'
 export const staffFields = ['id', 'name', 'email', 'payroll_id', 'role', 'active', 'version', 'erased_at'] as const
 // Dependence, including exported batch lines, is part of the complete native snapshot.
 const inUse = `(EXISTS(SELECT 1 FROM l_records d WHERE json_extract(d.data,'$.staffId')=s.id)
@@ -74,12 +73,19 @@ export const staffTargets: D1TargetAdapter = {
 }
 
 export async function nativeConflicts(db: Pick<D1Database, 'prepare'>, values: Record<string, any>[]) {
-  const conflicts: { staffId: string; reason: string }[] = []
-  for (const value of values) {
-    const erased = await db.prepare('SELECT 1 FROM l_erasure_journal WHERE identity_hash=?').bind(sha256(value.email)).first()
-    if (erased) { conflicts.push({ staffId: value.id, reason: 'erased_identity' }); continue }
-    const rows = await db.prepare('SELECT id FROM l_staff WHERE id=? OR email=? OR (payroll_id IS NOT NULL AND payroll_id=?)').bind(value.id, value.email, value.payroll_id).all()
-    if (rows.results.length) conflicts.push({ staffId: value.id, reason: 'existing_staff_requires_review' })
-  }
-  return conflicts
+  const identities = values.map(({ id, email, payroll_id }) => ({ id, email, payroll_id, hash: sha256(email) }))
+  const { results } = await db.prepare(`
+    WITH candidates AS (
+      SELECT key, value->>'id' AS id, value->>'email' AS email,
+        value->>'payroll_id' AS payroll_id, value->>'hash' AS hash
+      FROM json_each(?)
+    ), reviewed AS (
+      SELECT key, id AS staffId, CASE
+        WHEN EXISTS(SELECT 1 FROM l_erasure_journal WHERE identity_hash=c.hash) THEN 'erased_identity'
+        WHEN EXISTS(SELECT 1 FROM l_staff WHERE id=c.id OR email=c.email OR payroll_id=c.payroll_id) THEN 'existing_staff_requires_review'
+      END AS reason FROM candidates c
+    )
+    SELECT staffId, reason FROM reviewed WHERE reason IS NOT NULL ORDER BY key
+  `).bind(JSON.stringify(identities)).all<{ staffId: string; reason: string }>()
+  return results
 }

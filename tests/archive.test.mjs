@@ -66,6 +66,10 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const historyHold=await h.cmd('privacy.hold',{staffId:alex.id,type:'history',hold:true,...privacyConsent})
     for(const type of ['notes','attachments'])await h.cmd('privacy.retention',{type,days:1,...privacyConsent})
     const csv=await readFile('tests/fixtures/staff.csv','utf8'),imported=await h.cmd('import.apply',{csv,fingerprint:(await h.cmd('import.preview',{csv})).fingerprint})
+    const deputyCsv='\uFEFF'+(await readFile('tests/fixtures/deputy-team-members.csv','utf8')).split('\n').slice(0,2).join('\r\n')+'\r\n'
+    const deputyPreview=await h.cmd('import.preview',{csv:deputyCsv})
+    const deputyImport=await h.cmd('import.apply',{csv:deputyCsv,fingerprint:deputyPreview.fingerprint})
+    assert.equal(deputyImport.job.state,'completed')
     const logged=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Dish pit floor',attachments:[{name:'floor.txt',type:'text/plain',data:Buffer.from('floor inspection').toString('base64')},{name:'report.txt',type:'text/plain',data:Buffer.from('incident report').toString('base64')}]})
     // PAY-009: schedules and generated period dates survive the public CLI door.
     const calendarPerson=await h.person('Calendar')
@@ -137,6 +141,8 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
     const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
     const journal=await h.cmd('import.journal',{jobId:imported.job.id}),original=await h.state()
+    const deputyJournal=await h.cmd('import.journal',{jobId:deputyImport.job.id})
+    assert.equal(Buffer.from(deputyJournal.originals[0].original.base64,'base64').toString('utf8'),deputyCsv)
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
@@ -204,6 +210,8 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal((await h.send('/api/lanyard/audit-packets/'+retainedAudit.id+'.csv',undefined,owner)).text,retainedAudit.csv)
     for(const [id,text] of Object.entries(files))assert.equal((await h.send(`/api/lanyard/batches/${id}.csv`,undefined,owner)).text,text)
     assert.deepEqual(await h.cmd('import.journal',{jobId:imported.job.id},owner),journal)
+    assert.deepEqual(await h.cmd('import.journal',{jobId:deputyImport.job.id},owner),deputyJournal)
+    assert.deepEqual((await h.cmd('import.preview',{csv:deputyCsv},owner)).existingJob,{id:deputyImport.job.id,state:'completed'})
     assert.equal((await h.state(await h.signIn(alex.email))).shifts[0].label,'Morning service')
     await h.close();h=null
     await command(restored,['import','--input',old,'--yes','--no-queue'],4)
