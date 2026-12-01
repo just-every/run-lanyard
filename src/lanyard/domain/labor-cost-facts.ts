@@ -11,9 +11,10 @@ import {premiumRecords,premiumCurrent} from './premiums'
 
 export const liveTime=(t:Row)=>['submitted','approved','returned'].includes(t.status)
 /** A pending correction replaces its source only in the estimated view. */
-export function workedRows(s:State,asOf:string,approved=false):Row[] {
- const times=s.timesheets.filter(t=>t.start<asOf&&(approved?t.status==='approved':liveTime(t)&&!s.timesheets.some(x=>x.corrects===t.id&&liveTime(x))))
- const open=approved?[]:s.clocks.filter(k=>k.status==='open'&&k.start<asOf).flatMap(k=>openPieces(s,{...k,...startOf(s,k)},asOf).map((p,i)=>{
+export function workedRows(s:State,asOf:string,approved=false,completedOnly=false):Row[] {
+ const eligible=(t:Row)=>t.start<asOf&&(!completedOnly||t.end<=asOf)
+ const times=s.timesheets.filter(t=>eligible(t)&&(approved?t.status==='approved':liveTime(t)&&!s.timesheets.some(x=>x.corrects===t.id&&liveTime(x)&&(!completedOnly||eligible(x)))))
+ const open=approved||completedOnly?[]:s.clocks.filter(k=>k.status==='open'&&k.start<asOf).flatMap(k=>openPieces(s,{...k,...startOf(s,k)},asOf).map((p,i)=>{
   const meal=(k.breaks??[]).filter((b:any)=>b.kind==='meal').reduce((n:number,b:any)=>n+Math.max(0,Math.floor((Math.min(Date.parse(b.end??asOf),Date.parse(p.end))-Math.max(Date.parse(b.start),Date.parse(p.start)))/60000)),0)
   return {...p,id:`${k.id}:${i}`,clockId:k.id,status:'open',minutes:Math.max(0,p.minutes-meal)}
  })).filter(p=>p.minutes>0)
@@ -23,14 +24,18 @@ export function workedRows(s:State,asOf:string,approved=false):Row[] {
 /** Pending corrections use the approved source's rates, as time.approve does. */
 export function costRow(s:State,t:Row):Row {
  const source=t.corrects?s.timesheets.find(x=>x.id===t.corrects):undefined
+ // Unapproved clock-outs still carry their assigned job through the matched shift.
+ const clock=t.job==null&&t.clockId?s.clocks.find(k=>k.id===t.clockId):undefined
+ const job=t.job??source?.job??(clock?startOf(s,clock).job:'')
  const retain=(basis:any,job:string,area?:string)=>{
   const prior=source?.workSegments?.find((w:any)=>w.job===job&&w.area===area)?.rateBasis??source?.rateBasis
   if(!prior)return basis
   const segments=basis.segments.map((p:any)=>({...p,...(prior.segments.find((q:any)=>q.date===p.date)??prior.segments.at(-1)),minutes:p.minutes,date:p.date}))
   return {...basis,segments,costCents:segments.some((p:any)=>p.cents===null)?null:segments.reduce((n:number,p:any)=>n+Math.round(p.minutes*p.cents/60),0)}
  }
- const basis=priced(s,t.staffId,t),areas=t.workSegments?.length?t.workSegments:basis.workSegments?.length?basis.workSegments:reconcileSegments(s,t.staffId,t,t.segmentPlan??segmentPlan(s,t.staffId,t,t.shiftId))
- return {...t,rateBasis:retain(basis,t.job??''),...(areas.length?{workSegments:areas.map((w:any)=>({...w,rateBasis:retain(w.rateBasis,w.job,w.area)}))}:{})}
+ const plan=t.segmentPlan===undefined?segmentPlan(s,t.staffId,t,clock?.shiftId??t.shiftId):t.segmentPlan
+ const basis=priced(s,t.staffId,{...t,job}),areas=t.workSegments?.length?t.workSegments:basis.workSegments?.length?basis.workSegments:reconcileSegments(s,t.staffId,t,plan)
+ return {...t,job,rateBasis:retain(basis,job),...(areas.length?{workSegments:areas.map((w:any)=>({...w,rateBasis:retain(w.rateBasis,w.job,w.area)}))}:{})}
 }
 
 export type CostFact={date:string;site:string;job:string;staffId:string;sourceId:string;revision:number;status:string;minutes:number;wageCents:number|null;overtimeMinutes:number;doubleMinutes:number;overtimeCents:number|null;holidayCents:number|null;differentialCents:number|null;otherPremiumCents:number|null;rate:any;policy:any[];issues:string[]}

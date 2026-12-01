@@ -29,6 +29,7 @@ import type { RetainedOriginal } from '../modules/import-kit/src/types'
 import { decodeStaffCsv, staffCsvLimit } from './movein/csv'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
+import { weekModel } from './ui/week'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
 import { timezone as zone } from './domain/settings'
 
@@ -237,15 +238,16 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
       if (pages.has(path)) {
         const view:any=await state(request,env,who)
         if(path==='/app/calendar'&&who.staffId)view.calendar=await calendarStatus(env,who)
-        if(path==='/app/schedule'&&!custom&&['owner','manager'].includes(who.role)) {
-          const {weekModel}=await import('./ui/week'),w=weekModel(view,Date.now(),url.searchParams,true)
+        if((path==='/app'||path==='/app/schedule')&&!custom&&['owner','manager'].includes(view.actor.role)) {
+          const w=weekModel(view,Date.now(),url.searchParams,true)
           const site=who.role==='manager'?view.staff.find((p:any)=>p.id===view.actor.staffId)?.site??'':w.site
           const weeks=Number(url.searchParams.get('fairWeeks')??8),fairness=await fairnessRead(env.DB,who,w.week,site,weeks)
           let comparison,generation,demandComparison,comparisonError:string|undefined
           if(url.searchParams.has('fairCompare'))try{comparison=await fairnessCompare(env.DB,who,w.week,site,weeks)}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandGenerate'))try{generation=await demandGenerationRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
           if(url.searchParams.has('demandCompare'))try{demandComparison=await demandComparisonRead(env.DB,who,{...Object.fromEntries(url.searchParams),week:w.week,site})}catch(error){if(Number((error as any)?.status)!==400)throw error;comparisonError=(error as Error).message}
-          return renderApp(view,path+url.search,{error:comparisonError,result:{demandComparison,generation,fairness,fairnessCompare:comparison,cost:url.searchParams.get('site')==='all'?undefined:laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')}})
+          const cost=url.searchParams.get('site')!=='all'&&w.site===site?await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft'):undefined
+          return renderApp(view,path+url.search,{error:comparisonError,result:{demandComparison,generation,fairness,fairnessCompare:comparison,cost}})
         }
         return renderApp(view,path+url.search)
       }
@@ -268,7 +270,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
        await env.DB.prepare('INSERT INTO l_events(id,actor_id,actor_role,action,entity_id,at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),who.id,who.role,'reports.download','operational',new Date().toISOString()).run()
        return new Response(operationalCsv(report),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lanyard-operational.csv"'}})
       }
-      if(path==='/api/lanyard/cost')return json(laborCostReport(await load(env.DB),who,url.searchParams.get('week')??'',url.searchParams.get('site')??'',url.searchParams.get('asOf')??new Date().toISOString(),url.searchParams.get('view')==='draft'))
+      if(path==='/api/lanyard/cost')return json(await laborCostReport(await load(env.DB),who,url.searchParams.get('week')??'',url.searchParams.get('site')??'',url.searchParams.get('asOf')??new Date().toISOString(),url.searchParams.get('view')==='draft'))
       if(path==='/api/lanyard/demand/compare')return json(await demandComparisonRead(env.DB,who,Object.fromEntries(url.searchParams)))
       if(path==='/api/lanyard/demand/coverage')return json(await demandCoverageRead(env.DB,who,Object.fromEntries(url.searchParams)))
       if(path==='/api/lanyard/demand/generate')return json(await demandGenerationRead(env.DB,who,Object.fromEntries(url.searchParams)))
@@ -334,6 +336,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
         const result = await execute(request, env, who, name, input, execution), { token, ...shown } = result as Record<string, unknown>
+        if(name==='cost.overrun.review')return new Response(null,{status:303,headers:{...headers,location:back+'#labor-cost'}})
         if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
@@ -378,6 +381,17 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
     const status = Number((error as any)?.status) || 500
     const message = status < 500 ? (error as Error).message : 'Could not save this change. Refresh and try again.'
     if (path === '/app/action' && who && !auditOnly) {
+      if(url.searchParams.get('name')==='cost.overrun.review'){
+        const view:any=await state(request,env,who),target=new URL(back,url.origin),q=target.searchParams
+        let cost
+        if(['owner','manager'].includes(view.actor.role)&&(target.pathname==='/app'||target.pathname==='/app/schedule')&&q.get('site')!=='all'){
+          const w=weekModel(view,Date.now(),q,true)
+          const site=who.role==='manager'?view.staff.find((p:any)=>p.id===view.actor.staffId)?.site??'':w.site
+          if(w.site===site)cost=await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')
+        }
+        const page=await renderApp(view,back,{error:message,result:{cost}})
+        return new Response(page.body,{status,headers:page.headers})
+      }
       let demandResult
       if([400,409].includes(status)&&/^(demand|learn)/.test(url.searchParams.get('name')??'')&&['owner','manager'].includes(who.role)&&!await customMode(env,who)&&new URL(back,url.origin).pathname==='/app/demand'){
         const q=new URL(back,url.origin).searchParams

@@ -345,6 +345,40 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
   } finally { if(h)await h.close();await rm(temporary,{recursive:true,force:true}) }
 })
 
+test('COST-001 and ARCHIVE-001: a public CLI archive preserves labor overrun review receipts and audit history', {timeout:120_000}, async()=>{
+ const temporary=await mkdtemp(join(tmpdir(),'lanyard-cost-archive-')),source=join(temporary,'source'),restored=join(temporary,'restored')
+ const week='2026-10-12',costPath=`/api/lanyard/cost?week=${week}&site=`
+ let h
+ try{
+  await checkout(source);await checkout(restored)
+  await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
+  h=await harness({root:source})
+  const alex=await h.cmd('staff.save',{name:'Alex',email:'alex@venue.example',payrollId:'ALEX',role:'staff',active:true,hourlyRate:'20.00'})
+  const time=await h.cmd('time.prepare',{...work(alex.id),reason:'Recorded service time'})
+  await h.cmd('time.approve',{id:time.id,revision:time.revision})
+  await h.cmd('forecast.save',{week,site:'',days:Array(7).fill(0),revision:0,jobBudgets:[{job:'',weeklyCents:100,days:Array(7).fill(null)}]})
+  const costBefore=await h.send(costPath,undefined,h.owner)
+  assert.equal(costBefore.status,200)
+  assert.equal(costBefore.value.overruns.length,1)
+  const review=await h.cmd('cost.overrun.review',{week,site:'',basis:costBefore.value.overruns[0].basis,reason:'Covered additional service'})
+  const identity={auth:h.auth,owner:h.owner}
+  await h.close();h=null
+  const archive=join(temporary,'before.rer'),roundTrip=join(temporary,'after.rer')
+  await command(source,['export','--output',archive,'--no-queue'])
+  await command(restored,['import','--input',archive,'--yes','--no-queue'])
+  await command(restored,['export','--output',roundTrip,'--no-queue'])
+  const parts=async file=>(await readFile(file,'utf8')).trim().split('\n').map(JSON.parse).filter(row=>row.kind==='part')
+  assert.deepEqual(await parts(roundTrip),await parts(archive),'the archive preserves every stored overrun review field')
+  h=await harness({root:restored,...identity})
+  await h.state(identity.owner,401)
+  const owner=await h.signIn(h.auth.OWNER_EMAIL),costAfter=await h.send(costPath,undefined,owner)
+  assert.equal(costAfter.status,200)
+  assert.deepEqual(costAfter.value.overruns[0].review,review)
+  assert.deepEqual(costAfter.value.actual,costBefore.value.actual)
+  assert.ok((await h.state(owner)).events.some(e=>e.action==='cost.overrun.review'&&e.entityId===review.id))
+ }finally{if(h)await h.close();await rm(temporary,{recursive:true,force:true})}
+})
+
 test('LINK-001: public CLI archive round trip preserves a partner draft and replay data while excluding partner credential authority', {timeout:300_000}, async()=>{
  const temporary=await mkdtemp(join(tmpdir(),'lanyard-partner-archive-')),source=join(temporary,'source'),restored=join(temporary,'restored')
  let h

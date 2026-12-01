@@ -28,8 +28,8 @@ export function approve(c:Context,submitted:Row) {
  if(old)need(old.status==='approved','Correction source changed',409)
  need(!c.s.holidaypay.some(p=>p.staffId===r.staffId&&p.minutes>0&&p.date>=localDate(r.start,c.s.timezone)&&p.date<=localDate(new Date(Date.parse(r.end)-1).toISOString(),c.s.timezone)),'Correct non-work holiday pay to zero before approving worked holiday time',409)
  const exported=c.s.claims.filter(cl=>cl.root_id===r.rootId).reduce((n,cl)=>n+cl.minutes,0)
- const clock=c.s.clocks.find(k=>k.id===r.clockId),shift=c.s.shifts.find(x=>x.id===clock?.shiftId),job=r.job??shift?.job??'',site=r.site??shift?.site??''
- const plan=r.segmentPlan??segmentPlan(c.s,r.staffId,r,clock?.shiftId),workSegments=reconcileSegments(c.s,r.staffId,r,plan)
+ const clock=c.s.clocks.find(k=>k.id===r.clockId),shift=c.s.shifts.find(x=>x.id===clock?.shiftId),job=r.job??old?.job??shift?.job??'',site=r.site??shift?.site??''
+ const plan=r.segmentPlan===undefined?segmentPlan(c.s,r.staffId,r,clock?.shiftId):r.segmentPlan,workSegments=reconcileSegments(c.s,r.staffId,r,plan)
  // A correction reprices changed minutes from its approved source, not today's wages.
  const retained=(basis:any,job:string,area?:string)=>{const source=old?.workSegments?.find((w:any)=>w.job===job&&w.area===area)?.rateBasis??old?.rateBasis;if(!source)return basis;const segments=basis.segments.map((p:any)=>{const original=source.segments.find((q:any)=>q.date===p.date)??source.segments.at(-1);return {...p,...original,minutes:p.minutes,date:p.date}});return {...basis,segments,costCents:segments.some((p:any)=>p.cents===null)?null:segments.reduce((n:number,p:any)=>n+Math.round(p.minutes*p.cents/60),0)}}
  for(const w of workSegments)w.rateBasis=retained(w.rateBasis,w.job,w.area)
@@ -125,7 +125,7 @@ export function time(c:Context,name:string,p:Record<string,any>) {
   if(old){need(old.staffId===staffId,'Correction must keep the same staff');need(old.status==='approved','Correct the latest approved time',409);need(!c.s.timesheets.some(t=>t.corrects===old.id),'A correction already exists for this revision',409)}
   clearOverlap(c,staffId,w,old?.rootId)
   // BREAK-001: entered time is checked by its meal minutes; rest breaks are unknown without timed breaks.
-  const site=(p.site===undefined?'':text(p.site,'site',80,true))||siteOf(c.s,old??{staffId}),plan=old?.segmentPlan??segmentPlan(c.s,staffId,w)
+  const site=(p.site===undefined?'':text(p.site,'site',80,true))||siteOf(c.s,old??{staffId}),plan=old?.segmentPlan===undefined?segmentPlan(c.s,staffId,w):old.segmentPlan
   const r=put(c,'timesheets',{job:p.job===undefined?old?.job??'':text(p.job,'job',80,true),site,staffId,...w,segmentPlan:plan,reason,corrects:old?.id??null,rootId:old?.rootId??'',status:'submitted',submittedBy:c.a.id,submittedAt:c.now,...breakOutcome(checkBreaks(c.s,staffId,null,w),{exceptions:minorTime(c.s,{staffId,...w,site,segmentPlan:plan,corrects:old?.id,rootId:old?.rootId})})});if(!old)r.rootId=r.id
   return {...r,approvalRequired:'time.approve',approval:{id:r.id,revision:r.revision}}
  }
@@ -145,8 +145,8 @@ export function time(c:Context,name:string,p:Record<string,any>) {
   const old=p.corrects?get(c.s,'timesheets',p.corrects):undefined
   if(old){need(old.staffId===staffId,'Only your own time',403);need(old.status==='approved','Correct the latest approved time',409);need(!c.s.timesheets.some(t=>t.corrects===old.id),'A correction already exists for this revision',409)}
   clearOverlap(c,staffId,w,old?.rootId)
-  const site=siteOf(c.s,old??{staffId}),plan=old?.segmentPlan??segmentPlan(c.s,staffId,w)
-  const r=put(c,'timesheets',{staffId,site,...w,segmentPlan:plan,reason:text(p.reason,'reason',500),corrects:old?.id??null,rootId:old?.rootId??'',status:'submitted',submittedBy:c.a.id,submittedAt:c.now,requested:true,...breakOutcome(checkBreaks(c.s,staffId,null,w),{exceptions:[old?'employee correction':'missed punch',...minorTime(c.s,{staffId,...w,site,segmentPlan:plan,corrects:old?.id,rootId:old?.rootId})]}),...attestation(c,staffId,p.attest,true)});if(!old)r.rootId=r.id
+  const site=siteOf(c.s,old??{staffId}),plan=old?.segmentPlan===undefined?segmentPlan(c.s,staffId,w):old.segmentPlan
+  const r=put(c,'timesheets',{staffId,site,job:old?.job??'',...w,segmentPlan:plan,reason:text(p.reason,'reason',500),corrects:old?.id??null,rootId:old?.rootId??'',status:'submitted',submittedBy:c.a.id,submittedAt:c.now,requested:true,...breakOutcome(checkBreaks(c.s,staffId,null,w),{exceptions:[old?'employee correction':'missed punch',...minorTime(c.s,{staffId,...w,site,segmentPlan:plan,corrects:old?.id,rootId:old?.rootId})]}),...attestation(c,staffId,p.attest,true)});if(!old)r.rootId=r.id
   return r
  }
  if(name==='time.acknowledge') {

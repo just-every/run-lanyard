@@ -5,6 +5,7 @@
 import {type Actor,type State,type Row,kinds} from './model'
 import {privateEntity} from './feedback'
 import {privateNote} from './journal'
+import {mayReadPerson} from './aca'
 
 export type Event={agentId?:string|null;agentName?:string|null;sponsorName?:string|null;operationId?:string|null;id:string;actorId:string;actorRole:string;action:string;entityId:string;at:string}
 type Subject={people:Set<string>;sites:Set<string>;person:string|null}
@@ -38,6 +39,10 @@ export function readable(s:State,a:Actor,events:Event[]):Event[] {
  const home=s.staff.find(p=>p.id===a.staffId)?.site??'',siteOf=(id:string)=>s.staff.find(p=>p.id===id)?.site??''
  return events.filter(e=>{
   if(['chat.removeMember','chat.leave'].includes(e.action))return false
+  if(e.action==='cost.overrun.review'){
+   const review=index.get(e.entityId)?.[1]
+   return a.role==='manager'&&review?.site===home&&review.staffIds.every((id:string)=>mayReadPerson(s,a,id))
+  }
   if(e.actorId===a.id)return true
   // FEEDBACK-001: events on anonymous feedback name its author, so only their performer reads them.
   if(privateEntity(s,e.entityId))return false
