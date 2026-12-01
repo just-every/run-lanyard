@@ -79,8 +79,11 @@ async function previewPost(s:State,selected:ReturnType<typeof selection>,now:str
  const startTimes=localTimeCandidates(`${date}T${hourTime(hour)}`,s.timezone)
  const endTimes=localTimeCandidates(hour===23?`${datePlus(date,1)}T00:00`:`${date}T${hourTime(hour+1)}`,s.timezone)
  need(startTimes.length===1&&endTimes.length===1&&startTimes[0]===start&&endTimes[0]===end,'Choose an interval with unambiguous times outside the daylight-saving change',409)
- const proposedShift={site,position,...work({start,end,breakMinutes:0}),approval:'manager',order:'all'}
- return {...selected,reviewed,proposedShift,...estimate(reviewed,proposedShift),digest:await sha(canonical({reviewed,proposedShift}))}
+ const job=s.jobs.find(j=>j.name===position)
+ // Job offers let the native pickup checks select qualified staff at this cafe.
+ const role=job?{job:job.id,position:'',label:position}:{position}
+ const proposedShift={site,...role,...work({start,end,breakMinutes:0}),approval:'manager',order:'all'}
+ return {...selected,reviewed,proposedShift,...estimate(reviewed,proposedShift),digest:await sha(canonical({reviewed,proposedShift,...(job?{jobRevision:job.revision}:{})}))}
 }
 function saveReview(c:Context,v:Awaited<ReturnType<typeof linkedPlan>>,old?:Row) {
  const review={...v,by:c.a.id,at:c.now}

@@ -56,7 +56,7 @@ function postCoverage(r:any) {
   <p>Saved forecast version ${h(v.reviewed.forecast.version)} · published week ${h(roster.week)} revision ${h(roster.revision)}.</p>
   <p>${h(interval.requiredMinutes)} required minutes · ${h(interval.scheduledMinutes)} published minutes · ${h(interval.uncoveredMinutes)} uncovered minutes.</p>
   <p><strong>Planned deficit reduction: ${h(v.plannedReductionMinutes)} minutes.</strong> Residual demand if assigned: ${h(v.residualMinutes)} minutes.</p>
-  <p>Eligible staff can request the shift. A manager approves one pickup.</p>
+  <p>${shift.job?'Staff qualified for this job and eligible at this cafe can request the shift.':'Eligible staff can request the shift.'} A manager approves one pickup.</p>
   ${form('demand.coverage.post',back,input,'Post and link open shift','','secondary')}
  </div>`
 }

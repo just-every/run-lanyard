@@ -2467,6 +2467,7 @@ test('TIPS-001: owner prepares reviews approves and corrects pools through Payro
 test('DEMAND-001 COVERAGE-001: reviewed demand cases follow native pickup decisions and received arrival while fencing stale sources and private authority',async()=>{const {demandCoverageApi}=await import('./demand-coverage-journey.mjs');await demandCoverageApi()})
 test('DEMAND-001 COVERAGE-001: manager reviews a deficit, links an existing shift and independently approves an employee pickup',async()=>{const {demandCoverageBrowser}=await import('./demand-coverage-journey.mjs');await demandCoverageBrowser()})
 test('DEMAND-001 COVERAGE-001: the reviewed gap posts one offer and verifies only its approved worker’s received clock-in',async()=>{const {demandCoveragePostApi}=await import('./demand-coverage-journey.mjs');await demandCoveragePostApi()})
+test('DEMAND-001 COVERAGE-001: a configured job carries its qualifications and rate into a reviewed gap pickup',async()=>{const {demandCoverageJobApi}=await import('./demand-coverage-journey.mjs');await demandCoverageJobApi()})
 test('DEMAND-001 COVERAGE-001: a manager previews and posts from the Demand screen',async()=>{const {demandCoverageBrowser}=await import('./demand-coverage-journey.mjs');await demandCoverageBrowser({postFromGap:true})})
 
 test('MAILOFF-001: with MAIL_PROVIDER=none email sign-in refuses plainly, nothing is sent and the owner signs in with a rer signin grant', async () => {

@@ -281,6 +281,35 @@ export async function demandCoveragePostApi(){
   assert.deepEqual(await h.state(),moved,'Replay still checks current cafe authority')
  }finally{await h.close()}
 }
+export async function demandCoverageJobApi(){
+ const h=await harness({now})
+ try{
+  const f=await fixture(h,{postExisting:false}),worker=f.people[2]
+  const job=await h.cmd('job.save',{name:'Counter',skills:['service'],certifications:[]})
+  const person=(await h.state()).staff.find(p=>p.id===worker.id)
+  await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'staff',active:true,site,position:'Cafe crew'})
+  await h.cmd('workforce.save',{staffId:worker.id,jobs:[job.id],skills:['service'],certifications:[],sites:[site],preferences:[],minHours:0,maxHours:40,classification:'hourly',rates:[{job:job.id,from:'2026-01-01',cents:2400}]})
+  const first=(await f.read()).postReview
+  assert.deepEqual([first.position,first.proposedShift.job,first.proposedShift.position,first.plannedReductionMinutes],['Counter',job.id,'',60])
+  await h.cmd('job.save',{...pin(job),name:'Counter',skills:[],certifications:[]})
+  const post=(v,status=200)=>h.cmd('demand.coverage.post',{site,date,hour:8,position:'Counter',digest:v.digest},f.manager.cookie,status)
+  const current=(await f.read()).postReview,before=await h.state()
+  assert.notEqual(current.digest,first.digest)
+  await post(first,409)
+  assert.deepEqual(await h.state(),before,'A changed job requires another review before posting')
+  const record=await post(current),offer=(await h.state()).openshifts.find(x=>x.id===record.openShift.id)
+  assert.deepEqual([offer.job,offer.label,offer.tiers[0].staffIds],[job.id,'Counter',[worker.id]])
+  assert.ok((await h.state(worker.cookie)).openshifts.some(x=>x.id===offer.id))
+  assert.ok(!(await h.state(f.people[3].cookie)).openshifts.some(x=>x.id===offer.id))
+  await h.cmd('openshift.request',pin(offer),f.people[3].cookie,409)
+  const pickup=await h.cmd('openshift.request',pin(offer),worker.cookie)
+  const {shift}=await h.cmd('openshift.approve',pin(pickup),f.manager.cookie)
+  assert.equal(shift.job,job.id)
+  assert.equal(shift.rateBasis.segments[0].cents,2400)
+  const tracked=(await f.read()).cases[0]
+  assert.deepEqual([tracked.status,tracked.approvedReductionMinutes,tracked.residualMinutes],['assigned',60,75])
+ }finally{await h.close()}
+}
 async function clearedDeficitBrowser(browser,width){
  const h=await harness({now}),context=await browser.newContext({viewport:{width,height:1000}})
  try{
