@@ -466,7 +466,7 @@
       "executable": false
     },
     "docs/UPGRADE.md": {
-      "sha256": "05d59dc9d90d751b38a5c9a003f20dc02950e4ea80fc183980b3bf6e56482f20",
+      "sha256": "8eb08107c9bba8d4e935acd21a3cdc329e69bea4052fd52405c43868ad99c466",
       "executable": false
     },
     "docs/WORKFORCE.md": {
@@ -650,7 +650,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "d05d353b11d93e51c7648ff37370a6ab9348e16fb293620b8b05d62a3865eed6",
+      "sha256": "c5a754933a5848d0f6f99abc5713e7f0fc1649e5c910fb3f54fed11e61bab4ef",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -962,7 +962,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "aded2bd7c311ffec5d78f5a24eda0d817ed1e382f32d13d02ca33903128c45f2",
+      "sha256": "da7a3a7ff3d07d93865b7c2ee4d7e0091bb87fccd682d30d0c0b36163b1643ae",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -4794,7 +4794,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "b738436aa2fc7077eae227cd217e27d8657dd98e28efddc91379a13245d41b7d",
+      "sha256": "f5fc8d141b49f8754ae8bce429332e4b07a7256c2c5680f5c315565e62a6ad24",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -5134,7 +5134,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "d85223bf7930f2c45b4cf3289a5320028b286da604bdab727d3f41a4ce31ef79",
+      "sha256": "c86545dd1c13ce8f49d3cbee3ef05dc42df1290effedfdccc982cb9c50cbf295",
       "executable": false
     },
     "tests/tipcredit-journey.mjs": {

@@ -33,6 +33,14 @@ rer dev just-every/run-lanyard
 
 The installer puts rer in your home folder, with its own Node if you have no Node 22 or later. If its last line puts rer on your PATH, run that line before the second command. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-lanyard` does both steps in one line. To start it again later, run `cd run-lanyard && rer dev`. RER installs pinned dependencies and Node 22.20.0, prepares local D1, and starts the app. First launch can take several minutes. Open the private `RER_OPEN` link printed in the terminal and confirm the owner at **Finish setup**. Keep that link private. `RER_READY` is the ordinary app address. A compatible second `rer dev` reuses the running app. If interrupted, run it again.
 
+If you already have a Git checkout, run `rer dev` from its root. The
+checkout selects the RER and pnpm versions pinned in `package.json`. If a
+tool download fails, put the exact version named in the error on your PATH
+and retry the same command. In a Linux container, use an init process such
+as Docker's `--init`. If setup reports that owned processes remain after
+SIGKILL and Tini is available, run `tini -s -- rer dev` from the checkout so
+exited helpers are reaped.
+
 For an installation with your own email, run `npx -y @runeditrun/rer install just-every/run-lanyard`, then `rer setup --owner-email you@example.com` and `rer dev` from the checkout. Development email is silently suppressed. Reopen the private `RER_OPEN` link to sign in locally. If another checkout occupies the saved port, choose an available one explicitly, for example `rer dev --port 8899`; RER intentionally refuses to drift to another port. Stop with `rer dev --stop` or Ctrl-C. Never expose the development server publicly.
 
 ## Owner guides

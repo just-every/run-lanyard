@@ -92,6 +92,11 @@ test('PUBLIC-001: the run site leads to installation and readable owner guides a
       assert.equal(await page.locator('article').isVisible(),true)
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'the generated catalogue fits the viewport')
       if(process.env.WORKFORCE_SCREENS){await page.locator('#public-mcp-catalogue').scrollIntoViewIfNeeded();await page.screenshot({path:join(process.env.WORKFORCE_SCREENS,`agents-${width}.png`)})}
+      await page.goto('http://127.0.0.1:'+server.address().port+'/docs/upgrade',{waitUntil:'networkidle'})
+      const commands=await page.locator('article pre code').allTextContents()
+      assert.ok(commands.some(block=>block.includes('git merge --no-commit --no-ff v0.1.5')))
+      assert.ok(commands.some(block=>block.includes('rer setup --answers exports/setup.json --non-interactive')))
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'upgrade commands fit the viewport')
       assert.deepEqual(errors,[])
       await context.close()
     }

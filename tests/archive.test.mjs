@@ -321,9 +321,11 @@ test('ARCHIVE-001: configured logbook reference and file survive a verified arch
   await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
   h=await harness({root:source})
   const identity={auth:h.auth,owner:h.owner}
-  await h.cmd('log.settings.save',{referenceLabel:'Inspection number'})
+  const settings=await h.cmd('log.settings.save',{referenceLabel:'Inspection number'})
   const fileText='Synthetic inspection record'
-  const entry=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Inspection filed',reference:'INS-276',attachments:[{name:'inspection.txt',type:'text/plain',data:btoa(fileText)}]})
+  const input={site:'',date:'2026-10-12',category:'incident',text:'Inspection filed',reference:'INS-276'}
+  const original=await h.cmd('log.save',{...input,attachments:[{name:'inspection.txt',type:'text/plain',data:btoa(fileText)}]})
+  const entry=await h.cmd('log.save',{...input,id:original.id,revision:original.revision,reference:'INS-277',text:'Inspection reference corrected'})
   await h.close();h=null
   const archive=join(temporary,'inspection.rer')
   await command(source,['export','--output',archive,'--no-queue'])
@@ -338,10 +340,12 @@ test('ARCHIVE-001: configured logbook reference and file survive a verified arch
   await command(restored,['import','--input',archive,'--yes','--no-queue'])
   h=await harness({root:restored,...identity})
   const owner=await h.signIn(h.auth.OWNER_EMAIL)
-  assert.equal((await h.state(owner)).logbookSettings[0].referenceLabel,'Inspection number')
-  assert.deepEqual((await h.send('/api/lanyard/logbook?reference=ins-276',undefined,owner)).value.map(r=>r.id),[entry.id])
+  assert.deepEqual((await h.state(owner)).logbookSettings,[settings])
+  assert.deepEqual((await h.send('/api/lanyard/logbook?reference=ins-277',undefined,owner)).value,[entry])
   const path='/api/lanyard/logbook/'+entry.id
-  assert.match((await h.send(path+'/export',undefined,owner)).text,/Inspection number: INS-276/)
+  const exported=(await h.send(path+'/export',undefined,owner)).text
+  assert.match(exported,/Inspection number: INS-277/)
+  assert.match(exported,/Earlier version 1[^\r\n]*\r\nInspection number: INS-276/)
   assert.equal((await h.send(path+'/files/'+entry.attachments[0].id,undefined,owner)).text,fileText)
  } finally {
   await h?.close()
