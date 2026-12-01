@@ -44,18 +44,19 @@ function extension(s:State,r:Row,at:string,end:string,breakMinutes:number) {
 
  const recorded=(clock.breaks??[]).filter((b:any)=>b.start<at).map((b:any)=>({...b,end:b.end&&b.end<at?b.end:at}))
  const plannedMeal=Math.min(elapsed(clock.start,r.end),Math.max(r.breakMinutes,mealMinutes(recorded,at)))
- const before=project(s,r.staffId,today,at,[],[],{id:clock.id,end:r.end,breakMinutes:plannedMeal})
- const after=project(s,r.staffId,today,at,[],[],{id:clock.id,end,breakMinutes:plannedMeal+breakMinutes})
+ const before=project(s,r.staffId,today,at,[],[r.id],{id:clock.id,end:r.end,breakMinutes:plannedMeal})
+ const after=project(s,r.staffId,today,at,[],[r.id],{id:clock.id,end,breakMinutes:plannedMeal+breakMinutes})
+ need('policy' in before&&'policy' in after,'Could not classify the live extension',409)
  const baseCents=rateBasis(s,r.staffId,{...r,start:r.end,end,minutes:addedMinutes}).costCents
  const premiumCents=before.premiumCents===null||after.premiumCents===null?null:after.premiumCents-before.premiumCents
  const quote={shiftId:r.id,revision:r.revision,name:person.name,job:s.jobs.find(j=>j.id===r.job)?.name??person.position??'',
   previousEnd:r.end,end,breakMinutes,addedMinutes,dayMinutes:after.days[today]??0,weekMinutes:after.projectedMinutes,
-  dailyOvertimeMinutes:(after.dailyOvertimeMinutes??0)-(before.dailyOvertimeMinutes??0),
-  weeklyOvertimeMinutes:(after.weeklyOvertimeMinutes??0)-(before.weeklyOvertimeMinutes??0),
-  consecutiveBasis:after.policy?.overtimeBasis==='consecutive hours and weekly'||before.policy?.overtimeBasis==='consecutive hours and weekly',
-  doubleMinutes:(after.doubleMinutes??0)-(before.doubleMinutes??0),baseCents,premiumCents,
+  dailyOvertimeMinutes:after.dailyOvertimeMinutes-before.dailyOvertimeMinutes,
+  weeklyOvertimeMinutes:after.weeklyOvertimeMinutes-before.weeklyOvertimeMinutes,
+  consecutiveBasis:after.policy.overtimeBasis==='consecutive hours and weekly'||before.policy.overtimeBasis==='consecutive hours and weekly',
+  doubleMinutes:after.doubleMinutes-before.doubleMinutes,baseCents,premiumCents,
   totalCents:baseCents===null||premiumCents===null?null:baseCents+premiumCents,
-  classificationIncomplete:after.policy?.classificationIncomplete||before.policy?.classificationIncomplete||false}
+  classificationIncomplete:after.policy.classificationIncomplete||before.policy.classificationIncomplete}
  return {change,quote}
 }
 

@@ -34,7 +34,7 @@ export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[
  const recorded:Row[]=[]
  // Recorded time: live timesheets (a pending correction replaces its source) and open punches up to `at`.
  for(const t of s.timesheets)if(t.staffId===staffId&&live(t)&&t.start<at&&!s.timesheets.some(x=>x.corrects===t.id&&live(x))){if(here(t.start)){actual+=t.minutes;count(t.start,t.minutes)}recorded.push(classificationRow(s,staffId,t))}
- for(const k of s.clocks)if(k.staffId===staffId&&k.status==='open'&&k.start<at){
+ for(const k of s.clocks)if(k.staffId===staffId&&k.status==='open'&&(k.start<at||(livePunch?.id===k.id&&k.start===at))){
   const proposed=livePunch?.id===k.id?livePunch:undefined
   const end=proposed?.end??provisional(s,k,at)?.end??at
   const m=Math.max(0,mins(k.start,end)-(proposed?.breakMinutes??0))

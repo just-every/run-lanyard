@@ -71,7 +71,14 @@ export async function shiftExtensions(h){
     assert.match(await tomasOption.innerText(),/Est\. added wages \$38\.00/)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
     assert.deepEqual(await shifts(manager.cookie),before,'preview has no publication effects')
-    if(width!==1440)continue
+    if(width===390){
+     await card.getByLabel('Extra unpaid break (min)').fill('30')
+     await card.getByRole('button',{name:'Compare extensions'}).click()
+     assert.match(await graceOption.innerText(),/30 added paid min · 8\.0 hrs today/)
+     assert.match(await graceOption.innerText(),/0 min daily overtime/)
+     assert.match(await tomasOption.innerText(),/Est\. added wages \$28\.50/)
+     continue
+    }
 
     const pinFor=async option=>Object.fromEntries(await option.locator('input').evaluateAll(inputs=>inputs.map(input=>
      [input.name,input.type==='hidden'&&['revision','breakMinutes'].includes(input.name)?Number(input.value):input.value])))
@@ -104,4 +111,7 @@ export async function shiftExtensions(h){
  assert.equal(own.shifts.find(x=>x.id===tomasShift.id).end,at('22:30'))
  assert.deepEqual(own.clocks.find(k=>k.id===tomasPunch.id),tomasPunch,'publication preserves the open punch and its shift link')
  assert.ok(own.schedulenotices.some(n=>n.kind==='change'&&n.assignment.end===at('22:30')))
+ const closed=await h.cmd('clock.out',{commandId:'tomas-end',capturedAt:at('22:30'),breakMinutes:0},tomas.cookie,200,
+  {'x-test-now':String(Date.parse(at('22:31')))})
+ assert.deepEqual([closed.clock.id,closed.clock.shiftId,closed.timesheet.minutes],[tomasPunch.id,tomasShift.id,360])
 }
