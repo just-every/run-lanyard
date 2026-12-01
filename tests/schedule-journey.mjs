@@ -6,6 +6,7 @@ import {chromium} from '@playwright/test'
 import {harness} from './harness.mjs'
 export async function scheduleJourney(){
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
+ let reportRequests
  try{
   const people=[]
   for(const [name,position,site,rate] of [['Alex','Counter','Harbor',20],['Ben','Kitchen','Harbor',24],['Casey','Counter','Market',22],['Dee','Kitchen','Market',26]]){
@@ -21,15 +22,45 @@ export async function scheduleJourney(){
    for(const p of people)await h.cmd('availability.save',{staffId:p.id,start:week+'T00:00:00Z',end:date(week,7)+'T23:00:00Z'})
    for(const site of ['Harbor','Market'])await h.cmd('forecast.save',{week,site,days:[100,100,100,100,100,100,100],budgetPercent:10})
    const context=await browser.newContext({viewport:{width,height:1000}});context.setDefaultTimeout(20000)
+   const inFlight=new Map()
+   context.on('request',request=>inFlight.set(request,{started:performance.now(),status:'pending'}))
+   context.on('response',response=>{
+    const entry=inFlight.get(response.request())
+    if(entry)entry.status=response.status()
+   })
+   context.on('requestfinished',request=>inFlight.delete(request))
+   context.on('requestfailed',request=>inFlight.delete(request))
+   reportRequests=()=>{
+    const failedAt=performance.now()
+    console.error(`SCHEDULE-001 (${width}px): ${inFlight.size} requests in flight`)
+    for(const [request,{started,status}] of inFlight){
+     console.error(`  ${request.method()} ${request.url()} ${status} ${Math.round(failedAt-started)}ms`)
+    }
+   }
    const [name,...value]=priya.cookie.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
    await context.route('**/*',async route=>{const path=new URL(route.request().url()).pathname
     if(path.startsWith('/fonts/')||path.startsWith('/brand/')||path.endsWith('.css')||path.endsWith('.js'))try{return await route.fulfill({body:await readFile(join(process.cwd(),'public',path.slice(1))),contentType:path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':path.endsWith('.svg')?'image/svg+xml':'font/woff2'})}catch{}
     await route.continue()
    })
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('SCHEDULE-001 page error:',e.message)})
-   const open=()=>page.goto(h.origin+`/app/schedule?week=${week}&site=all&view=draft`,{waitUntil:'networkidle'})
+   const scheduleUrl=h.origin+`/app/schedule?week=${week}&site=all&view=draft`
+   const open=()=>page.goto(scheduleUrl,{waitUntil:'load'})
    await open();const form=()=>page.locator('[data-roster-form]'),rows=()=>form().locator('.shift-input')
-   const submit=async(button,command)=>{const [response]=await Promise.all([page.waitForResponse(r=>r.url().includes('/app/action?name='+command)),page.waitForEvent('load'),button.click()]);assert.equal(response.status(),200);const html=await response.text();assert.equal(html.match(/<div class="notice error"[^>]*>(.*?)<\/div>/s)?.[1]??null,null,JSON.stringify({width,command,input:Object.fromEntries(new URLSearchParams(response.request().postData()))}));await page.waitForLoadState('networkidle');return new URLSearchParams(response.request().postData())}
+   const submit=async(button,command)=>{
+    const [response]=await Promise.all([
+     page.waitForResponse(response=>{
+      const url=new URL(response.url())
+      return response.request().method()==='POST'&&url.origin===h.origin&&url.pathname==='/app/action'&&url.searchParams.get('name')===command
+     }),
+     page.waitForEvent('load'),
+     button.click(),
+    ])
+    assert.equal(response.status(),200,`${command} response status`)
+    const input=new URLSearchParams(response.request().postData()),html=await response.text()
+    assert.equal(html.match(/<div class="notice error"[^>]*>(.*?)<\/div>/s)?.[1]??null,null,JSON.stringify({width,command,input:Object.fromEntries(input)}))
+    // The returned document is loaded. Its asynchronous live preview can finish independently.
+    return input
+   }
    const validSpans=async(stage)=>{const values=await rows().evaluateAll(rs=>rs.map(r=>Object.fromEntries(['staffId','start','end'].map(k=>[k,r.querySelector(`[data-shift="${k}"]`).value]))).filter(r=>r.staffId));for(const value of values)assert.ok(value.end>value.start&&value.start.slice(0,10)===value.end.slice(0,10),JSON.stringify({stage,width,value,values}))}
    const fill=async(row,who,day)=>{await row.locator('[data-shift=staffId]').selectOption(people[who].id);await row.locator('[data-shift=start]').fill(date(week,day)+'T08:00');await row.locator('[data-shift=end]').fill(date(week,day)+'T16:00');await row.locator('[data-shift=breakMinutes]').fill('30');await row.locator('[data-shift=label]').fill(who%2?'Kitchen':'Counter');await row.locator('[data-shift=site]').fill(who<2?'Harbor':'Market')}
    for(let i=0;i<8;i++){if(i){await form().locator('[data-add-shift]').click();assert.equal(await rows().count(),i+1,JSON.stringify(await page.evaluate(()=>({url:location.pathname,handler:!!document.querySelector('[data-add-shift]')?.onclick,status:document.querySelector('[data-editor-status]')?.textContent,board:document.querySelector('[data-editor-board]')?.textContent}))))}await fill(rows().nth(i),i%4,Math.floor(i/4))}
@@ -37,7 +68,25 @@ export async function scheduleJourney(){
    await submit(form().getByRole('button',{name:'Prepare draft',exact:true}),'roster.prepare')
    let state=await h.state(),draft=state.rosters.find(r=>r.week===week&&r.status==='draft');assert.ok(draft);const privateDraftIds=state.shifts.filter(x=>x.rosterId===draft.id&&x.status==='draft').map(x=>x.id)
    assert.equal((await h.state(people[0].cookie)).shifts.filter(x=>x.rosterId===draft.id).length,0,'draft never reaches employees')
-   await open();assert.ok(await page.locator('[data-saved-review]').isVisible());const initialReview=(await h.state()).scheduleReviews.find(r=>r.week===week),warnings=initialReview.warnings.filter(w=>w.kind==='budget');assert.ok(warnings.length);for(const warning of warnings)assert.ok((await page.locator('[data-saved-review]').innerText()).includes(warning.message))
+   // Reopening a saved draft must load its review even while the live preview is waiting.
+   const previewUrl=h.origin+'/api/lanyard/schedule/review'
+   const {promise:previewMayContinue,resolve:releasePreview}=Promise.withResolvers()
+   const holdPreview=async route=>{
+    if(route.request().frame().url()===scheduleUrl)await previewMayContinue
+    await route.continue()
+   }
+   await page.route(previewUrl,holdPreview)
+   try{
+    const [preview]=await Promise.all([
+     page.waitForRequest(request=>request.url()===previewUrl&&request.frame().url()===scheduleUrl),
+     open(),
+    ])
+    assert.equal(inFlight.get(preview)?.status,'pending','the reopened draft has a pending live preview')
+    assert.ok(await page.locator('[data-saved-review]').isVisible())
+   }finally{releasePreview()}
+   await page.getByRole('heading',{name:'Unsaved schedule review',exact:true}).waitFor()
+   await page.unroute(previewUrl,holdPreview)
+   const initialReview=(await h.state()).scheduleReviews.find(r=>r.week===week),warnings=initialReview.warnings.filter(w=>w.kind==='budget');assert.ok(warnings.length);for(const warning of warnings)assert.ok((await page.locator('[data-saved-review]').innerText()).includes(warning.message))
    // A real drag changes one day while preserving the span. Keyboard duration resizing is also available on mobile.
    const movedIndex=await rows().evaluateAll((rs,{id,week})=>rs.findIndex(r=>r.querySelector('[data-shift=staffId]').value===id&&r.querySelector('[data-shift=start]').value.slice(0,10)===week),{id:people[0].id,week});const movedRow=rows().nth(movedIndex),before=await movedRow.locator('[data-shift=start]').inputValue()
    await form().locator('[data-editor-view]').selectOption('week')
@@ -95,8 +144,12 @@ export async function scheduleJourney(){
    if(process.env.SCHEDULE_SCREENS){await page.screenshot({path:join(process.env.SCHEDULE_SCREENS,`employee-${width}.png`),fullPage:true});await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:join(process.env.SCHEDULE_SCREENS,`employee-viewport-${width}.png`)})}
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no viewport overflow')
    assert.deepEqual(errors,[]);await context.close()
+   reportRequests=undefined
   }
   console.log('SCHEDULE-001: service-week visual/keyboard/mobile editing, exact review, publication and private employee change views passed')
+ }catch(error){
+  reportRequests?.()
+  throw error
  }finally{await browser.close();await h.close()}
 }
 if(process.argv[1]===new URL(import.meta.url).pathname)await scheduleJourney()
