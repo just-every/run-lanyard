@@ -10,9 +10,9 @@ html.rer-themed .lanyard-app main{padding:16px 30px 32px;max-width:1600px;margin
 
 /* Top bar */
 .topbar{display:flex;align-items:center;gap:24px;min-height:68px;padding:10px 30px;border-bottom:1px solid var(--rule);background:var(--white);position:relative;z-index:10}
-html.rer-themed .lanyard-app .brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;flex:none;margin-right:auto}
-.brand img{width:50px;height:38px;display:block}
-.brand span{font:800 28px/1 var(--font-sans);letter-spacing:-.02em}
+html.rer-themed .lanyard-app .brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;flex:0 1 auto;min-width:0;max-width:296px;margin-right:auto}
+.brand img{width:50px;height:38px;display:block;flex:none}
+.brand span{font:800 28px/1.1 var(--font-sans);letter-spacing:-.02em;overflow-wrap:anywhere}
 .tabs{display:flex;align-items:stretch;gap:26px;align-self:stretch}
 html.rer-themed .lanyard-app .tabs a{position:relative;display:flex;align-items:center;color:var(--muted);text-decoration:none;font-size:16px;white-space:nowrap;padding:0 2px}
 html.rer-themed .lanyard-app .tabs a:hover{color:var(--ink)}
@@ -140,8 +140,9 @@ html.rer-themed .lanyard-app .banner form{margin:0}
  .pub-state{order:6;width:100%;text-align:right}
 }
 @media(max-width:760px){
- .topbar{display:grid;grid-template-columns:1fr auto;gap:10px 12px;padding:10px 16px 0}
- .brand span{font-size:24px}
+ .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding:10px 16px 0}
+ .brand{max-width:none}
+ .brand span{font-size:clamp(16px,5vw,24px);line-height:1.12}
  .brand img{width:42px;height:32px}
  .me{grid-column:2;grid-row:1}
  .site-pick{grid-column:1/-1;grid-row:2;font-size:15px}

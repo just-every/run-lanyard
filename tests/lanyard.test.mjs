@@ -784,7 +784,7 @@ test('SCHEDULE-006: after a week is published, a moved shift, an approved swap a
   // Alex's Monday, read by Alex and the manager: published, moved with its reason and previous time, acknowledged, carried into the latest revision.
   const monNow = (await current()).find(x => x.staffId === alex.id), mine = await history(monNow.id, alex.cookie)
   assert.deepEqual(mine.map(e => e.action), ['created', 'moved', 'acknowledged', 'republished'])
-  assert.deepEqual([mine[0].by, mine[0].reason, mine[1].by, mine[1].reason, mine[1].from.start, mine[1].start, mine[1].notice, mine[2].by], ['Priya', 'First schedule', 'Priya', 'Delivery moved to 10am', at(0, 16).replace('Z', '.000Z'), at(0, 17).replace('Z', '.000Z'), 'In Lanyard: available; not acknowledged', 'Alex'])
+  assert.deepEqual([mine[0].by, mine[0].reason, mine[1].by, mine[1].reason, mine[1].from.start, mine[1].start, mine[1].notice, mine[2].by], ['Priya', 'First schedule', 'Priya', 'Delivery moved to 10am', at(0, 16).replace('Z', '.000Z'), at(0, 17).replace('Z', '.000Z'), 'In Lanyard: available; not acknowledged; external delivery not recorded', 'Alex'])
   assert.deepEqual((await history(monNow.id, priya.cookie)).length, 4)
   // Tuesday: both people in the swap read it (Cy's consent is her acknowledgment); Alex, never on it, cannot.
   const tueNow = (await current()).find(x => x.start === at(1, 16).replace('Z', '.000Z'))
@@ -801,7 +801,7 @@ test('SCHEDULE-006: after a week is published, a moved shift, an approved swap a
   // The change log exports with reasons and notice states; employees cannot export it.
   const log = await h.send(`/api/lanyard/weeks/${week}/changes.csv`, undefined, priya.cookie)
   assert.match(log.text, /^at_utc,shift_line,action,employee,previous_employee,start_utc,end_utc,site,by,reason,notice\r\n/)
-  for (const row of [/,moved,Alex,Alex,.*,Ocean Beach,Priya,Delivery moved to 10am,In Lanyard: available; not acknowledged\r\n/, /,swapped,Cy,Ben,.*,Priya,,In Lanyard: available; not acknowledged/, /,canceled,,Cy,.*,Priya,Closed for a private event,In Lanyard: available; not acknowledged/, /,acknowledged,Alex,,.*,Alex,,\r\n/]) assert.match(log.text, row)
+  for (const row of [/,moved,Alex,Alex,.*,Ocean Beach,Priya,Delivery moved to 10am,In Lanyard: available; not acknowledged; external delivery not recorded\r\n/, /,swapped,Cy,Ben,.*,Priya,,In Lanyard: available; not acknowledged; external delivery not recorded/, /,canceled,,Cy,.*,Priya,Closed for a private event,In Lanyard: available; not acknowledged; external delivery not recorded/, /,acknowledged,Alex,,.*,Alex,,\r\n/]) assert.match(log.text, row)
   assert.equal((await h.send(`/api/lanyard/weeks/${week}/changes.csv`, undefined, alex.cookie)).status, 403)
   // The schedule shows the changes to the manager and to the employee.
   const page = (await h.send(`/app/schedule?week=${week}`, undefined, priya.cookie)).text
@@ -1814,7 +1814,8 @@ test('unused identity erasure removes personal values and fences recreation; use
 
 // The public state changes at owner claim, before the separate first-run review.
 test('PUBLIC-001: installed Lobby follows the durable owner claim before first-run confirmation while private product data stays session-protected', async () => {
-  const h = await harness({ unclaimed: true })
+  const brandName = 'Ashgrove Hospitality and Catering Group'
+  const h = await harness({ unclaimed: true, brandName })
   const sealed = async (cookie = '') => {
     assert.equal((await h.send('/api/lanyard/state', undefined, cookie)).status, 401)
     const app = await h.send('/app/schedule', undefined, cookie)
@@ -1841,6 +1842,11 @@ test('PUBLIC-001: installed Lobby follows the durable owner claim before first-r
     assert.equal(lobby.headers.get('x-rer-document'), 'lobby'); assert.match(lobby.text, /href="\/signin(\?login_hint=[^"]+)?"/)
     await sealed(); await sealed('rer_session=forged')
     assert.equal((await h.send('/api/lanyard/state', undefined, claimed.cookie)).status, 200)
+    const { status, text } = await h.send('/app/schedule', undefined, claimed.cookie)
+    const title = text.match(/<title>([^<]+)<\/title>/)?.[1].split(' · ').at(-1)
+    const wordmark = text.match(/class="brand"[^>]*><img[^>]*><span>([^<]+)<\/span>/)?.[1]
+    const navigation = text.match(/class="tabs" aria-label="([^"]+)"/)?.[1]
+    assert.deepEqual([status, wordmark, navigation, title], [200, brandName, brandName, brandName])
   } finally { await h.close() }
 })
 

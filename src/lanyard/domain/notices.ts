@@ -66,7 +66,7 @@ export async function reconcileNotices(c:Context,owner:Actor) {
  for(const [id,x] of desired) {
   const old=c.s.notices.find(r=>r.id===id)
   if(old?.status==='withdrawn')continue // A completed purpose never resurrects on replay.
-  const status=x.due<=c.now?'active':'pending'
+  const status=old?.shownAt||x.due<=c.now?'active':'pending'
   if(old&&old.status===status&&Object.entries(x).every(([k,v])=>canonical(old[k])===canonical(v)))continue
   const shownAt=old?.shownAt??(status==='active'?c.now:undefined)
   let pushVersion=old?.pushVersion
@@ -75,7 +75,7 @@ export async function reconcileNotices(c:Context,owner:Actor) {
    const settings=c.s.noticepreferences.find(r=>r.staffId===x.recipient),dueWall=wall(x.due,c.s.timezone).time
    // Only a newly due reminder can queue a push. One held for quiet hours
    // stays in the app when the quiet window ends or the settings change.
-   if(!inQuietHours(dueWall,settings)&&!inQuietHours(wall(c.now,c.s.timezone).time,settings)){
+   if(!inQuietHours(dueWall,settings)){
     pushVersion=c.s.version+1
     pushDueWall=dueWall
    }

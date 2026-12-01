@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 // ACA measurement reports and employer-recorded paid leave; filing stays with the filer.
 import {h,rows,person,manager,owner,form,field,hidden,exact,disclosure,card,status,empty,textarea,venue} from './shared'
 import {hours,dateKey} from './format'
@@ -40,7 +41,7 @@ function credits(s:any) {
 export function acaCard(s:any) {
  if(!manager(s))return ''
  const reports=rows(s,'acaReports')
- return card('ACA hours measurement',`<p class="note">Approved worked time plus employer-recorded paid leave are hours of service. Look-back full-time status uses a 30-hour weekly average over the whole measurement period; the separate monthly test is 130 service hours. Pending measurements show a projection from recorded service and remaining published shifts. Download the hours file for your payroll provider or Willow to prepare 1094-C and 1095-C filings. Lanyard does not send or file it.</p>${reports.length?reports.map(r=>report(r,venue(s))).join(''):empty('No ACA measurement plans defined.')}${owner(s)?planForm(s)+credits(s):''}`,'','aca')
+ return card('ACA hours measurement',`<p class="note">Approved worked time plus employer-recorded paid leave are hours of service. Look-back full-time status uses a 30-hour weekly average over the whole measurement period; the separate monthly test is 130 service hours. Pending measurements show a projection from recorded service and remaining published shifts. Download the hours file for your payroll provider or Willow to prepare 1094-C and 1095-C filings. ${h(branding.name)} does not send or file it.</p>${reports.length?reports.map(r=>report(r,venue(s))).join(''):empty('No ACA measurement plans defined.')}${owner(s)?planForm(s)+credits(s):''}`,'','aca')
 }
 
 export function acaWarnings(s:any) {

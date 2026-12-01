@@ -26,32 +26,47 @@ const cutoff=(at:string)=>new Date(Date.parse(at)-schedulePushTtl*1000).toISOStr
 type Candidate={notice_id:string;revision:number;kind:string;language:'en'|'es';device_id:string;operator_version:number;endpoint:string;p256dh:string;auth:string;expires:string|null}
 export type PushOutcome={state:'queued'|'attempted'|'accepted'|'failed';devices:number}
 
-// Return counts for an employee's own notices. Device identifiers and endpoints
-// stay in the delivery tables.
-export async function schedulePushOutcomes(db:D1Database,staffId:string,at:string){
- const rows=(await db.prepare(`WITH own AS (
-   SELECT id,data FROM l_records WHERE kind='schedulenotices' AND json_extract(data,'$.staffId')=?
-  )
-  SELECT n.id,sent.state,COUNT(*) devices FROM own n JOIN l_schedule_push_deliveries sent ON sent.notice_id=n.id
-  GROUP BY n.id,sent.state
-  UNION ALL
-  SELECT n.id,'queued',COUNT(*) FROM own n JOIN l_schedule_push_devices d ON d.staff_id=?
-  WHERE ${queued}
-  GROUP BY n.id
-  ORDER BY 2`).bind(staffId,staffId,cutoff(at),at).all<PushOutcome&{id:string}>()).results
+function groupOutcomes(rows:(PushOutcome&{id:string})[]){
  const outcomes:Record<string,PushOutcome[]>={}
  for(const {id,state,devices} of rows)(outcomes[id]??=[]).push({state,devices})
  return outcomes
 }
 
-export async function deliverSchedulePush(env:Bindings,at:string,reminderTimezone?:string){
+/** Match the history reader's existing scope without exposing device data. */
+export async function schedulePushHistory(db:D1Database,staffId:string|null){
+ const rows=(await db.prepare(`SELECT n.id,sent.state,COUNT(*) devices
+  FROM l_schedule_push_deliveries sent JOIN l_records n ON n.kind='schedulenotices' AND n.id=sent.notice_id
+  WHERE (? IS NULL OR json_extract(n.data,'$.staffId')=?)
+  GROUP BY n.id,sent.state ORDER BY sent.state`).bind(staffId,staffId).all<PushOutcome&{id:string}>()).results
+ return groupOutcomes(rows)
+}
+
+// Return counts for an employee's own notices. Device identifiers and endpoints
+// stay in the delivery tables.
+export async function schedulePushOutcomes(db:D1Database,staffId:string,at:string){
+ const rows=(await db.prepare(`WITH own AS (
+   SELECT kind,id,data FROM l_records WHERE
+    (kind='schedulenotices' AND json_extract(data,'$.staffId')=?) OR
+    (kind='notices' AND json_extract(data,'$.recipient')=? AND json_extract(data,'$.kind')='acknowledgment'
+     AND json_extract(data,'$.employee')=1 AND json_extract(data,'$.escalation')=0)
+  )
+  SELECT n.id,sent.state,COUNT(*) devices FROM own n JOIN l_schedule_push_deliveries sent ON sent.notice_id=n.id
+  GROUP BY n.id,sent.state
+  UNION ALL
+  SELECT n.id,'queued',COUNT(*) FROM own n JOIN l_schedule_push_devices d ON d.staff_id=?
+  WHERE n.kind='schedulenotices' AND ${queued}
+  GROUP BY n.id
+  ORDER BY 2`).bind(staffId,staffId,staffId,cutoff(at),at).all<PushOutcome&{id:string}>()).results
+ return groupOutcomes(rows)
+}
+
+export async function deliverSchedulePush(env:Bindings,at:string,reminder?:{timezone:string;now:()=>number}){
  const {DB}=env
- const reminder=reminderTimezone!==undefined
  const source=reminder
   ?"n.kind='notices' AND json_extract(n.data,'$.recipient')=d.staff_id"
   :"n.kind='schedulenotices' AND json_extract(n.data,'$.staffId')=d.staff_id"
  const pending=reminder?queuedReminder:queued
- const bounds=reminder?[at,at,wall(at,reminderTimezone).time]:[cutoff(at),at]
+ const bounds=(time:string)=>reminder?[time,time,wall(time,reminder.timezone).time]:[cutoff(time),time]
  const candidates=(await DB.prepare(`SELECT n.id notice_id,n.revision,json_extract(n.data,'$.kind') kind,d.id device_id,d.operator_version,d.endpoint,d.p256dh,d.auth,
    CASE WHEN json_extract(lang.data,'$.language')='es' THEN 'es' ELSE 'en' END language,
    json_extract(n.data,'$.expires') expires
@@ -59,21 +74,24 @@ export async function deliverSchedulePush(env:Bindings,at:string,reminderTimezon
    JOIN l_records n ON ${source}
    LEFT JOIN l_records lang ON lang.kind='clocklanguages' AND json_extract(lang.data,'$.staffId')=d.staff_id
    WHERE ${pending}
-   ORDER BY COALESCE(json_extract(n.data,'$.due'),json_extract(n.data,'$.createdAt')),n.id,d.id LIMIT ?`).bind(...bounds,batchSize).all<Candidate>()).results
+   ORDER BY COALESCE(json_extract(n.data,'$.due'),json_extract(n.data,'$.createdAt')),n.id,d.id LIMIT ?`).bind(...bounds(at),batchSize).all<Candidate>()).results
  if(!candidates.length)return
  const vapid=await schedulePushKey(env)
  if(!vapid)throw Error('Schedule push key unavailable')
  for(const n of candidates){
-  const ttl=n.expires?Math.min(schedulePushTtl,Math.floor((Date.parse(n.expires)-Date.parse(at))/1000)):schedulePushTtl
+  const preparing=reminder?reminder.now():Date.parse(at)
+  const ttl=n.expires?Math.min(schedulePushTtl,Math.floor((Date.parse(n.expires)-preparing)/1000)):schedulePushTtl
+  if(ttl<=0)continue
   const message={data:JSON.stringify(schedulePushMessage(n.notice_id,n.kind,n.language)),options:{ttl}}
   const subscription={endpoint:n.endpoint,expirationTime:null,keys:{p256dh:n.p256dh,auth:n.auth}}
   const payload=await buildPushPayload(message,subscription,vapid).catch(()=>null)
   // Claim before crossing the provider boundary. A timeout can mean the
   // provider accepted it, so replay never sends a second request for this pair.
+  const dispatch=reminder?new Date(reminder.now()).toISOString():at
   const claim=await DB.prepare(`INSERT INTO l_schedule_push_deliveries(notice_id,device_id,state,attempted_at)
    SELECT n.id,d.id,'attempted',? FROM l_schedule_push_devices d JOIN l_records n ON ${source}
    WHERE d.id=? AND d.operator_version=? AND n.id=? AND n.revision=? AND ${pending}
-   ON CONFLICT DO NOTHING`).bind(at,n.device_id,n.operator_version,n.notice_id,n.revision,...bounds).run()
+   ON CONFLICT DO NOTHING`).bind(dispatch,n.device_id,n.operator_version,n.notice_id,n.revision,...bounds(dispatch)).run()
   if(!claim.meta.changes)continue
   const result=await send(n.endpoint,payload)
   const update=DB.prepare('UPDATE l_schedule_push_deliveries SET state=? WHERE notice_id=? AND device_id=?')

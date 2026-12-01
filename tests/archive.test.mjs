@@ -46,6 +46,7 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
       p256dh:createECDH('prime256v1').generateKeys().toString('base64url'),auth:randomBytes(16).toString('base64url'),consent:'yes'}
     const originalPushKey=await h.cmd('schedule.push.prepare',{},alex.cookie)
     await h.cmd('schedule.push.subscribe',pushDevice,alex.cookie)
+    const quietHours=await h.cmd('notice.quiet.save',{quietStart:'22:00',quietEnd:'06:00'},alex.cookie)
     await h.cmd('availability.save',{staffId:alex.id,start:'2026-10-12T07:00:00Z',end:'2026-10-19T07:00:00Z'})
     const week=await h.cmd('roster.prepare',{week:'2026-10-12',shifts:[{...work(alex.id),label:'Morning service'}]});await h.cmd('roster.publish',{id:week.id,revision:week.revision})
     const dispatched=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(),cron:'*/15 * * * *'})
@@ -168,6 +169,7 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal(restoredCalendar.status,200);assert.equal(restoredCalendar.text,calendarBefore.text,'retained event identities, instants and sequences survive restore under new authority')
     const restoredPush=await h.state(restoredAlex)
     assert.deepEqual(restoredPush.schedulenotices.find(n=>n.id===pushNotice.id),pushNotice)
+    assert.deepEqual(restoredPush.noticepreferences,[quietHours])
     assert.equal(restoredPush.schedulePushOutcomes,undefined)
     assert.deepEqual(await h.cmd('schedule.push.status',{endpoint:pushDevice.endpoint},restoredAlex),{active:false})
     const restoredPushKey=await h.cmd('schedule.push.prepare',{},restoredAlex)

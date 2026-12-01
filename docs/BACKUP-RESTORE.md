@@ -27,7 +27,7 @@ rer dev
 
 Use the archived owner's email during setup. Import refuses a populated destination and rejects damaged archives. Do not reset a working installation merely to try a restore; use a separate fresh checkout.
 
-The archive includes owner and staff identities, schedules, schedule notices and acknowledgments, hours, payroll files, import originals and journals. Sessions, sign-in links, agent keys, credentials, browser push subscriptions and attempt history, and the development outbox do not travel. Re-enter private configuration, sign in again and create new agent credentials if needed. Employees can enable browser notifications again from their Schedule inbox on each device.
+The archive includes owner and staff identities, schedules, schedule notices and acknowledgments, reminder quiet hours, hours, payroll files, import originals and journals. Sessions, sign-in links, agent keys, credentials, browser push subscriptions and attempt history, and the development outbox do not travel. Re-enter private configuration, sign in again and create new agent credentials if needed. Employees can enable browser notifications again from their Schedule inbox on each device.
 
 ## Check the restored installation
 

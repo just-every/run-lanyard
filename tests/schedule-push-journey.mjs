@@ -45,10 +45,10 @@ async function receive(request,recipient){
 }
 
 export async function confirmationReminderPushJourney(){
- const devices=['eligible','opted-out','quiet','confirmed'].map(device)
+ const devices=['eligible','opted-out','quiet','confirmed','delayed'].map(device)
  const byEndpoint=new Map(devices.map(d=>[d.input.endpoint,d]))
  const attempts=[],providerErrors=[]
- const published='2026-11-02T07:55:00Z',due='2026-11-02T08:00:00Z',start='2026-11-02T18:00:00Z'
+ const published='2026-11-02T07:55:00Z',due='2026-11-02T08:00:00Z',start='2026-11-09T18:00:00Z',end='2026-11-09T22:00:00Z'
  const time=at=>({'x-test-now':String(Date.parse(at))})
  const h=await harness({now:published,auth:{INSTALLATION_KEY:randomBytes(32).toString('hex')},pushOutbound:async request=>{
   try{
@@ -62,13 +62,13 @@ export async function confirmationReminderPushJourney(){
   await h.cmd('settings.save',{timezone:'America/Los_Angeles'})
   await h.cmd('noticerule.save',{site:'',ackMinutes:5})
   const people=[]
-  for(const [i,name] of ['Eligible','Optedout','Quiet','Confirmed'].entries()){
+  for(const [i,name] of ['Eligible','Optedout','Quiet','Confirmed','Delayed'].entries()){
    const person=await h.person(name)
    people.push(person)
    await h.cmd('schedule.push.subscribe',devices[i].input,person.cookie)
-   await h.cmd('availability.save',{staffId:person.id,start,end:'2026-11-02T22:00:00Z'})
+   await h.cmd('availability.save',{staffId:person.id,start,end})
   }
-  const [eligible,optedOut,quiet,confirmed]=people
+  const [eligible,optedOut,quiet,confirmed,delayed]=people
   const quietHours={quietStart:'22:00',quietEnd:'06:00'}
   await h.cmd('notice.quiet.save',quietHours,'',401)
   await h.cmd('notice.quiet.save',{...quietHours,staffId:eligible.id},quiet.cookie,400)
@@ -82,11 +82,12 @@ export async function confirmationReminderPushJourney(){
   assert.match(settingsHtml,/Quiet hours for confirmation reminders/)
   assert.match(settingsHtml,/name="quietStart" type="time" value="22:00"/)
   assert.match(settingsHtml,/name="quietEnd" type="time" value="06:00"/)
+  await h.cmd('notice.quiet.save',{quietStart:'00:30',quietEnd:'06:00'},delayed.cookie)
   assert.deepEqual((await h.state(eligible.cookie)).noticepreferences,[])
-  const shift={start,end:'2026-11-02T22:00:00Z',breakMinutes:0,label:'Private assignment label'}
-  const draft=await h.cmd('roster.prepare',{week:'2026-11-02',shifts:people.map(p=>({...shift,staffId:p.id}))})
-  const tick=async at=>{
-   const result=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(at),cron:'*/15 * * * *'})
+  const shift={start,end,breakMinutes:0,label:'Private assignment label'}
+  const draft=await h.cmd('roster.prepare',{week:'2026-11-09',shifts:people.map(p=>({...shift,staffId:p.id}))})
+  const tick=async (at,lag=0)=>{
+   const result=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(at),cron:lag?`test-lag:${lag}`:'*/15 * * * *'})
    assert.equal(result.outcome,'ok')
   }
   const reminderLink='/app/schedule#reminder-inbox'
@@ -101,7 +102,7 @@ export async function confirmationReminderPushJourney(){
   await h.cmd('roster.publish',pin(draft))
   await tick(published)
   assert.deepEqual(providerErrors,[])
-  assert.equal(attempts.length,4,'publication pushes are distinct from timed reminders')
+  assert.equal(attempts.length,5,'publication pushes are distinct from timed reminders')
   await h.cmd('schedule.push.unsubscribe',{endpoint:devices[1].input.endpoint},optedOut.cookie)
   const confirmedShift=(await h.state(confirmed.cookie)).shifts[0]
   await h.cmd('shift.confirm',pin(confirmedShift),confirmed.cookie)
@@ -109,14 +110,14 @@ export async function confirmationReminderPushJourney(){
   assert.deepEqual(pushedReminders(),[])
   assert.deepEqual(await reminders(eligible,'2026-11-02T07:59:59Z'),[])
 
-  await tick(due)
+  await tick(due,30*60*1000)
   assert.deepEqual(providerErrors,[])
   assert.equal(pushedReminders().length,1)
   const [delivery]=pushedReminders(),[reminder]=await reminders(eligible,due)
   assert.equal(delivery.recipient,devices[0])
-  assert.equal(delivery.ttl,(Date.parse(start)-Date.parse(due))/1000)
+  assert.equal(delivery.ttl,86400)
   assert.deepEqual(delivery.message,{id:reminder.id,title:'Confirm your current shift',body:'Open Lanyard to review and confirm your shift.',lang:'en',href:reminderLink})
-  for(const person of [eligible,optedOut,quiet]){
+  for(const person of [eligible,optedOut,quiet,delayed]){
    assert.equal((await reminders(person,due)).length,1)
    const page=await h.send('/app/schedule',undefined,person.cookie,time(due))
    assert.match(page.text,/<strong>Confirm your current shift<\/strong>/)
@@ -124,18 +125,32 @@ export async function confirmationReminderPushJourney(){
   assert.deepEqual(await reminders(confirmed,due),[])
   const current=(await h.send('/api/lanyard/state',undefined,eligible.cookie,time(due))).value.shifts[0]
   assert.equal(current.confirmedAt,undefined,'a provider acceptance cannot confirm a shift')
+  const inboxHtml=(await h.send('/app/schedule',undefined,eligible.cookie,time(due))).text
+  const reminderHtml=inboxHtml.slice(inboxHtml.indexOf('id="reminder-inbox"'),inboxHtml.indexOf('</section>',inboxHtml.indexOf('id="reminder-inbox"')))
+  assert.match(reminderHtml,/Browser push accepted by provider \(1\)/)
+  assert.match(reminderHtml,/name=shift.confirm/)
+  assert.ok(reminderHtml.includes(current.id),'the reminder offers confirmation for the assigned shift on another week')
+  assert.equal((await h.state(optedOut.cookie)).schedulePushOutcomes[reminder.id],undefined)
 
-  await tick(due)
+  const stillQuiet='2026-11-02T08:30:00Z'
+  await tick(stillQuiet)
   await h.restart()
-  await Promise.all([tick(due),tick(due)])
+  await tick('2026-11-02T07:59:59Z')
+  await Promise.all([tick(stillQuiet),tick(stillQuiet)])
+  assert.equal(pushedReminders().length,1,'overlapping ticks respect the live quiet window')
   const afterQuiet='2026-11-02T14:00:00Z'
   await tick(afterQuiet)
   assert.equal((await reminders(quiet,afterQuiet)).length,1,'quiet hours leave a durable in-app reminder')
-  await h.cmd('shift.confirm',pin(current),eligible.cookie,200,time(afterQuiet))
+  const submitted=await h.mf.dispatchFetch(h.origin+'/app/action?name=shift.confirm&returnTo=%2Fapp%2Fschedule',{
+   method:'POST',headers:{origin:h.origin,cookie:eligible.cookie,...time(afterQuiet),'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams(pin(current)),
+  })
+  assert.equal(submitted.status,200)
   await tick(afterQuiet)
   assert.deepEqual(await reminders(eligible,afterQuiet),[])
   assert.deepEqual(providerErrors,[])
-  assert.equal(pushedReminders().length,1,'replay, restart and the end of quiet hours do not resend')
+  assert.deepEqual(pushedReminders().map(x=>x.recipient),[devices[0],devices[4]],
+   'a reminder due in quiet hours stays in the app; a late tick may deliver an otherwise eligible reminder after quiet hours')
  }finally{await h.close()}
 }
 
@@ -153,6 +168,9 @@ export async function schedulePushJourney(){
   await h.finishSetup()
   await h.cmd('settings.save',{timezone:'UTC'})
   const alex=await h.person('Pushalex'),ben=await h.person('Pushben'),cy=await h.person('Pushcy')
+  const otherManager=await h.person('Othermanager','manager')
+  await h.cmd('staff.save',{...pin(otherManager),name:otherManager.name,email:otherManager.email,
+   payrollId:otherManager.payrollId,role:'manager',active:true,site:'Other cafe'})
   await h.cmd('clocklanguage.save',{language:'es'},ben.cookie)
   const subscribe=(d,person)=>h.cmd('schedule.push.subscribe',d.input,person.cookie)
   const status=(d,person)=>h.cmd('schedule.push.status',{endpoint:d.input.endpoint},person.cookie)
@@ -241,6 +259,15 @@ export async function schedulePushJourney(){
   assert.equal(delivered.schedulePushOutcomes[spanishNotice.id],undefined)
   assert.equal(notice.actionable,true)
   assert.equal(notice.acknowledgedAt,null)
+  const assigned=delivered.shifts.find(x=>x.staffId===alex.id&&x.status==='published')
+  const historyPath=`/api/lanyard/shifts/${assigned.id}/history`
+  const history=await h.send(historyPath,undefined,alex.cookie)
+  assert.match(history.value.events[0].notice,/not acknowledged; browser push accepted by provider \(2\); browser push failed \(1\)/)
+  assert.equal((await h.send(historyPath,undefined,ben.cookie)).status,404)
+  const otherHistory=await h.send(historyPath,undefined,otherManager.cookie)
+  assert.equal(otherHistory.value.events[0].notice,'In Lanyard: available; not acknowledged')
+  const csv=await h.send('/api/lanyard/weeks/2026-11-02/changes.csv',undefined,h.owner)
+  assert.match(csv.text,/,Pushalex,.*browser push accepted by provider \(2\); browser push failed \(1\)/)
   const phoneMessage=attempts.find(a=>a.device===phone).message
   assert.equal(phoneMessage.id,notice.id)
   const serviceWorker=context.serviceWorkers().find(w=>w.url()===h.origin+worker)
@@ -274,9 +301,10 @@ export async function schedulePushJourney(){
   assert.equal(clickDestination,h.origin+inbox)
   const inboxPage=await context.newPage()
   await inboxPage.goto(clickDestination)
-  await expect(inboxPage.getByText('Browser push accepted by provider (2)')).toBeVisible()
-  await expect(inboxPage.getByText('Browser push failed (1)')).toBeVisible()
-  await inboxPage.locator('#schedule-inbox').getByRole('button',{name:'Acknowledge notice',exact:true}).click()
+  const scheduleInbox=inboxPage.locator('#schedule-inbox')
+  await expect(scheduleInbox.getByText('Browser push accepted by provider (2)',{exact:true})).toBeVisible()
+  await expect(scheduleInbox.getByText('Browser push failed (1)',{exact:true})).toBeVisible()
+  await scheduleInbox.getByRole('button',{name:'Acknowledge notice',exact:true}).click()
   assert.ok((await h.state(alex.cookie)).schedulenotices[0].acknowledgedAt)
   await h.cmd('schedule.notice.acknowledge',pin(notice),ben.cookie,404)
   const alexShift=(await h.state()).shifts.find(x=>x.staffId===alex.id&&x.status==='published')

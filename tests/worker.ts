@@ -5,7 +5,10 @@ import { installedHomeResponse } from '../src/installed-home'
 import { lanyardResponse } from '../src/lanyard/http'
 import { agentResponse } from '../src/lanyard/agent-door/index.ts'
 import { staticAssetResponse } from '../src/base/static-assets'
-export default { scheduled: (controller:ScheduledController,env:Bindings)=>lanyardScheduled(controller,env,controller.scheduledTime), async fetch(request: Request, env: Bindings, execution:ExecutionContext) {
+export default { scheduled: (controller:ScheduledController,env:Bindings)=>{
+  const lag=Number(controller.cron.match(/^test-lag:(\d+)$/)?.[1]??0)
+  return lanyardScheduled(controller,env,controller.scheduledTime+lag)
+}, async fetch(request: Request, env: Bindings, execution:ExecutionContext) {
   // Test clock edge only: exercise the production credential expiry without database edits.
   const realDate=Date, now=Date.now, testTime=request.headers.get('x-test-now')
   if(testTime!==null){

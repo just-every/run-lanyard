@@ -74,6 +74,7 @@ import {breaks} from './breaks'
 import {overtime,project,cost,alertsFor,upcoming} from './overtime'
 import {weekOf} from './openshifts'
 import {history,shiftHistory,compare,changeLog,recentChanges} from './history'
+import {schedulePushHistory} from '../schedule-push'
 import {questions,injuriesFor} from './questions'
 import {attendance,board} from './attendance'
 import {offerRules,accessToHours} from './offerorder'
@@ -352,7 +353,11 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  // CLOCK-006: injury answers and their follow-ups only for the employee, the owner and that cafe's managers.
  result.injuries=injuriesFor(s,a)
  // SCHEDULE-006: shift history from last week on (managers every line; an employee the lines they were assigned).
- if(!agent){const now=new Date().toISOString();result.shiftChanges=recentChanges(s,a,new Date(Date.parse(weekOf(s,now)+'T00:00:00Z')-7*86400000).toISOString().slice(0,10))}
+ if(!agent){
+  const now=new Date().toISOString(),since=new Date(Date.parse(weekOf(s,now)+'T00:00:00Z')-7*86400000).toISOString().slice(0,10)
+  const push=s.schedulenotices.length?await schedulePushHistory(db,manages?null:a.staffId??''):{}
+  result.shiftChanges=recentChanges(s,a,since,push)
+ }
  // MOBILE-002 uses the same retained work-cafe boundary for desktop and phone review.
  if(a.role==='manager'){
   const home=s.staff.find(p=>p.id===a.staffId)?.site??''
@@ -423,7 +428,9 @@ export async function attendanceBoard(db:D1Database,identity:Actor,asOf:string,s
 /** SCHEDULE-006 reads: one shift's history, two week revisions compared, and the week's change log CSV. */
 export async function scheduleHistory(db:D1Database,identity:Actor,kind:'shift'|'compare'|'log',id:string,from='',to='') {
  const a=await live(db,identity);need(a.role!=='agent','Not found',404);const s=await load(db),f=fresh(a,s)
- return kind==='shift'?shiftHistory(s,f,id):kind==='compare'?compare(s,f,id,from,to):changeLog(s,f,id)
+ if(kind==='compare')return compare(s,f,id,from,to)
+ const push=await schedulePushHistory(db,f.role==='staff'?f.staffId??'':null)
+ return kind==='shift'?shiftHistory(s,f,id,push):changeLog(s,f,id,push)
 }
 /** JOURNAL-001: a note's attachment, for a reader who may read the note. */
 export async function noteAttachment(db:D1Database,identity:Actor,noteId:string,fileId:string) {

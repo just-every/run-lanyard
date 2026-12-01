@@ -19,6 +19,7 @@ export async function lanyardScheduled(controller:Pick<ScheduledController,'sche
   await commit(c,before,'notice.tick',id,await sha(id),{processedAt:c.now})
  }
  // A delayed tick must still respect quiet hours and expiry at dispatch time.
- const deliveryAt=new Date(Math.max(controller.scheduledTime,deliveryTime??Date.now())).toISOString()
- await Promise.all([deliverReports(env,c.now),deliverSchedulePush(env,c.now),deliverSchedulePush(env,deliveryAt,s.timezone)])
+ const now=()=>Math.max(controller.scheduledTime,deliveryTime??Date.now())
+ const deliveryAt=new Date(now()).toISOString()
+ await Promise.all([deliverReports(env,c.now),deliverSchedulePush(env,c.now),deliverSchedulePush(env,deliveryAt,{timezone:s.timezone,now})])
 }
