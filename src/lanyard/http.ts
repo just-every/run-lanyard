@@ -343,11 +343,11 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
     const message = status < 500 ? (error as Error).message : 'Could not save this change. Refresh and try again.'
     if (path === '/app/action' && who && !auditOnly) {
       if(url.searchParams.get('name')==='cost.overrun.review'){
-        const view=await state(request,env,who),q=new URL(back,url.origin).searchParams
+        const view:any=await state(request,env,who),target=new URL(back,url.origin),q=target.searchParams
         let cost
-        if(['owner','manager'].includes(view.actor.role)&&new URL(back,url.origin).pathname==='/app/schedule'&&q.get('site')!=='all'){
+        if(['owner','manager'].includes(view.actor.role)&&target.pathname==='/app/schedule'&&q.get('site')!=='all'){
           const w=weekModel(view,Date.now(),q,true)
-          const site=who.role==='manager'?view.staff.find((p:any)=>p.id===who?.staffId)?.site??'':w.site
+          const site=who.role==='manager'?view.staff.find((p:any)=>p.id===view.actor.staffId)?.site??'':w.site
           cost=await laborCostReport(await load(env.DB),who,w.week,site,new Date().toISOString(),w.view==='draft')
         }
         const page=await renderApp(view,back,{error:message,result:{cost}})

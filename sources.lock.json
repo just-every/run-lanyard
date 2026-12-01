@@ -1630,11 +1630,11 @@
       "executable": false
     },
     "src/lanyard/domain/labor-cost-facts.ts": {
-      "sha256": "384f886a208f3adba46b26e239bf393d4df5c698cd2d5c9fb197c0f9a3007fa2",
+      "sha256": "13f19a845da7ee505640c571af83b310e8eb3572199ade8c14d730744b49a2fd",
       "executable": false
     },
     "src/lanyard/domain/labor-cost.ts": {
-      "sha256": "1cb25d41df4d1e409cc4e34e577e40dd45271bf37d2b91590a7b33879c0c6ea8",
+      "sha256": "cd7dd07c18292df6bdfbdcea1a5f0ccd0f2fb9ec1d6ff0825aca422694f39cfc",
       "executable": false
     },
     "src/lanyard/domain/labor-nonwork.ts": {
@@ -1982,7 +1982,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "44f1dc51ff83267fb9d2d5d09b9a687a96ea4d39c802a961c852785810269e98",
+      "sha256": "d25eb549992abe0e36f2dbef30b57ef6c62fc72f95f35f42338ba0c089db226a",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -2198,7 +2198,7 @@
       "executable": false
     },
     "src/lanyard/ui/labor-cost.ts": {
-      "sha256": "6abbd6092101ed2587b585f0a1b086e72158d0a674dc1921950f88669a9cb753",
+      "sha256": "9effb23cce41287de03787bd20d2a083020c932b74398e26683e61184cf9f108",
       "executable": false
     },
     "src/lanyard/ui/language.ts": {

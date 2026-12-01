@@ -7,11 +7,8 @@ type CostReport=Awaited<ReturnType<typeof laborCostReport>>
 
 function overrunReviews(r:CostReport,back:string,tz:string) {
  if(!r.overruns.length&&!r.previousOverrunReviews.length)return ''
- type Cap=Pick<CostReport['overruns'][number],'job'|'date'|'capCents'|'workedCents'>
- const heading=(item:Cap)=>{
-  const job=r.jobs.find(j=>j.job===item.job)?.name??'No assigned job'
-  return item.date?`${job} · Daily cap · ${item.date}`:`${job} · Weekly cap`
- }
+ type Cap=Pick<CostReport['overruns'][number],'jobName'|'date'|'capCents'|'workedCents'>
+ const heading=(item:Cap)=>item.date?`${item.jobName} · Daily cap · ${item.date}`:`${item.jobName} · Weekly cap`
  const cost=(item:Cap)=>`<p>Worked ${h(money(item.workedCents))} · Cap ${h(money(item.capCents))} · ${h(money(item.workedCents-item.capCents))} over cap</p>`
  const receipt=(review:CostReport['previousOverrunReviews'][number])=>`<p>Reviewed by ${h(review.reviewedByName)} on ${moment(review.reviewedAt,tz)}.</p><p>${h(review.reason)}</p>`
  const current=r.overruns.map(item=>`<li><h4>${h(heading(item))}</h4>${cost(item)}${item.review?receipt(item.review):`<p class="warning"><strong>Needs review</strong></p>${form('cost.overrun.review',back,hidden('week',r.week)+hidden('site',r.site)+hidden('basis',item.basis)+field('reason','Review reason','','text','required maxlength="300"'),'Record review','','secondary')}`}</li>`)

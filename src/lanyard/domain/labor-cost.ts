@@ -53,7 +53,7 @@ function costScope(s:State,a:Actor,week:string,site:string) {
  date(week,'week');need(new Date(week+'T00:00:00Z').getUTCDay()===1,'Week must start on Monday')
 }
 
-type Overrun={week:string;site:string;job:string;date:string|null;capCents:number;workedCents:number;minutes:number;basis:string;staffIds:string[]}
+type Overrun={week:string;site:string;job:string;jobName:string;date:string|null;capCents:number;workedCents:number;minutes:number;basis:string;staffIds:string[]}
 type OverrunReview=Overrun&{id:string;revision:number;reviewedBy:string;reviewedByName:string;reviewedAt:string;reason:string}
 type JobCap={job:string;weeklyCents:number;days:(number|null)[]}
 
@@ -66,6 +66,7 @@ async function workedOverruns(s:State,a:Actor,week:string,site:string,asOf:strin
  const burden=burdenOf(forecast)
  return (await Promise.all(caps.flatMap(cap=>{
   const jobFacts=facts.filter(f=>f.job===cap.job)
+  const jobName=s.jobs.find(j=>j.id===cap.job)?.name??'No assigned job'
   const periods=[{date:null,capCents:cap.weeklyCents},...cap.days.map((capCents,i)=>({date:dayAfter(week,i),capCents}))]
   return periods.map(async period=>{
    if(period.capCents===null)return
@@ -76,7 +77,7 @@ async function workedOverruns(s:State,a:Actor,week:string,site:string,asOf:strin
    const overrun={week,site,job:cap.job,date:period.date,capCents:period.capCents,workedCents:totalCents,minutes}
    const staffIds=[...new Set(sources.map(f=>f.staffId))]
    const revisions=[...new Set(sources.map(f=>canonical([f.sourceId,f.revision])))].sort()
-   return {...overrun,staffIds,basis:await sha(canonical({overrun,revisions}))} satisfies Overrun
+   return {...overrun,jobName,staffIds,basis:await sha(canonical({overrun,revisions}))} satisfies Overrun
   })
  }))).filter((item):item is Overrun=>item!==undefined)
 }

@@ -25,7 +25,7 @@ export function workedRows(s:State,asOf:string,approved=false,completedOnly=fals
 export function costRow(s:State,t:Row):Row {
  const source=t.corrects?s.timesheets.find(x=>x.id===t.corrects):undefined
  // Unapproved clock-outs still carry their assigned job through the matched shift.
- const clock=t.job===undefined&&t.clockId?s.clocks.find(k=>k.id===t.clockId):undefined
+ const clock=t.job==null&&t.clockId?s.clocks.find(k=>k.id===t.clockId):undefined
  const job=t.job??(clock?startOf(s,clock).job:'')
  const retain=(basis:any,job:string,area?:string)=>{
   const prior=source?.workSegments?.find((w:any)=>w.job===job&&w.area===area)?.rateBasis??source?.rateBasis
