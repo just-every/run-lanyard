@@ -22,6 +22,7 @@ import {customAccessRead} from './domain'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
 import { importCommand, staffImportJobs } from './movein'
+import type { RetainedOriginal } from '../modules/import-kit/src/types'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
@@ -306,6 +307,13 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
         const result = await execute(request, env, who, name, input), { token, ...shown } = result as Record<string, unknown>
+        if (name === 'import.journal' && typeof input.downloadOriginal === 'string') {
+          const file = (shown.originals as RetainedOriginal[]).find(original => original.key === input.downloadOriginal)
+          if (!file || file.original.status !== 'retained') fail('Original file is unavailable', 404)
+          const bytes = Uint8Array.from(atob(file.original.base64), char => char.charCodeAt(0))
+          return new Response(bytes, { headers: { ...headers, 'content-type': 'application/octet-stream',
+            'content-disposition': `attachment; filename="${file.name.replace(/[^\w.-]/g, '_')}"` } })
+        }
         if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
@@ -323,7 +331,8 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           displayed={demand,learning:await learnProposalRead(env.DB,who,demand.site,8)}
         }
         if(new URL(back,url.origin).pathname==='/app/access')displayed={access:await customAccessRead(env.DB,who)}
-        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='policy.preview'?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
+        const message = ['policy.preview', 'import.preview'].includes(name) ? 'Preview ready. Review the changes below before applying.' : 'Saved.'
+        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message, result: displayed }), name.startsWith('clockbrowser.') ? result : null)
         if(name==='kiosk.enroll')response.headers.append('set-cookie',String((result as any).cookie))
         return response
       }

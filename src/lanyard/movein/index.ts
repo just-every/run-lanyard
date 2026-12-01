@@ -64,9 +64,17 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       const vendor = isWhenIWork ? whenIWorkSource(input) : null
       const source = vendor?.source ?? staffSource(input.csv)
       const plan = await planD1Import(source, { ...mapping, version: format.mappingVersion }, context)
+      const reviewedFingerprint = name === 'import.apply' ? requiredText(input.fingerprint, 'fingerprint') : undefined
+      if (reviewedFingerprint !== undefined && reviewedFingerprint !== plan.fingerprint) {
+        throw new ImportError('review_fingerprint_mismatch', 409, vendor
+          ? 'Preview this exact file again before applying' : 'Preview this exact CSV again before applying')
+      }
+      if (reviewedFingerprint && vendor && plan.diagnostics.some(diagnostic => diagnostic.severity === 'error')) {
+        throw new ImportError('invalid_export_rows', 422, 'Fix the rows marked as errors and preview the file again')
+      }
       const staff = staffValues(plan)
       const conflicts = await nativeConflicts(db, staff)
-      const existingJob = vendor && conflicts.length ? await db.prepare(`SELECT id FROM ik_jobs
+      const existingJob = vendor ? await db.prepare(`SELECT id FROM ik_jobs
         WHERE destination=? AND principal_id=? AND namespace=? AND mapping_version=? AND operation_key=?`)
         .bind(destination, actor.id, format.namespace, format.mappingVersion, plan.fingerprint).first<{ id: string }>() : null
       if (name === 'import.preview') return {
@@ -78,17 +86,13 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
         ...(vendor ? { format: input.format, sourceRows: vendor.sourceRows, unmappedColumns: vendor.unmappedColumns,
           existingJobId: existingJob?.id } : {}),
       }
-      const reviewedFingerprint = requiredText(input.fingerprint, 'fingerprint')
-      if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact file again before applying')
-      if (isWhenIWork && plan.diagnostics.some(diagnostic => diagnostic.severity === 'error')) {
-        throw new ImportError('invalid_export_rows', 422, 'Fix the rows marked as errors and preview the file again')
-      }
       // Erasure checks happen before journal creation and again inside each native write.
       if (conflicts.some(c => c.reason === 'erased_identity')) throw new ImportError('erased_identity', 409, 'An erased staff identity cannot be imported again')
       if (vendor && conflicts.length && !existingJob) {
         throw new ImportError('existing_staff_requires_review', 409, 'Resolve the listed staff conflicts and preview again')
       }
       const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint })
+      if (vendor && ['undoing', 'undone', 'rolling_back', 'rolled_back'].includes(job.state)) return { job }
       return { job: await applyD1ImportBatches(job.id, context) }
     }
     const jobId = requiredText(input.jobId, 'jobId')

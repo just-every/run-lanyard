@@ -17,7 +17,7 @@ export function movein(s:any,extras:any,now:number) {
    if(whenIWork && preview.diagnostics.some((d:any)=>d.severity==='error')) apply = '<p>Fix the rows marked as errors and preview the file again.</p>'
    else if(whenIWork && preview.existingJobId) apply = form('import.journal','import',hidden('jobId',preview.existingJobId),'View the existing job','','secondary')
    else if(whenIWork && preview.conflicts.length) apply = '<p>Resolve the listed staff conflicts and preview the file again.</p>'
-   const totals = whenIWork ? counts({ sourceRows: preview.sourceRows, readyToImport: preview.staff.length }) : counts(preview.counts)
+   const totals = whenIWork ? counts({ sourceRows: preview.sourceRows, mappedPeople: preview.staff.length }) : counts(preview.counts)
    const unmapped = preview.unmappedColumns?.length
      ? `<h3>Columns kept only in the original file</h3><ul>${preview.unmappedColumns.map((column:any)=>`<li>Column ${h(column.column)} · ${h(column.name)}</li>`).join('')}</ul>` : ''
    const diagnostics = preview.diagnostics?.length
@@ -30,9 +30,14 @@ export function movein(s:any,extras:any,now:number) {
    body+=card(whenIWork?'Review the When I Work import':'Review the preview',totals+unmapped+diagnostics+conflicts+people+apply)
  }
  const jobs=[...rows(s,'importJobs')]; if(result?.job&&!jobs.some(j=>j.id===result.job.id)) jobs.unshift(result.job)
- body+=card('Import jobs',jobs.length?`<table class="list"><thead><tr><th>Job</th><th>State</th><th>Progress</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${jobs.map(j=>`<tr><td><code>${h(j.id.slice(0,8))}</code></td><td>${status(j.state)}${j.error?`<p role="alert" class="note">${h(j.error)}</p>`:''}</td><td>Checkpoint ${h(j.checkpoint)} of ${h(j.total)}</td><td><div class="row-actions">${form('import.journal','import',hidden('jobId',j.id),'View journal','','secondary small')}${['applying','undoing','rolling_back','failed','interrupted'].includes(j.state)?form('import.resume','import',hidden('jobId',j.id),'Resume import','','secondary small'):''}${j.state==='completed'?form('import.undo','import',hidden('jobId',j.id),'Undo import','','secondary small'):''}${!['completed','undone','rolled_back','undoing','rolling_back'].includes(j.state)?form('import.rollback','import',hidden('jobId',j.id),'Roll back partial import','','secondary small'):''}</div></td></tr>`).join('')}</tbody></table><p class="note">Resume continues in small batches. Undo and rollback keep later edits and dependent work, and keep the journal and original CSV.</p>`:empty('No import jobs yet. Preview a CSV to begin.'))
+ body+=card('Import jobs',jobs.length?`<table class="list"><thead><tr><th>Job</th><th>State</th><th>Progress</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${jobs.map(j=>`<tr><td><code>${h(j.id.slice(0,8))}</code></td><td>${status(j.state)}${j.error?`<p role="alert" class="note">${h(j.error)}</p>`:''}</td><td>Checkpoint ${h(j.checkpoint)} of ${h(j.total)}</td><td><div class="row-actions">${form('import.journal','import',hidden('jobId',j.id),'View journal','','secondary small')}${['applying','undoing','rolling_back','failed','interrupted'].includes(j.state)?form('import.resume','import',hidden('jobId',j.id),'Resume import','','secondary small'):''}${j.state==='completed'?form('import.undo','import',hidden('jobId',j.id),'Undo import','','secondary small'):''}${!['completed','undone','rolled_back','undoing','rolling_back'].includes(j.state)?form('import.rollback','import',hidden('jobId',j.id),'Roll back partial import','','secondary small'):''}</div></td></tr>`).join('')}</tbody></table><p class="note">Resume continues in small batches. Undo and rollback keep later edits and dependent work, and keep the journal and original file.</p>`:empty('No import jobs yet. Preview a staff file to begin.'))
  body+=disclosure('Find an existing import job',form('import.journal','import',field('jobId','Job ID','','text','required'),'View job journal','','secondary'))
- if(result?.batches||result?.originals) body+=card('Job journal',`<pre>${h(JSON.stringify({job:result.job,originals:result.originals,batches:result.batches},null,2))}</pre>`)
+ if(result?.batches||result?.originals) {
+   const originals = result.originals?.map(({ original, ...file }:any) => ({ ...file, original: original.status === 'retained' ? { status: original.status } : original }))
+   const downloads = originals?.filter((file:any) => file.original.status === 'retained').map((file:any) =>
+     form('import.journal','import',hidden('jobId',result.job.id)+hidden('downloadOriginal',file.key),`Download ${file.name}`,'','secondary')).join('') ?? ''
+   body+=card('Job journal',`${downloads}<pre>${h(JSON.stringify({job:result.job,originals,batches:result.batches},null,2))}</pre>`)
+ }
  return body
 }
 export function agent(s:any,extras:any,now:number) {

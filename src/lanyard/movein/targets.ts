@@ -74,13 +74,19 @@ export const staffTargets: D1TargetAdapter = {
 }
 
 export async function nativeConflicts(db: Pick<D1Database, 'prepare'>, values: Record<string, any>[]) {
-  const identities = values.map(({ id, email, payroll_id }) => [id, email, payroll_id, sha256(email)])
-  const { results } = await db.prepare(`SELECT json_extract(person.value,'$[0]') AS staffId,
-    CASE
-      WHEN EXISTS(SELECT 1 FROM l_erasure_journal WHERE identity_hash=json_extract(person.value,'$[3]')) THEN 'erased_identity'
-      WHEN EXISTS(SELECT 1 FROM l_staff WHERE id=json_extract(person.value,'$[0]')
-        OR email=json_extract(person.value,'$[1]') OR payroll_id=json_extract(person.value,'$[2]')) THEN 'existing_staff_requires_review'
-    END AS reason
-    FROM json_each(?) person ORDER BY person.key`).bind(JSON.stringify(identities)).all<{ staffId: string; reason: string | null }>()
-  return results.flatMap(({ staffId, reason }) => reason ? [{ staffId, reason }] : [])
+  const identities = values.map(({ id, email, payroll_id }) => ({ id, email, payroll_id, hash: sha256(email) }))
+  const { results } = await db.prepare(`
+    WITH candidates AS (
+      SELECT key, value->>'id' AS id, value->>'email' AS email,
+        value->>'payroll_id' AS payroll_id, value->>'hash' AS hash
+      FROM json_each(?)
+    ), reviewed AS (
+      SELECT key, id AS staffId, CASE
+        WHEN EXISTS(SELECT 1 FROM l_erasure_journal WHERE identity_hash=c.hash) THEN 'erased_identity'
+        WHEN EXISTS(SELECT 1 FROM l_staff WHERE id=c.id OR email=c.email OR payroll_id=c.payroll_id) THEN 'existing_staff_requires_review'
+      END AS reason FROM candidates c
+    )
+    SELECT staffId, reason FROM reviewed WHERE reason IS NOT NULL ORDER BY key
+  `).bind(JSON.stringify(identities)).all<{ staffId: string; reason: string }>()
+  return results
 }

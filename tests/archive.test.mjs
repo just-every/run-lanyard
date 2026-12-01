@@ -27,6 +27,43 @@ async function checkout(root) {
 }
 // Pacific Monday Oct 12, 2026, 7:00 am – 3:00 pm PDT; the 45-minute break is a later agreed correction.
 const work = staffId => ({ staffId, start: '2026-10-12T14:00:00Z', end: '2026-10-12T22:00:00Z', breakMinutes: 30 })
+test('MIGRATE-003: the public CLI archive restores the When I Work journal and original workbook', { timeout: 300_000 }, async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'lanyard-vendor-archive-'))
+  const source = join(temporary, 'source'), restored = join(temporary, 'restored'), archive = join(temporary, 'import.rer')
+  let app
+  try {
+    await checkout(source)
+    await checkout(restored)
+    await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'), 'd1', 'migrations', 'apply', 'foundation', '--local'], {
+      cwd: source, env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }, maxBuffer: 2e6,
+    })
+    app = await harness({ root: source })
+    const exportFile = await readFile('tests/fixtures/when-i-work-users.xlsx', 'base64')
+    const input = { format: 'when-i-work', exportFile }
+    const { fingerprint } = await app.cmd('import.preview', input)
+    const { job } = await app.cmd('import.apply', { ...input, fingerprint })
+    assert.equal((await app.cmd('import.resume', { jobId: job.id })).job.state, 'completed')
+    const journal = await app.cmd('import.journal', { jobId: job.id })
+    assert.equal(journal.originals[0].original.base64, exportFile)
+    const identity = { auth: app.auth, owner: app.owner }
+    await app.close()
+    app = null
+
+    await command(source, ['export', '--output', archive, '--no-queue'])
+    await command(restored, ['import', '--input', archive, '--yes', '--no-queue'])
+    app = await harness({ root: restored, ...identity })
+    await app.cmd('import.journal', { jobId: job.id }, identity.owner, 401)
+    const owner = await app.signIn(app.auth.OWNER_EMAIL)
+    assert.deepEqual(await app.cmd('import.journal', { jobId: job.id }, owner), journal)
+    const replay = await app.cmd('import.apply', { ...input, fingerprint }, owner)
+    assert.equal(replay.job.id, job.id)
+    assert.equal((await app.state(owner)).staff.length, 12)
+  } finally {
+    if (app) await app.close()
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
+
 test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRULE-003, CLOCK-005, CLOCK-003, PRIVACY-001, LEAVE-003 and TRADEOFF-001: public CLI archive round trip carries staff, schedules, corrected payroll and import history, excludes authority, refuses damaged or populated stores, keeps activity across restart and restore, and respects erasure', { timeout: 600_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'lanyard-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased'),photoErased=join(temporary,'photo-erased'),locationErased=join(temporary,'location-erased'),noteErased=join(temporary,'note-erased')
   let h

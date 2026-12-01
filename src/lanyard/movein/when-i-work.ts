@@ -3,7 +3,7 @@ import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index.ts'
 import type { Diagnostic, SourceBundle, SourceRecord } from '../../modules/import-kit/src/types.ts'
 import { parse } from './csv'
 import { ImportError, requiredText } from './errors'
-import { workbookRows } from './when-i-work-workbook'
+import { workbookRows, type WorkbookRow } from './when-i-work-workbook'
 
 export const whenIWorkFormat = {
   namespace: 'lanyard.staff.when-i-work.v1',
@@ -24,7 +24,7 @@ export function whenIWorkSource(input: Record<string, unknown>) {
   if (bytes.length > maxBytes) throw new ImportError('csv_too_large', 413, 'When I Work uploads are limited to 100,000 bytes')
   const workbook = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4
   const artifact = `when-i-work-users.${workbook ? 'xlsx' : 'csv'}`
-  const [header, ...body] = workbook ? workbookRows(bytes) : csvRows(bytes)
+  const [header, ...body]: WorkbookRow[] = workbook ? workbookRows(bytes) : csvRows(bytes)
   const headings = header?.cells.map(cell => cell.trim().toLowerCase().replace(/[_\s]+/g, ' ')) ?? []
   const column = (names: string[]) => {
     const matches = headings.flatMap((heading, index) => names.includes(heading) ? [index] : [])
@@ -43,7 +43,7 @@ export function whenIWorkSource(input: Record<string, unknown>) {
   const records: SourceRecord[] = [], diagnostics: Diagnostic[] = []
   const emails = new Map<string, { line: number; name: string; payroll: string | null }>()
   const payrollIds = new Map<string, number>()
-  for (const { cells, line } of rows) {
+  for (const { cells, line, numericIds } of rows) {
     const report = (severity: Diagnostic['severity'], code: string, message: string) =>
       diagnostics.push({ severity, code, message: `Line ${line}: ${message}`, location: { artifact, row: line } })
     if (cells.length !== headings.length) {
@@ -52,13 +52,18 @@ export function whenIWorkSource(input: Record<string, unknown>) {
     }
     const firstName = cells[first].trim(), lastName = cells[last].trim()
     const name = `${firstName} ${lastName}`, email = cells[emailColumn].trim().toLowerCase()
-    const payroll = cells[payrollColumn].trim() || null
+    const formattedId = numericIds?.get(payrollColumn)
+    const payroll = (formattedId ?? cells[payrollColumn]).trim() || null
     if (!firstName || !lastName || name.length > 160) {
       report('error', 'invalid_name', 'provide a first and last name of up to 160 characters combined')
       continue
     }
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       report('error', 'invalid_email', 'Lanyard requires an email address for each imported staff member')
+      continue
+    }
+    if (formattedId === null) {
+      report('error', 'invalid_employee_id', 'save this Employee ID as text to preserve the exact identifier')
       continue
     }
     if (payroll && payroll.length > 100) {
