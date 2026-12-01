@@ -5,10 +5,11 @@ import { parse } from './csv'
 import { ImportError, requiredText } from './errors'
 
 export const homebaseNamespace = 'homebase.roster.csv.v1'
-const artifact = 'homebase-roster.csv'
+export const homebaseArtifact = 'homebase-roster.csv'
 const maxBytes = 100_000
+export type HomebaseColumn = { label: string; target: string | null }
 
-export function homebaseRosterSource(value: unknown): SourceBundle {
+export function homebaseRosterSource(value: unknown): { source: SourceBundle; columns: HomebaseColumn[] } {
   const data = requiredText(value, 'fileData')
   if (data.length > Math.ceil(maxBytes / 3) * 4) {
     throw new ImportError('csv_too_large', 413, 'Homebase CSV is limited to 100,000 UTF-8 bytes')
@@ -38,6 +39,14 @@ export function homebaseRosterSource(value: unknown): SourceBundle {
   if ((first < 0 && fullName < 0) || emailColumn < 0) {
     throw new ImportError('invalid_csv_headers', 422, 'Homebase roster CSV must have a First Name or Name column and an Email column')
   }
+  const mapping = new Map([
+    [first, 'Staff name'], [first < 0 ? -1 : last, 'Staff name'], [fullName, 'Staff name'],
+    [emailColumn, 'Email'], [payrollColumn, 'Payroll ID'], [employeeColumn, 'Source identity'],
+  ])
+  const columns = header.cells.map((label, index) => ({
+    label: label.trim() || `Column ${index + 1} (no header)`,
+    target: mapping.get(index) ?? null,
+  }))
   const populated = body.filter(({ cells }) => cells.length > 1 || cells[0].trim())
   if (!populated.length || populated.length > 100) {
     throw new ImportError('invalid_staff_count', 422, 'Import between 1 and 100 Homebase roster rows')
@@ -47,7 +56,7 @@ export function homebaseRosterSource(value: unknown): SourceBundle {
   const records: SourceRecord[] = [], diagnostics: Diagnostic[] = []
   const identities = new Map<string, SourceRecord>()
   for (const { cells, line } of populated) {
-    const location = { artifact, row: line }
+    const location = { artifact: homebaseArtifact, row: line }
     const invalid = (message: string) => diagnostics.push({ severity: 'error', code: 'invalid_staff_row', message, location })
     if (cells.length !== headings.length) {
       invalid(`Expected ${headings.length} columns and found ${cells.length}.`)
@@ -90,8 +99,9 @@ export function homebaseRosterSource(value: unknown): SourceBundle {
     records.push(record)
     for (const key of keys) identities.set(key, record)
   }
-  return {
+  const source: SourceBundle = {
     records, diagnostics,
-    artifacts: [{ name: artifact, sha256: artifactHash, size: bytes.length, original: { status: 'available', base64: data } }],
+    artifacts: [{ name: homebaseArtifact, sha256: artifactHash, size: bytes.length, original: { status: 'available', base64: data } }],
   }
+  return { source, columns }
 }

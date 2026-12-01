@@ -74,12 +74,16 @@ export const staffTargets: D1TargetAdapter = {
 }
 
 export async function nativeConflicts(db: Pick<D1Database, 'prepare'>, values: Record<string, any>[]) {
-  const conflicts: { staffId: string; reason: string }[] = []
-  for (const value of values) {
-    const erased = await db.prepare('SELECT 1 FROM l_erasure_journal WHERE identity_hash=?').bind(sha256(value.email)).first()
-    if (erased) { conflicts.push({ staffId: value.id, reason: 'erased_identity' }); continue }
-    const rows = await db.prepare('SELECT id FROM l_staff WHERE id=? OR email=? OR (payroll_id IS NOT NULL AND payroll_id=?)').bind(value.id, value.email, value.payroll_id).all()
-    if (rows.results.length) conflicts.push({ staffId: value.id, reason: 'existing_staff_requires_review' })
-  }
-  return conflicts
+  const incoming = values.map(({ id, email, payroll_id }) => [id, email, payroll_id, sha256(email)])
+  const { results } = await db.prepare(`WITH conflicts AS (
+    SELECT key AS position, json_extract(value, '$[0]') AS staffId,
+      CASE
+        WHEN EXISTS(SELECT 1 FROM l_erasure_journal WHERE identity_hash=json_extract(value, '$[3]')) THEN 'erased_identity'
+        WHEN EXISTS(SELECT 1 FROM l_staff WHERE id=json_extract(value, '$[0]') OR email=json_extract(value, '$[1]')
+          OR payroll_id=json_extract(value, '$[2]')) THEN 'existing_staff_requires_review'
+      END AS reason
+    FROM json_each(?)
+  ) SELECT staffId, reason FROM conflicts WHERE reason IS NOT NULL ORDER BY position`)
+    .bind(JSON.stringify(incoming)).all<{ staffId: string; reason: string }>()
+  return results
 }

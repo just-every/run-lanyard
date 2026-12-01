@@ -2,9 +2,9 @@ import {
   planD1Import, createD1ImportJob, applyD1ImportBatches, undoD1Import, resumeD1Import,
   readD1ImportJob, readD1ImportOriginals, rollbackD1Import,
 } from '../../modules/import-kit/src/d1/index.ts'
-import type { D1ImportContext, D1Database as KitDatabase, D1Sql, D1TargetAdapter, ImportMapping, ImportPlan } from '../../modules/import-kit/src/d1/index.ts'
+import type { D1ImportContext, D1Database as KitDatabase, D1Sql, D1TargetAdapter, ImportJob, ImportMapping, ImportPlan } from '../../modules/import-kit/src/d1/index.ts'
 import { namespace, staffSource } from './csv'
-import { homebaseNamespace, homebaseRosterSource } from './homebase'
+import { homebaseArtifact, homebaseNamespace, homebaseRosterSource } from './homebase'
 import { destination, mappingVersion, staffTargets, nativeConflicts } from './targets'
 import { ImportError, requiredText } from './errors'
 export { ImportError } from './errors'
@@ -49,28 +49,47 @@ async function importHomebase(db: D1Database, context: D1ImportContext, name: st
   const fileData = typeof input.fileData === 'object' && input.fileData !== null
     ? (input.fileData as { data?: unknown }).data
     : input.fileData
-  const source = homebaseRosterSource(fileData)
+  const { source, columns } = homebaseRosterSource(fileData)
   const blocking = source.diagnostics.some(diagnostic => diagnostic.severity === 'error')
   const apply = name === 'import.homebase.apply'
   if (blocking) {
     if (apply) throw new ImportError('invalid_staff_row', 422, 'Fix the Homebase CSV errors and preview again')
-    return { diagnostics: source.diagnostics, staff: source.records.map(record => record.payload) }
+    return { columns, diagnostics: source.diagnostics, staff: source.records.map(record => record.payload) }
   }
   const plan = await planD1Import(source, mapping, context)
   if (apply && requiredText(input.fingerprint, 'fingerprint') !== plan.fingerprint) {
     throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact Homebase CSV again before applying')
   }
-  const existing = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND namespace=? AND mapping_version=? AND principal_id=? AND fingerprint=?')
-    .bind(destination, homebaseNamespace, mappingVersion, context.authorization.principalId, plan.fingerprint).first<{ id: string }>()
-  if (existing) return { job: await readD1ImportJob(existing.id, context) }
+  const readReplay = async () => {
+    const existing = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND namespace=? AND mapping_version=? AND principal_id=? AND fingerprint=?')
+      .bind(destination, homebaseNamespace, mappingVersion, context.authorization.principalId, plan.fingerprint).first<{ id: string }>()
+    return existing ? { job: await readD1ImportJob(existing.id, context) } : undefined
+  }
+  const replay = await readReplay()
+  if (replay) return replay
 
   const staff = staffValues(plan)
   const conflicts = await nativeConflicts(db, staff)
-  if (!apply) return { fingerprint: plan.fingerprint, staff, diagnostics: plan.diagnostics, conflicts }
-  if (conflicts.length) throw new ImportError('import_conflict', 409, 'Resolve Homebase staff conflicts and preview again')
+  if (conflicts.length) {
+    const concurrent = await readReplay()
+    if (concurrent) return concurrent
+    if (apply) throw new ImportError('import_conflict', 409, 'Resolve Homebase staff conflicts and preview again')
+  }
+  if (!apply) return { fingerprint: plan.fingerprint, staff, columns, diagnostics: plan.diagnostics, conflicts }
 
-  const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint: plan.fingerprint })
-  return { job: await applyD1ImportBatches(job.id, context) }
+  let job: ImportJob | undefined
+  try {
+    job = await createD1ImportJob(plan, { ...context, reviewedFingerprint: plan.fingerprint })
+    return { job: await applyD1ImportBatches(job.id, context) }
+  } catch (error) {
+    // Another submission may have created or advanced the same exact job.
+    // Preserve genuine apply failures so the owner can resolve them in the journal.
+    if (error instanceof Error && /IMPORT_ATOMIC_GUARD|IMPORT_FINAL_GUARD|UNIQUE constraint|IMPORT_JOB_ID_REUSED/.test(error.message)) {
+      const concurrent = await readReplay()
+      if (concurrent && (!job || concurrent.job.checkpoint > job.checkpoint)) return concurrent
+    }
+    throw error
+  }
 }
 
 /** Caller authenticates the request and checks its origin; every kit batch rechecks the active owner. */
@@ -113,8 +132,10 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       const job = await readD1ImportJob(jobId, jobContext)
       const originals = await readD1ImportOriginals(jobId, jobContext)
       const { results: batches } = await db.prepare('SELECT action,position,end_position,fence FROM ik_batches WHERE job_id=? ORDER BY rowid').bind(jobId).all()
+      const roster = job.namespace === homebaseNamespace ? originals.find(original => original.name === homebaseArtifact) : undefined
+      const columns = roster?.original.status === 'retained' ? homebaseRosterSource(roster.original.base64).columns : undefined
       await readD1ImportJob(jobId, jobContext)
-      return { job, originals, batches }
+      return { job, originals, batches, ...(columns ? { homebaseColumns: columns } : {}) }
     }
   } catch (error) {
     if (error instanceof ImportError) throw error

@@ -1,11 +1,25 @@
 import { card, disclosure, form, h, hidden } from './shared'
+import type { HomebaseColumn } from '../movein/homebase'
+import type { RetainedOriginal } from '../../modules/import-kit/src/types'
 
 type HomebasePreview = {
   job?: { id: string }
   fingerprint?: string
   staff?: { id: string; name: string; email: string; payroll_id: string | null }[]
+  columns?: HomebaseColumn[]
   diagnostics?: { severity: 'error' | 'warning'; message: string; location?: { row?: number } }[]
   conflicts?: { staffId: string; reason: string }[]
+}
+
+function rosterColumns(columns: HomebaseColumn[]) {
+  return `<h3>CSV columns</h3><table class="list"><thead><tr><th>Homebase column</th><th>Used in Lanyard as</th></tr></thead>
+    <tbody>${columns.map(({ label, target }) => `<tr><td>${h(label)}</td><td>${h(target ?? 'Kept in original CSV only')}</td></tr>`).join('')}</tbody></table>`
+}
+
+export function homebaseJournal(columns: HomebaseColumn[], originals: RetainedOriginal[]) {
+  const csv = originals.find(file => file.kind === 'artifact' && file.original.status === 'retained')
+  if (csv?.original.status !== 'retained') return ''
+  return `<p><a download="${h(csv.name)}" href="data:text/csv;base64,${h(csv.original.base64)}">Download original Homebase CSV</a></p>${rosterColumns(columns)}`
 }
 
 export function homebaseImport(preview?: HomebasePreview, file?: string | { data: string }) {
@@ -37,6 +51,7 @@ export function homebaseImport(preview?: HomebasePreview, file?: string | { data
   body += card('Review Homebase roster', `<p>${staff.length} staff rows ready for review. Imported staff start inactive.</p>
     ${diagnostics ? `<h3>CSV issues</h3><ul>${diagnostics}</ul>` : ''}
     ${conflicts ? `<h3>Existing staff conflicts</h3><ul>${conflicts}</ul>` : ''}
+    ${preview.columns ? rosterColumns(preview.columns) : ''}
     ${people ? disclosure('People in this file', `<ul>${people}</ul>`) : ''}${apply}`)
   return body
 }

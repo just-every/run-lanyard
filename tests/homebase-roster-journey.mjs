@@ -35,6 +35,10 @@ export async function homebaseRosterJourney() {
       assert.equal(html.match(/role="alert">([^<]+)/)?.[1], undefined)
       assert.match(html, /Warning on line 16.*Duplicate of line 2/)
       assert.match(html, /Anaïs Rivera, Jr\./)
+      for (const header of ['Mobile Phone', 'Role(s)', 'Hire Date']) {
+        assert.ok(html.includes(`<td>${header}</td><td>Kept in original CSV only</td>`))
+      }
+      assert.ok(html.includes('<td>Employee ID</td><td>Source identity</td>'))
       const fingerprint = html.match(/name="fingerprint" value="([a-f0-9]+)"/)?.[1]
       assert.ok(fingerprint)
       assert.ok(html.includes(`name="fileData" value="${fileData}"`))
@@ -85,6 +89,15 @@ export async function homebaseRosterJourney() {
       const journal = await company.cmd('import.journal', { jobId: job.id })
       assert.equal(journal.originals[0].name, 'homebase-roster.csv')
       assert.equal(journal.originals[0].original.base64, fileData)
+      assert.deepEqual(journal.homebaseColumns.filter(column => !column.target).map(column => column.label), [
+        'Mobile Phone', 'Role(s)', 'Hire Date',
+      ])
+      const journalForm = new FormData()
+      journalForm.set('jobId', job.id)
+      const journalPage = await submit('import.journal', journalForm)
+      assert.equal(journalPage.status, 200)
+      assert.match(journalPage.headers.get('cache-control'), /no-store/)
+      assert.ok((await journalPage.text()).includes(`download="homebase-roster.csv" href="data:text/csv;base64,${fileData}"`))
       await company.cmd('import.journal', { jobId: job.id }, manager.cookie, 403)
       await other.cmd('import.journal', { jobId: job.id }, other.owner, 404)
       await other.cmd('import.undo', { jobId: job.id }, other.owner, 404)
@@ -104,11 +117,31 @@ export async function homebaseRosterJourney() {
       assert.ok(changed.conflicts.length)
       await company.cmd('import.homebase.apply', { fileData: changedFile, fingerprint: changed.fingerprint }, company.owner, 409)
       assert.equal((await company.state()).importJobs.length, 1)
+      const edited = team.find(person => person.email === 'anais@example.test')
+      await company.cmd('staff.save', {
+        id: edited.id, revision: edited.revision, name: 'Reviewed by owner', email: edited.email,
+        payrollId: edited.payrollId, role: 'staff', active: false,
+      })
       const undo = await company.cmd('import.undo', { jobId: job.id })
       job = undo.job
       while (job.state === 'undoing') ({ job } = await company.cmd('import.resume', { jobId: job.id }))
       assert.equal(job.state, 'undone')
-      assert.deepEqual((await company.state()).staff.map(person => person.id), [manager.id])
+      const after = await company.state()
+      assert.deepEqual(after.staff.map(person => person.id).sort(), [manager.id, edited.id].sort())
+      assert.equal(after.staff.find(person => person.id === edited.id).name, 'Reviewed by owner')
+      const importEvents = actions => after.events.filter(event => actions.includes(event.action) && event.actorRole === 'owner' && event.at)
+        .map(event => event.entityId).sort()
+      assert.deepEqual(importEvents(['import.homebase.apply', 'import.resume', 'import.undo']),
+        [...team.map(person => person.id), ...team.filter(person => person.id !== edited.id).map(person => person.id)].sort())
+      const afterUndo = await company.cmd('import.journal', { jobId: job.id })
+      assert.deepEqual(afterUndo.originals, journal.originals)
+
+      const secondFile = Buffer.from('Name,Email\nRae,rae@example.test\n').toString('base64')
+      const secondPreview = await company.cmd('import.homebase.preview', { fileData: secondFile })
+      const applySecondFile = () => company.cmd('import.homebase.apply', { fileData: secondFile, fingerprint: secondPreview.fingerprint })
+      const [firstSubmit, secondSubmit] = await Promise.all([applySecondFile(), applySecondFile()])
+      assert.equal(firstSubmit.job.id, secondSubmit.job.id)
+      assert.equal((await company.state()).staff.filter(person => person.email === 'rae@example.test').length, 1)
     } finally {
       await other.close()
     }
