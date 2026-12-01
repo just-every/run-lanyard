@@ -88,9 +88,13 @@ async function applied(db: D1Database, actor: ImportActor, id: string, requestHa
 /** The owner can inspect retained originals and rows even after a staff payroll ID changes. */
 export async function historyCommand(db: D1Database, actor: ImportActor, name: string, input: Record<string, unknown>) {
   if (name === 'import.history.list') {
+    const before = input.before == null ? '' : requiredText(input.before, 'before')
     const { results } = await db.prepare(`SELECT id,source,imported_at AS importedAt,json_extract(review,'$.totals.new') AS added
-      FROM l_timesheet_imports WHERE ${activeOwner} ORDER BY imported_at DESC,rowid DESC LIMIT 30`).bind(actor.id).all<{ id: string; source: string; importedAt: string; added: string }>()
-    return { historyImports: results.map(({ added, ...batch }) => ({ ...batch, added: JSON.parse(added) as Count })) }
+      FROM l_timesheet_imports WHERE ${activeOwner}
+      AND (?='' OR (imported_at,rowid)<(SELECT imported_at,rowid FROM l_timesheet_imports WHERE id=?))
+      ORDER BY imported_at DESC,rowid DESC LIMIT 31`).bind(actor.id, before, before).all<{ id: string; source: string; importedAt: string; added: string }>()
+    const historyImports = results.slice(0, 30).map(({ added, ...batch }) => ({ ...batch, added: JSON.parse(added) as Count }))
+    return { historyImports, historyBefore: results.length > 30 ? historyImports[29].id : undefined, historyCursor: before }
   }
   if (name === 'import.history.read') {
     const id = requiredText(input.batchId, 'batchId')

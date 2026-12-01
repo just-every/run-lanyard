@@ -76,14 +76,16 @@ export async function historicalTimesheets(h) {
   assert.equal((await h.send('/app/import?history=' + fingerprint, undefined, alex.cookie)).status, 403)
 
   // A reordered or overlapping file recognizes stable source IDs without a fresh manual match.
+  const unused = await h.cmd('staff.save', { name: 'Archived Baker', email: 'archived-baker@venue.example', payrollId: 'ARCHIVED', role: 'staff', active: false })
   const overlapCsv = csv.split('\r\n').slice(0, -1).reverse()
   const header = overlapCsv.pop()
-  const overlap = { source: source.toLowerCase(), csv: [header, ...overlapCsv, 'old-03,ALEX,2026-10-13,60'].join('\r\n') }
+  const overlap = { source: source.toLowerCase(), csv: [header, ...overlapCsv, 'old-03,ARCHIVED,2026-10-13,60'].join('\r\n') }
   const { historyPreview: repeated } = await h.cmd('import.history.preview', overlap)
   assert.deepEqual(repeated.totals.existing, { rows: 2, minutes: 925 })
   assert.deepEqual(repeated.totals.new, { rows: 1, minutes: 60 })
   const { historyReceipt: added } = await h.cmd('import.history.apply', { ...overlap, fingerprint: repeated.fingerprint })
   assert.deepEqual(added.totals, repeated.totals)
+  assert.deepEqual((await h.cmd('import.history.list', { before: added.id })).historyImports.map(batch => batch.id), [historyReceipt.id])
   const conflicting = { ...overlap, csv: overlap.csv.replace('445', '446') }
   const { historyPreview: conflict } = await h.cmd('import.history.preview', conflicting)
   assert.deepEqual(conflict.totals.conflict, { rows: 1, minutes: 446 })
@@ -91,6 +93,7 @@ export async function historicalTimesheets(h) {
 
   await h.cmd('import.undo', { jobId: job.id })
   assert.ok((await h.state()).staff.some(p => p.id === 'former'), 'staff undo preserves the history link')
+  await h.cmd('staff.erase', { id: unused.id, revision: unused.revision }, h.owner, 409)
   await h.cmd('payroll.prepare', {}, h.owner, 409)
   const live = await h.cmd('time.prepare', {
     staffId: alex.id, start: '2026-10-12T14:00:00Z', end: '2026-10-12T22:00:00Z', breakMinutes: 30, reason: 'First Lanyard timesheet',
