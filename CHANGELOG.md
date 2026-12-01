@@ -4,6 +4,8 @@
 
 The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160.
 
+The SCHEDULE-001 browser journey reopens a saved draft while its live preview is still loading, and names every request in flight when it times out.
+
 ## 0.1.5
 
 Lanyard 0.1.5 moves the RER CLI pin from 0.2.98 to 0.2.144 so a business can set Lanyard up without a mail provider, and adopts Base's current agent door. **Back up first** (`rer export`, or the authenticated transfer client for a hosted copy), then `pnpm install --frozen-lockfile` and `rer setup` locally or `rer deploy --environment <name>` hosted. One migration: 0037_agent_door_relay_privacy.sql.

@@ -1,6 +1,6 @@
 {
   "version": "0.1.6",
-  "publicReleaseNotes": "The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160.",
+  "publicReleaseNotes": "The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160. The SCHEDULE-001 browser journey no longer waits on the live preview to reopen a saved draft.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Install v0.1.6 with the pinned RER CLI and rebuild with your existing setup. No data migration is required.",
