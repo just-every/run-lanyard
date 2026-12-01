@@ -16,8 +16,7 @@ rer dev
   email, port, password or answers file.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
   nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
+  chat.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
@@ -36,7 +35,7 @@ For failed automatic Node or pnpm acquisition, use the pinned recovery commands
 in [RUN-LOCALLY.md](RUN-LOCALLY.md#recover-a-tool-download).
 
 For a real owner installation: `rer install`, `rer setup --owner-email EMAIL`,
-then `rer dev`. Local email stays in the development outbox. Stop dev before
+then `rer dev`. Local email is suppressed. Stop dev before
 build, verification or archive transfer. `rer export --output exports/data.rer`
 backs up supported data; `rer import --input FILE --yes` requires an empty
 destination. `rer reset --yes` removes local data and settings. `rer deploy`
