@@ -1338,7 +1338,7 @@
       "executable": false
     },
     "src/demo/index.ts": {
-      "sha256": "281aac4bd6c6465a30f9664aeefe6892e2ed4b0a470618dc777547386798243c",
+      "sha256": "552fb3a1925aae260034a941fdd68d714758bae8f2f2de378baf76891fe85e8e",
       "executable": false
     },
     "src/demo/team.ts": {
@@ -1506,7 +1506,7 @@
       "executable": false
     },
     "src/lanyard/domain/cover.ts": {
-      "sha256": "a4546f22b2257ac21a1be11a59a4013bdeb73214c7740f2f0b1b844f4d687a77",
+      "sha256": "71445005ab54f6c3d608141abf3d4c47af2eb69873536a0e2180ae8fc0c024e7",
       "executable": false
     },
     "src/lanyard/domain/coverage.ts": {

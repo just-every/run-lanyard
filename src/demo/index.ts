@@ -70,12 +70,12 @@ export async function seedDemo(env: Bindings, { ownerEmail, now }: { ownerEmail:
  const jess = `demo-staff-${team.findIndex(m => m.name === 'Jess Morales') + 1}`, saturday = addDays(week, 5)
  const call = s.shifts.find(x => x.staffId === jess && x.rosterId === 'demo-roster-this' && dateKey(x.start, TZ) === saturday)!
  const calledAt = earlier(minus(at, 10), wall(saturday, '06:12')), sameDay = dateKey(calledAt, TZ) === saturday
- const list = shortlist(s, call), offerAt = minus(calledAt, -2)
+ const list = shortlist(s, call, calledAt), offerAt = minus(calledAt, -2)
  Object.assign(call, { revision: 3, callout: { staffId: jess, note: sameDay ? 'I can’t come in this morning.' : 'I can’t make my Saturday shift.', at: calledAt, by: jess, qualified: list.qualified, leftOut: list.leftOut } })
  const answers: Record<string, [string, number, string]> = { 'Luis Ortega': ['accepted', 9, 'I can be there by 7.'], 'Marisol Peña': ['declined', 5, sameDay ? 'No puedo hoy, lo siento.' : 'No puedo el sábado, lo siento.'] }
  for (const f of list.qualified) {
   const answer = answers[staff.find(p => p.id === f.staffId)!.name]
-  add('offers', `demo-offer-${f.staffId}`, { shiftId: call.id, staffId: f.staffId, before: f.before, after: f.after, status: answer?.[0] ?? 'sent', sentAt: offerAt, ...(answer ? { note: answer[2], respondedAt: minus(calledAt, -answer[1]) } : {}) }, answer ? 2 : 1)
+  add('offers', `demo-offer-${f.staffId}`, { shiftId: call.id, shiftRevision: call.revision, staffId: f.staffId, before: f.before, after: f.after, projectionWeek: f.projectionWeek, status: answer?.[0] ?? 'sent', sentAt: offerAt, ...(answer ? { note: answer[2], respondedAt: minus(calledAt, -answer[1]) } : {}) }, answer ? 2 : 1)
  }
  // Every seeded week has its sales forecast, so stepping between weeks keeps the labor footer whole.
  for (const monday of [earliest, last, week, next]) add('forecasts', `demo-forecast-ocean-beach-${monday}`, { week: monday, site: OCEAN_BEACH, days: forecast.days, budgetPercent: forecast.budgetPercent, savedBy: owner.id, savedAt: wall(addDays(monday, -4), '17:45') }, 2)

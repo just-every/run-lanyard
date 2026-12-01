@@ -58,12 +58,13 @@ export function replacementReview(s:State,staffId:string,shift:Row,at:string) {
  if(recorded.some(x=>overlap(x,candidate)))return refuse('already on')
  const restWork=[...recorded,...s.shifts.filter(x=>x.status==='published'&&x.start>=at)]
  if(minimumRestIssue(s,staffId,candidate,[],restWork)||pairs.some(({before,after})=>
-  after.policy?.weeklyRestReviews.some(r=>!before.policy?.weeklyRestReviews.some(p=>p.timeId===r.timeId))))return refuse('minimum rest')
+  'policy' in after&&after.policy.weeklyRestReviews.some(r=>
+   !('policy' in before&&before.policy.weeklyRestReviews.some(p=>p.timeId===r.timeId)))))return refuse('minimum rest')
  if(pairs.some(({after})=>after.projectedMinutes>60*Math.min(profileOf(s,staffId)?.maxHours??168,patternOn(s,staffId,after.week)?.maxHours??168)))return refuse('maximum hours')
- if(pairs.some(({after})=>after.policy?.classificationIncomplete))return refuse('overtime review required')
- if(pairs.some(({after})=>after.doubleMinutes))return refuse('double time')
+ if(pairs.some(({after})=>'policy' in after&&after.policy.classificationIncomplete))return refuse('overtime review required')
+ if(pairs.some(({after})=>'doubleMinutes' in after&&after.doubleMinutes))return refuse('double time')
  if(pairs.some(({after})=>after.overtimeMinutes))return refuse('overtime')
- if(pairs.some(({after})=>!after.policy&&Object.values(after.days).some(m=>m>DAY_LIMIT)))return refuse('daily hours limit')
+ if(pairs.some(({after})=>!('policy' in after)&&Object.values(after.days).some(m=>m>DAY_LIMIT)))return refuse('daily hours limit')
  return {fit:f,projection}
 }
 /** Teammates in the caller's position (everyone, if positions are not set): qualified by least hours after,
