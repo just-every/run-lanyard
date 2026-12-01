@@ -24,6 +24,12 @@ Read the [Staff CSV reference](STAFF-IMPORT.md) for quoting, limits and validati
 
 Apply uses the exact CSV and fingerprint you reviewed. Changing even whitespace needs a new preview. Existing people are never overwritten. Resolve conflicts before applying; do not expect the importer to merge records silently.
 
+## Import from Homebase
+
+In the Homebase dashboard, open **Team → Roster** and download the employee roster as CSV. In Lanyard, sign in as the owner, open **Import staff**, and upload the file under **Import from Homebase**. Review the staff list and line-level messages, then select **Apply Homebase import**. Use **Import jobs** to resume, view the journal or undo. Uploading the same bytes again opens the existing job. [Homebase employee roster export](https://www.joinhomebase.com/free-employee-database)
+
+The importer reads **First Name** and **Last Name** (or **Name**), **Email Address**, and **Payroll ID** when present. It uses employee IDs when available and otherwise identifies people by email. Upload up to 100 rows and 100,000 UTF-8 bytes. Exact duplicate staff rows appear as warnings. Missing or invalid emails and conflicting rows must be fixed before applying. Imported people begin inactive, with no invitations sent. The journal retains the original CSV, including extra columns. Shifts, dates and payroll history stay in Homebase. The included test fixture uses synthetic data. [Homebase team member fields](https://support.joinhomebase.com/s/article/Step-2-Adding-Your-Team-to-Homebase)
+
 ## Finish the import
 
 Open **Import jobs** and inspect the job's state and checkpoint. A request processes at most ten rows. Use **Resume import** until the job is completed. Resume continues the retained plan; it does not fetch or reparse another file.
@@ -39,9 +45,3 @@ For a completed job, open **Resume or undo** and select **Undo import**. For a p
 Undo removes untouched imported people. It preserves people who have since been activated, edited or used in availability, leave, shifts, clocks, timesheets or payroll. Inspect the journal for conflicts rather than assuming the whole job disappeared.
 
 Undo and rollback keep the journal and original CSV. They are not personal-data erasure. Imported identities cannot use **Erase unused staff**; deactivate them to revoke access while keeping their records.
-
-## Import from Homebase
-
-In the Homebase dashboard, open **Team → Roster** and download the employee roster as CSV. In Lanyard, sign in as the owner, open **Import staff**, and upload the file under **Import from Homebase**. Review the staff list and line-level messages, then select **Apply Homebase import**. Use **Import jobs** to resume, view the journal or undo. Uploading the same bytes again opens the existing job. [Homebase employee roster export](https://www.joinhomebase.com/free-employee-database)
-
-The importer reads **First Name** and **Last Name** (or **Name**), **Email Address**, and **Payroll ID** when present. It uses employee IDs when available and otherwise identifies people by email. Upload up to 100 rows and 100,000 UTF-8 bytes. Exact duplicate staff rows appear as warnings. Missing or invalid emails and conflicting rows must be fixed before applying. Imported people begin inactive, with no invitations sent. The journal retains the original CSV, including extra columns. Shifts, dates and payroll history stay in Homebase. The included test fixture uses synthetic data.

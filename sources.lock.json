@@ -430,7 +430,7 @@
       "executable": false
     },
     "docs/MOVE-IN.md": {
-      "sha256": "f5953d257555f3c7cba5f22538c64754f9b26a62cbca4d55c1489147010b8f45",
+      "sha256": "fc47e275249ed7e0f185e957d2851d02793d79b80a0cb8eb3f6fea1214bd8c7e",
       "executable": false
     },
     "docs/PAYROLL.md": {
@@ -1982,7 +1982,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "60aa48925159c805eb85ae43ccc994d00d15be487d5505c0f6857c8cfc0d6617",
+      "sha256": "e4884e016fd55a786d7ec5067ff3a1fc5d07e1451e22d46d27ea2e1c405c7f6a",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -2006,7 +2006,7 @@
       "executable": false
     },
     "src/lanyard/movein/index.ts": {
-      "sha256": "3076f49d8a912eecba09221b3257224753e76a3f5105ffb9e2b78254a645faf9",
+      "sha256": "b6a8b1e9e23e5c8b47174ad3ea5ee8d0ae5f7f8371379214ea38fd37d444a7af",
       "executable": false
     },
     "src/lanyard/movein/targets.ts": {
@@ -2182,7 +2182,7 @@
       "executable": false
     },
     "src/lanyard/ui/homebase-import.ts": {
-      "sha256": "980a115e11563ad1346918c523c5a705934cf0edf39e930de588206816bae88a",
+      "sha256": "cd07124e4228719036f958018ea4dd0704834c8615e51ebe2c41a0d87bfa1a7b",
       "executable": false
     },
     "src/lanyard/ui/icons.ts": {
@@ -4902,7 +4902,7 @@
       "executable": false
     },
     "tests/homebase-roster-journey.mjs": {
-      "sha256": "f4ef9c68ccd6f0db28d352efb598bea1021b014cdf0dfbb038718c4f066bdbfb",
+      "sha256": "b702ab2ab4802c7ca9eae7e7b544ad612b2d6e96a75043548353534b8a89349f",
       "executable": false
     },
     "tests/hosted-installation-journey.mjs": {

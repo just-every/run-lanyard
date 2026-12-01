@@ -46,12 +46,12 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   // A new installation takes the time zone its owner gave at setup until anything is saved.
   if (env.VENUE_TIMEZONE) await env.DB.prepare('UPDATE l_meta SET timezone=? WHERE id=1 AND version=0 AND timezone<>?').bind(zone(env.VENUE_TIMEZONE), zone(env.VENUE_TIMEZONE)).run()
   // Independent reads go to D1 together, so a page waits for one round trip instead of several in a row.
-  const [snap, keys, partners, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), who.role === 'owner' ? listImportJobs(env.DB, who) : null])
+  const [snap, keys, partners, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), listImportJobs(env.DB, who)])
   const revokedKiosks=who.role==='owner'||who.role==='manager'?(await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE revoked_at IS NOT NULL OR locked=1').all<{id:string;site:string}>()).results.filter(d=>who.role==='owner'||d.site===(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site).map(d=>d.id):[]
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
@@ -323,7 +323,8 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
           displayed={demand,learning:await learnProposalRead(env.DB,who,demand.site,8)}
         }
         if(new URL(back,url.origin).pathname==='/app/access')displayed={access:await customAccessRead(env.DB,who)}
-        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message: name==='policy.preview'?'Preview ready. Review the changes below before applying.':'Saved.', result: displayed }), name.startsWith('clockbrowser.') ? result : null)
+        const message = name === 'import.homebase.preview' ? undefined : name === 'policy.preview' ? 'Preview ready. Review the changes below before applying.' : 'Saved.'
+        const response=withClockCookie(await renderApp(await state(request,env,who,back.startsWith('/app/chat')), back, { message, result: displayed }), name.startsWith('clockbrowser.') ? result : null)
         if(name==='kiosk.enroll')response.headers.append('set-cookie',String((result as any).cookie))
         return response
       }

@@ -92,6 +92,8 @@ export async function homebaseRosterJourney() {
       const repeatApply = await company.cmd('import.homebase.apply', { fileData, fingerprint })
       assert.equal(repeatPreview.job.id, job.id)
       assert.equal(repeatApply.job.id, job.id)
+      const repeated = await submit('import.homebase.preview', previewForm)
+      assert.ok((await repeated.text()).includes('View Homebase journal'))
       assert.equal((await company.state()).staff.length, 13)
       assert.equal((await company.state()).importJobs.length, 1)
       assert.deepEqual((await other.state()).importJobs, [])

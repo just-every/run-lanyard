@@ -16,7 +16,8 @@ export function homebaseImport(preview?: HomebasePreview, file?: string | { data
   let body = card('Import from Homebase', upload)
   if (!preview) return body
   if (preview.job) {
-    return body + card('Homebase import already exists', `<p>Find job <code>${h(preview.job.id.slice(0, 8))}</code> in Import jobs to see its progress and journal.</p>`)
+    const journal = form('import.journal', 'import', hidden('jobId', preview.job.id), 'View Homebase journal', '', 'secondary')
+    return body + card('Homebase import already exists', journal)
   }
   const staff = preview.staff ?? []
   const diagnostics = preview.diagnostics?.map(item =>

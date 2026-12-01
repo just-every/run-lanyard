@@ -36,11 +36,13 @@ const mapping: ImportMapping = {
 }
 const staffValues = (plan: ImportPlan) => plan.entries.flatMap(entry => entry.effects.map(effect => effect.value as Record<string, any>))
 
-const staffJobs = "destination=? AND namespace IN (?,?) AND mapping_version=? AND principal_id=?"
+const staffJobs = 'destination=? AND namespace IN (?,?) AND mapping_version=? AND principal_id=?'
 
-export function listImportJobs(db: D1Database, actor: ImportActor) {
-  return db.prepare(`SELECT id,state,checkpoint,total,fingerprint,error,namespace FROM ik_jobs WHERE ${staffJobs} ORDER BY rowid DESC LIMIT 30`)
+export async function listImportJobs(db: D1Database, actor: ImportActor) {
+  if (actor.role !== 'owner') return []
+  const { results } = await db.prepare(`SELECT id,state,checkpoint,total,fingerprint,error FROM ik_jobs WHERE ${staffJobs} ORDER BY rowid DESC LIMIT 30`)
     .bind(destination, namespace, homebaseNamespace, mappingVersion, actor.id).all()
+  return results
 }
 
 async function importHomebase(db: D1Database, context: D1ImportContext, name: string, input: Record<string, unknown>) {
@@ -52,7 +54,7 @@ async function importHomebase(db: D1Database, context: D1ImportContext, name: st
   const apply = name === 'import.homebase.apply'
   if (blocking) {
     if (apply) throw new ImportError('invalid_staff_row', 422, 'Fix the Homebase CSV errors and preview again')
-    return { diagnostics: source.diagnostics, staff: source.records.map(record => record.payload), blocking }
+    return { diagnostics: source.diagnostics, staff: source.records.map(record => record.payload) }
   }
   const plan = await planD1Import(source, mapping, context)
   if (apply && requiredText(input.fingerprint, 'fingerprint') !== plan.fingerprint) {
