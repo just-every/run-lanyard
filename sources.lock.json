@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "738613c938cab7aba08e03f0bff3ff09f72b701b872c222cc46229148e309a78",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "f4544d04d83d18ce95929f74d306ccc9173a5265e58cd9fb004ad9bd4be197f8",
       "executable": false
     },
     "DEMO.md": {
@@ -1546,7 +1546,7 @@
       "executable": false
     },
     "src/lanyard/domain/earnings.ts": {
-      "sha256": "d3b16d4090b7bcb7e5587e562d918dfcdadab5482904018c02c26acf925283b6",
+      "sha256": "b2b32e6619eccabe85c13ee17bef852c8ec77fe24012745b0a502ccfecc21e4a",
       "executable": false
     },
     "src/lanyard/domain/event-notice-subjects.ts": {
@@ -2042,7 +2042,7 @@
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
-      "sha256": "d68b4161e0820042095243a0ac1f2083b507453336196a92ba39f92e6b76e8cb",
+      "sha256": "fa6609d445d9e4aeec0f1b4353dffaac5a53cc3af48c3ea81f926070bb341829",
       "executable": false
     },
     "src/lanyard/ui/aca.ts": {
@@ -2138,7 +2138,7 @@
       "executable": false
     },
     "src/lanyard/ui/earnings.ts": {
-      "sha256": "c40aee80f2a5eda4058f885dbbec78ae5af1884de44ab9e6d566d9f4d129fe4b",
+      "sha256": "22f725a92528bc80b7d70fc368a530380378e17dcf5db6b25bc05db14b39e793",
       "executable": false
     },
     "src/lanyard/ui/fairness-compare.ts": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "0bc16b9e6f9531f27b6925443d8d32a8930df29f63abd8116c51514ac0e14a8f",
+      "sha256": "cfc027d00d03a6764955f1016ec5b471da6d4b7f84485bd840df58d3acc1aa8c",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -5010,7 +5010,7 @@
       "executable": false
     },
     "tests/policy-earnings-journey.mjs": {
-      "sha256": "1ec3d8db752bf5959a7185edbc74bdbc7d9b9342c6cf9b5533ab2310a7e6f1a9",
+      "sha256": "aaca9fba603a1533c3dea98bda53545bc812cf210338fc9144ed351a593c7965",
       "executable": false
     },
     "tests/policy-journey.mjs": {
@@ -5074,7 +5074,7 @@
       "executable": false
     },
     "tests/report-pool-journey.mjs": {
-      "sha256": "63c3f51a3e6c93f72da6909ef19239cfba6d5697ac8a99c0b6ec96f611b9c19b",
+      "sha256": "f9c73e65b44f5549127564828729383b59483fb03fd0f46b4344f8d9ab82279a",
       "executable": false
     },
     "tests/reports-journey.mjs": {
@@ -5126,7 +5126,7 @@
       "executable": false
     },
     "tests/transfer-journey.mjs": {
-      "sha256": "37eda4e4f058b8ca6f96330438ec8f3ef328de874469af6976819c4f518ff958",
+      "sha256": "98c505f746ff1683efa22ad0f7b7940b004c606da152b677db092d75b2288782",
       "executable": false
     },
     "tests/worker.ts": {

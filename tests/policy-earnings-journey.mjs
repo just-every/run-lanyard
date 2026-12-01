@@ -13,6 +13,55 @@ async function wage(h,p,rate){
 }
 async function approve(h,spec){const t=await h.cmd('time.prepare',{...spec,reason:'Recorded service hours reviewed against the signed timesheet'});return h.cmd('time.approve',pin(t))}
 async function own(h,person,on=week){const r=await h.send(`/api/lanyard/state?week=${on}`,undefined,person.cookie);assert.equal(r.status,200,r.text);return r.value}
+
+export async function dailyCafeEarnings(h) {
+ await h.cmd('settings.save',{timezone:'UTC'})
+ const alex=await h.person('Alex'),ben=await h.person('Ben')
+ const job=await h.cmd('job.save',{name:'Service',skills:[],certifications:[]})
+ for(const person of [alex,ben]){
+  await wage(h,person,'20.00')
+  await h.cmd('workforce.save',{staffId:person.id,jobs:[job.id],sites:['East','West'],skills:[],certifications:[],preferences:[],minHours:0,maxHours:40,classification:'hourly employee',employmentType:'part-time',startDate:'2026-01-01',rates:[]})
+ }
+ await approve(h,{...shift(alex.id,week,8,2),job:job.id})
+ await approve(h,{...shift(ben.id,week,8,2),job:job.id})
+ await approve(h,{...shift(alex.id,week,10,4,'West'),job:job.id})
+ await approve(h,{...shift(alex.id,week,22,4,'West'),job:job.id,breakMinutes:1})
+ const tuesday=days(week,1)
+ await h.cmd('time.prepare',{...shift(alex.id,tuesday,8,1),job:job.id,reason:'Awaiting approval'})
+ for(const [site,participants,cents] of [['West',[alex.id],1203],['East',[alex.id,ben.id],1000]]){
+  const draft=await h.cmd('tip.pool.prepare',{site,date:week,jobs:[job.id],participants,inputs:[{reference:'Service tips '+site,cents}],declarationIds:[],reason:'Reviewed service tips'})
+  await h.cmd('tip.pool.approve',{...pin(draft),consent:true})
+ }
+ const daily=[
+  {date:week,site:'East',approvedMinutes:120,tipCents:500},
+  {date:week,site:'West',approvedMinutes:360,tipCents:1203},
+  {date:tuesday,site:'West',approvedMinutes:119,tipCents:0},
+ ]
+ const e=(await own(h,alex)).ownEarnings
+ assert.deepEqual(e.daily,daily)
+ assert.equal(e.daily.reduce((n,r)=>n+r.approvedMinutes,0),e.regularMinutes+e.overtimeMinutes+e.doubleMinutes)
+ assert.equal(e.daily.reduce((n,r)=>n+r.tipCents,0),e.tips.costCents)
+ assert.equal(e.pendingMinutes,60)
+ assert.deepEqual((await own(h,ben)).ownEarnings.daily,[daily[0]])
+ assert.deepEqual((await own(h,alex,days(week,7))).ownEarnings.daily,[])
+
+ const card=async()=>{
+  const page=await h.send('/app/time?week='+week,undefined,alex.cookie)
+  assert.equal(page.status,200)
+  return page.text.match(/<section class="card" id="earnings">([\s\S]*?)<\/section>/)[1]
+ }
+ const renderedRows=content=>[...content.match(/<table[^>]*aria-labelledby="earnings-daily"[^>]*>([\s\S]*?)<\/table>/)[1]
+  .matchAll(/<tr>\s*<th scope="row">([\s\S]*?)<\/tr>/g)].map(match=>match[1].replace(/<[^>]+>/g,' ').trim().replace(/\s+/g,' '))
+ assert.deepEqual(renderedRows(await card()),['Mon Oct 12 · East 2.0 hrs $5.00','Mon Oct 12 · West 6.0 hrs $12.03','Tue Oct 13 · West 1 h 59 min $0.00'])
+ await h.cmd('earnings.save',{estimates:false})
+ const off=(await own(h,alex)).ownEarnings,hidden=await card()
+ assert.deepEqual(off.daily,daily.map(row=>({...row,tipCents:null})))
+ assert.equal(off.pendingMinutes,60)
+ assert.equal(off.tips.costCents,null)
+ assert.doesNotMatch(hidden,/\$|Tip share/)
+ assert.deepEqual(renderedRows(hidden),['Mon Oct 12 · East 2.0 hrs','Mon Oct 12 · West 6.0 hrs','Tue Oct 13 · West 1 h 59 min'])
+}
+
 async function fixture(h,rates=['20.00','30.00']){
  await h.cmd('settings.save',{timezone:'UTC'})
  const alex=await h.person('Alex'),ben=await h.person('Ben')
@@ -90,6 +139,7 @@ async function splitPeriod(){
   const e=(await own(h,alex,'2026-10-19')).ownEarnings
   assert.deepEqual([e.week,e.end,e.payDate],['2026-10-16','2026-10-31','2026-11-05'])
   assert.deepEqual([e.regularMinutes,e.overtimeMinutes,e.doubleMinutes,e.estimateCents],[0,480,0,24000],'earlier workweek hours establish overtime, but do not enter this period pay')
+  assert.deepEqual(e.daily,[{date:'2026-10-16',site:'East',approvedMinutes:480,tipCents:0}])
   assert.equal((await own(h,alex,'2026-11-02')).ownEarnings.estimateCents,0,'empty later period cannot inherit earlier pay')
   const ben=await h.person('Ben');await wage(h,ben,'20.00');await approve(h,shift(ben.id,'2026-10-18',22,4))
   assert.equal((await own(h,ben)).ownEarnings.regularMinutes,240,'unassigned overnight record stays in the week of its venue start')
@@ -112,6 +162,9 @@ export async function policyEarningsBrowser(){
    assert.match(await row('Overtime (approved)').innerText(),/4\.0 hrs/)
    assert.match(await row('Double time (approved)').innerText(),/1\.0 hrs/)
    assert.match(await row('Pending approval (not in the estimate)').innerText(),/2\.0 hrs/)
+   const daily=card.getByRole('table',{name:'Daily hours by cafe'})
+   assert.match(await daily.getByRole('row').filter({hasText:'Mon Oct 12 · East'}).innerText(),/5\.0 hrs/)
+   assert.match(await daily.getByRole('row').filter({hasText:'Mon Oct 12 · West'}).innerText(),/8\.0 hrs/)
    assert.match(await card.innerText(),/\$431\.46/);assert.match(await card.innerText(),/weighted-average estimate/)
    assert.equal(await card.getByRole('link',{name:'Open your pay statement'}).getAttribute('href'),'https://payroll.example/statements')
    const shot=async label=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(process.env.POLICY_EARNINGS_SCREENS){await mkdir(process.env.POLICY_EARNINGS_SCREENS,{recursive:true});await page.screenshot({path:join(process.env.POLICY_EARNINGS_SCREENS,`${label}-${width}.png`)})}}

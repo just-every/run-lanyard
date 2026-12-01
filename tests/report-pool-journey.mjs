@@ -89,6 +89,7 @@ export async function reportsPoolApi(){
   assert.ok(changedWork.rows.filter(r=>r.status==='pool approved').every(r=>r.incomplete),'Changed approved work marks retained pool allocations incomplete')
   const reviewState=(await h.send('/api/lanyard/state?week='+day,undefined,people[0].cookie)).value
   assert.equal(reviewState.ownEarnings.tips.reviewRequired,true);assert.equal(reviewState.ownEarnings.estimateCents,null)
+  assert.equal(reviewState.ownEarnings.daily.find(r=>r.date===day&&r.site==='East').tipCents,null)
   assert.ok((await h.state()).tipChecks.every(r=>r.poolReviewRequired&&r.makeUpCents===null))
   const beforeRefusedPayroll=await records()
   await h.cmd('payroll.prepare',{templateId:template.id},h.owner,409);assert.equal(await records(),beforeRefusedPayroll)
@@ -96,6 +97,8 @@ export async function reportsPoolApi(){
   const current=await read();assert.equal(current.rows.some(r=>r.sourceId===approved.id),false)
   assert.equal(current.totals.find(r=>r.kind==='tips').knownAmountCents,1300)
   assert.deepEqual(people.map(p=>current.rows.find(r=>r.status==='pool approved'&&r.staffId===p.id).amountCents),[260,260,780])
+  const revised=(await h.send('/api/lanyard/state?week='+day,undefined,people[0].cookie)).value.ownEarnings
+  assert.deepEqual(revised.daily,[{date:day,site:'East',approvedMinutes:60,tipCents:260}])
   assert.ok(current.rows.filter(r=>r.status==='pool approved').every(r=>r.sourceId===corrected.id))
   const delta=await h.cmd('payroll.prepare',{templateId:template.id})
   assert.deepEqual(people.map(p=>delta.lines.find(l=>l.payInputId&&l.staffId===p.id).costCents),[93,-74,280])

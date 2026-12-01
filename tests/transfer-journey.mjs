@@ -63,6 +63,8 @@ export async function transferApi(h) {
  const moving=(await h.cmd('clock.out',{commandId:id(),capturedAt:after(tuesday,240),breakMinutes:0},alex.cookie)).timesheet;assert.ok(moving.exceptions.includes('off-network punch'))
  const split=await h.cmd('time.approve',pin(moving),manager.cookie)
  assert.deepEqual(split.workSegments.map(p=>[p.job,p.site,p.minutes]),[['','Ocean Beach',120],[counter.id,'Mission',120]])
+ const earnings=(await h.send('/api/lanyard/state?week='+week,undefined,alex.cookie)).value.ownEarnings
+ assert.deepEqual(earnings.daily.filter(r=>r.date===days(week,1)).map(r=>[r.site,r.approvedMinutes]),[['Mission',120],['Ocean Beach',120]])
  assert.deepEqual((await h.cmd('payroll.prepare',{ids:[split.id]})).lines.map(l=>[l.job,l.site,l.minutes]),[['','Ocean Beach',120],[counter.id,'Mission',120]])
  for(const [site,minutes] of [['Ocean%20Beach',120],['Mission',120]]){const r=await h.send(`/api/lanyard/intervals?site=${site}&date=${days(week,1)}&size=60`,undefined,h.owner);assert.equal(Math.round(r.value.intervals.reduce((n,p)=>n+p.actual.minutes,0)),minutes,`each cafe counts only its own segment: ${site}`)}
  // The week's overtime counts every segment: 421 + 240 + 4 × 510 minutes.

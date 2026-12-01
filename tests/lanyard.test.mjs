@@ -2322,6 +2322,10 @@ test('COST-002: policy daily and double-time risk prices actual and remaining wo
 test('COST-002: policy estimates, cited inputs, tooltips and substitute end state at 1440 and 390',async()=>{const {policyCostBrowser}=await import('./policy-cost-journey.mjs');await policyCostBrowser()})
 test('POLICY-001: preset releases require current reviewed open-period calculations and retain previous rule inputs',async()=>{const {policyReleaseReview}=await import('./policy-release-journey.mjs');await policyReleaseReview()})
 test('EARN-001: daily policy overtime, double time and retained rates reach only the employee estimate across period boundaries',async()=>{const {policyEarningsApi}=await import('./policy-earnings-journey.mjs');await policyEarningsApi()})
+test('EARN-001: daily approved hours and tip shares at two cafes reconcile to the employee pay period',()=>run(async h=>{
+ const {dailyCafeEarnings}=await import('./policy-earnings-journey.mjs')
+ await dailyCafeEarnings(h)
+},{now:'2026-10-26T12:00:00Z'}))
 test('EARN-001: policy estimate categories, hidden amounts and account tooltip at 1440 and 390',async()=>{const {policyEarningsBrowser}=await import('./policy-earnings-journey.mjs');await policyEarningsBrowser()})
 
 test('PRIVACY-001: authorized former employee export, held history and explicit journal dispositions preserve employment facts',()=>run(async h=>{
