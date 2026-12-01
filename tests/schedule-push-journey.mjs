@@ -44,6 +44,101 @@ async function receive(request,recipient){
  return JSON.parse(clear.subarray(0,delimiter))
 }
 
+export async function confirmationReminderPushJourney(){
+ const devices=['eligible','opted-out','quiet','confirmed'].map(device)
+ const byEndpoint=new Map(devices.map(d=>[d.input.endpoint,d]))
+ const attempts=[],providerErrors=[]
+ const published='2026-11-02T07:55:00Z',due='2026-11-02T08:00:00Z',start='2026-11-02T18:00:00Z'
+ const time=at=>({'x-test-now':String(Date.parse(at))})
+ const h=await harness({now:published,auth:{INSTALLATION_KEY:randomBytes(32).toString('hex')},pushOutbound:async request=>{
+  try{
+   const recipient=byEndpoint.get(request.url)
+   attempts.push({recipient,ttl:Number(request.headers.get('ttl')),message:await receive(request,recipient)})
+   return new Response(null,{status:201})
+  }catch(error){providerErrors.push(error);return new Response(null,{status:400})}
+ }})
+ try{
+  await h.finishSetup()
+  await h.cmd('settings.save',{timezone:'America/Los_Angeles'})
+  await h.cmd('noticerule.save',{site:'',ackMinutes:5})
+  const people=[]
+  for(const [i,name] of ['Eligible','Optedout','Quiet','Confirmed'].entries()){
+   const person=await h.person(name)
+   people.push(person)
+   await h.cmd('schedule.push.subscribe',devices[i].input,person.cookie)
+   await h.cmd('availability.save',{staffId:person.id,start,end:'2026-11-02T22:00:00Z'})
+  }
+  const [eligible,optedOut,quiet,confirmed]=people
+  const quietHours={quietStart:'22:00',quietEnd:'06:00'}
+  await h.cmd('notice.quiet.save',quietHours,'',401)
+  await h.cmd('notice.quiet.save',{...quietHours,staffId:eligible.id},quiet.cookie,400)
+  await h.cmd('notice.quiet.save',{...quietHours,quietEnd:''},quiet.cookie,400)
+  const settingsPage=await h.mf.dispatchFetch(h.origin+'/app/action?name=notice.quiet.save&returnTo=%2Fapp%2Fschedule',{
+   method:'POST',headers:{origin:h.origin,cookie:quiet.cookie,...time(published),'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams(quietHours),
+  })
+  assert.equal(settingsPage.status,200)
+  const settingsHtml=await settingsPage.text()
+  assert.match(settingsHtml,/Quiet hours for confirmation reminders/)
+  assert.match(settingsHtml,/name="quietStart" type="time" value="22:00"/)
+  assert.match(settingsHtml,/name="quietEnd" type="time" value="06:00"/)
+  assert.deepEqual((await h.state(eligible.cookie)).noticepreferences,[])
+  const shift={start,end:'2026-11-02T22:00:00Z',breakMinutes:0,label:'Private assignment label'}
+  const draft=await h.cmd('roster.prepare',{week:'2026-11-02',shifts:people.map(p=>({...shift,staffId:p.id}))})
+  const tick=async at=>{
+   const result=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(at),cron:'*/15 * * * *'})
+   assert.equal(result.outcome,'ok')
+  }
+  const reminderLink='/app/schedule#reminder-inbox'
+  const pushedReminders=()=>attempts.filter(x=>x.message.href===reminderLink)
+  const reminders=async (person,at)=>{
+   const response=await h.send('/api/lanyard/state',undefined,person.cookie,time(at))
+   assert.equal(response.status,200)
+   return response.value.notices.filter(n=>n.kind==='acknowledgment')
+  }
+  await tick(published)
+  assert.equal(attempts.length,0,'a draft cannot dispatch')
+  await h.cmd('roster.publish',pin(draft))
+  await tick(published)
+  assert.deepEqual(providerErrors,[])
+  assert.equal(attempts.length,4,'publication pushes are distinct from timed reminders')
+  await h.cmd('schedule.push.unsubscribe',{endpoint:devices[1].input.endpoint},optedOut.cookie)
+  const confirmedShift=(await h.state(confirmed.cookie)).shifts[0]
+  await h.cmd('shift.confirm',pin(confirmedShift),confirmed.cookie)
+  await tick('2026-11-02T07:59:59Z')
+  assert.deepEqual(pushedReminders(),[])
+  assert.deepEqual(await reminders(eligible,'2026-11-02T07:59:59Z'),[])
+
+  await tick(due)
+  assert.deepEqual(providerErrors,[])
+  assert.equal(pushedReminders().length,1)
+  const [delivery]=pushedReminders(),[reminder]=await reminders(eligible,due)
+  assert.equal(delivery.recipient,devices[0])
+  assert.equal(delivery.ttl,(Date.parse(start)-Date.parse(due))/1000)
+  assert.deepEqual(delivery.message,{id:reminder.id,title:'Confirm your current shift',body:'Open Lanyard to review and confirm your shift.',lang:'en',href:reminderLink})
+  for(const person of [eligible,optedOut,quiet]){
+   assert.equal((await reminders(person,due)).length,1)
+   const page=await h.send('/app/schedule',undefined,person.cookie,time(due))
+   assert.match(page.text,/<strong>Confirm your current shift<\/strong>/)
+  }
+  assert.deepEqual(await reminders(confirmed,due),[])
+  const current=(await h.send('/api/lanyard/state',undefined,eligible.cookie,time(due))).value.shifts[0]
+  assert.equal(current.confirmedAt,undefined,'a provider acceptance cannot confirm a shift')
+
+  await tick(due)
+  await h.restart()
+  await Promise.all([tick(due),tick(due)])
+  const afterQuiet='2026-11-02T14:00:00Z'
+  await tick(afterQuiet)
+  assert.equal((await reminders(quiet,afterQuiet)).length,1,'quiet hours leave a durable in-app reminder')
+  await h.cmd('shift.confirm',pin(current),eligible.cookie,200,time(afterQuiet))
+  await tick(afterQuiet)
+  assert.deepEqual(await reminders(eligible,afterQuiet),[])
+  assert.deepEqual(providerErrors,[])
+  assert.equal(pushedReminders().length,1,'replay, restart and the end of quiet hours do not resend')
+ }finally{await h.close()}
+}
+
 export async function schedulePushJourney(){
  const phone=device('phone'),laptop=device('laptop'),spanish=device('spanish'),optedOut=device('opted-out'),expired=device('expired')
  const devices=new Map([phone,laptop,spanish,optedOut,expired].map(d=>[d.input.endpoint,d]))

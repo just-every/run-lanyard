@@ -25,7 +25,7 @@ function noTransform(response: Response): Response {
 }
 
 export default withDemo({
-  scheduled: lanyardScheduled,
+  scheduled: (controller, env) => lanyardScheduled(controller, env),
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset

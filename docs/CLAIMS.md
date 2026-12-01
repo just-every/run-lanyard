@@ -45,7 +45,7 @@ Generated from [CONTRACT.md](../CONTRACT.md). Each status carries the evidence a
 | ROSTER-004 | Team schedule visibility for staff | done |
 | NOTICE-001 | Delivered schedule notices and acknowledgment | partial |
 | NOTICE-002 | Reminders escalation and payroll follow-up | done |
-| NOTICE-003 | Reminder delivery under employee contact settings | missing |
+| NOTICE-003 | Reminder delivery under employee contact settings | partial |
 | CHAT-001 | Team messaging and operational handover | partial |
 | CAL-001 | Google and Outlook calendar subscriptions | partial |
 | FEEDBACK-001 | Post-shift employee feedback | done |

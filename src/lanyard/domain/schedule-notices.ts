@@ -10,6 +10,10 @@ export const schedulePushTtl=86400
 
 /** Leave assignment details behind sign-in, including on shared lock screens. */
 export function schedulePushMessage(id:string,kind:string,language:'en'|'es'){
+ if(kind==='acknowledgment')return {
+  id,title:translate(language,'Confirm your current shift'),body:translate(language,'Open Lanyard to review and confirm your shift.'),
+  lang:language,href:'/app/schedule#reminder-inbox'
+ }
  const title=translate(language,kind==='publication'?'Shift published':kind==='cancellation'?'Shift canceled':'Shift changed')
  return {id,title,body:translate(language,'Open your Lanyard schedule inbox to review.'),lang:language,href:scheduleInboxLink}
 }

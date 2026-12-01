@@ -49,6 +49,8 @@ Open **Schedule → Schedule inbox** on each device you want to use. Choose **Tu
 
 Lanyard sends a notification when one of your shifts is published, changed or canceled. It starts dispatch after the schedule is saved and checks for pending notifications on its scheduled run. A newer assignment can supersede a notice before it is sent. The inbox shows how many devices are queued, accepted by the browser push provider, failed or awaiting confirmation of an attempt. Select the notification to open your Schedule inbox, then choose **Acknowledge notice** after reviewing the update. Shift details are visible in your signed-in inbox.
 
+A manager can set an **Acknowledgment deadline after publication** in **Reminder settings** for the cafe. When that deadline passes and your published shift still needs confirmation, Lanyard can send one reminder to each opted-in browser. Choose **Quiet hours for confirmation reminders** in the Schedule inbox and enter a start and end in venue time, such as 22:00 to 06:00. Reminders that fall due during that window stay in your **Reminder inbox**. Leave both times blank to turn quiet hours off.
+
 To stop notifications on a device, choose **Turn off browser notifications** in its Schedule inbox. The inbox remains available. Archives carry your schedule notices and acknowledgments. After restoring the installation, turn notifications on again on each device. The browser push outcomes shown in the restored inbox reflect attempts made by that installation.
 
 ## Copy and repeat

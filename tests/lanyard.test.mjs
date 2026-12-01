@@ -2278,6 +2278,7 @@ test('LEARN-001: retained pre-service manual forecasts reconcile to corrected da
 
 test('native schedule notices atomically follow assignments, isolate recipients and retain explicit acknowledgment across restart',()=>run(async h=>{const {scheduleNoticesApi}=await import('./notices-journey.mjs');await scheduleNoticesApi(h)},{now:'2026-11-02T12:00:00.000Z'}))
 test('NOTICE-001: opted-in devices receive bilingual browser push once across replay, independently of acknowledgment',async()=>{const {schedulePushJourney}=await import('./schedule-push-journey.mjs');await schedulePushJourney()})
+test('NOTICE-003: a due shift confirmation sends one browser push, respecting opt-out, quiet hours and confirmation',async()=>{const {confirmationReminderPushJourney}=await import('./schedule-push-journey.mjs');await confirmationReminderPushJourney()})
 test('employees review schedule changes, cancellations and distinct notice acknowledgments in their native inbox',async()=>{const {scheduleNoticesBrowser}=await import('./notices-journey.mjs');await scheduleNoticesBrowser()})
 test('durable in-Lanyard reminders survive cron replay and restart, withdraw on resolution and escalate once',()=>run(async h=>{const {noticesApi}=await import('./notices-journey.mjs');await noticesApi(h)}))
 test('reminder inbox and manager settings work on Schedule and Time at 1440 and 390',async()=>{const {noticesBrowser}=await import('./notices-journey.mjs');await noticesBrowser()})
