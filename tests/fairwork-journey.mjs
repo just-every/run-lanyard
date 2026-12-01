@@ -118,6 +118,94 @@ export async function fairworkApi(){
  assert.deepEqual(restored.shifts,state.shifts,'consequence review does not publish a proposed change');assert.equal(restored.batches.length,0)
  }finally{await h.close()}
 }
+
+export async function fairworkConsentApi(){
+ const outbound=[]
+ const h=await harness({now,observeOutbound:request=>outbound.push(request.url)})
+ try{
+  const {maya,manager,shift}=await fixture(h),coworker=await h.person('AveryChen')
+  const owner=(await h.state()).actor,employee=(await h.state(maya.cookie)).actor
+  const proposal={shiftId:shift.id,shiftRevision:shift.revision,action:'change',start:'2026-11-03T07:00:00Z',end:shift.end,reason:'Earlier opening for the market'}
+  const unchanged=async operation=>{
+   const before=await h.state(),sent=outbound.length
+   await operation()
+   assert.deepEqual(await h.state(),before)
+   assert.equal(outbound.length,sent)
+  }
+  const record=async(name,input,cookie,actor)=>{
+   const before=await h.state(),sent=outbound.length,result=await h.cmd(name,input,cookie),after=await h.state()
+   for(const key of ['shifts','rosters','postings','timesheets','batches','premiuminputs','notices','fairworkreviews','fairworkpolicies']){
+    assert.deepEqual(after[key],before[key],name+' preserves '+key)
+   }
+   assert.equal(outbound.length,sent)
+   assert.equal(after.version,before.version+1)
+   assert.deepEqual(after.events.filter(e=>!before.events.some(old=>old.id===e.id)).map(({id,...event})=>event),[
+    {actorId:actor.id,actorRole:actor.role,action:name,entityId:result.id,at:new Date(now).toISOString()},
+   ])
+   assert.deepEqual(after.fairworkconsents.find(r=>r.id===result.id),result)
+   return result
+  }
+  const request=review=>record('fairwork.consent.request',pin(review),h.owner,owner)
+  const respond=(receipt,decision)=>record('fairwork.consent.respond',{...pin(receipt),decision},maya.cookie,employee)
+  const low=await h.cmd('fairwork.save',coverage('Seattle',{employees:499}))
+  const below=await h.cmd('fairwork.preview',proposal)
+  await unchanged(()=>h.cmd('fairwork.consent.request',pin(below),h.owner,409))
+  await h.cmd('fairwork.save',coverage('Seattle',{revision:low.revision}))
+  const first=await h.cmd('fairwork.preview',proposal)
+  assert.deepEqual((await h.state(maya.cookie)).fairworkconsents,[],'a saved review does not ask for consent')
+  await unchanged(()=>h.cmd('fairwork.consent.request',pin(first),manager.cookie,403))
+  await unchanged(()=>h.cmd('fairwork.consent.request',{...pin(first),revision:first.revision+1},h.owner,409))
+  const old=await request(first)
+  await unchanged(()=>h.cmd('fairwork.consent.request',pin(first),h.owner,409))
+  assert.equal(old.status,'pending');assert.equal(old.requestedBy,owner.id);assert.equal(old.requestedAt,new Date(now).toISOString())
+  for(const cookie of [coworker.cookie,manager.cookie]){
+   const state=await h.state(cookie)
+   assert.deepEqual(state.fairworkconsents,[])
+   assert.ok(!state.events.some(e=>e.entityId===old.id))
+   const foreign={...pin(old),decision:'accepted'}
+   await unchanged(()=>h.cmd('fairwork.consent.respond',foreign,cookie,403))
+  }
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(old),decision:'accepted'},h.owner,403))
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(old),decision:'accepted'},maya.cookie,403,{origin:'https://foreign.example'}))
+  const own=await h.state(maya.cookie)
+  assert.deepEqual(own.fairworkconsents,[old]);assert.deepEqual(own.fairworkpolicies,[]);assert.deepEqual(own.fairworkreviews,[])
+  assert.equal(old.reviewId,first.id);assert.equal(old.reviewRevision,first.revision)
+  assert.equal(old.shiftId,shift.id);assert.equal(old.shiftRevision,shift.revision)
+  assert.deepEqual(old.before,{...first.before,breakMinutes:shift.breakMinutes});assert.deepEqual(old.proposed,first.proposed)
+
+  const revised=await h.cmd('fairwork.preview',{...proposal,start:'2026-11-03T07:30:00Z'})
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(old),decision:'accepted'},maya.cookie,409))
+  assert.equal((await h.state(maya.cookie)).fairworkconsents.find(r=>r.id===old.id).current,false)
+  const declined=await respond(await request(revised),'declined')
+  assert.equal(declined.status,'declined');assert.equal(declined.decidedBy,employee.id);assert.equal(declined.decidedAt,new Date(now).toISOString())
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(declined),decision:'accepted'},maya.cookie,409))
+
+  const final=await h.cmd('fairwork.preview',proposal),pending=await request(final)
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(pending),revision:pending.revision+1,decision:'accepted'},maya.cookie,409))
+  const secondShift=(await h.state()).shifts.find(r=>r.start===week+'T20:00:00.000Z'&&r.status==='published')
+  const secondReview=await h.cmd('fairwork.preview',{...proposal,shiftId:secondShift.id,shiftRevision:secondShift.revision,start:week+'T19:00:00Z',end:secondShift.end})
+  const secondPending=await request(secondReview)
+  const draft=await h.cmd('roster.prepare',{week,shifts:[
+   {staffId:maya.id,site,start:secondShift.start,end:secondShift.end,breakMinutes:0},
+   {staffId:maya.id,site,start:final.proposed.start,end:final.proposed.end,breakMinutes:final.proposed.breakMinutes},
+  ]})
+  const accepted=await respond(pending,'accepted')
+  assert.equal(accepted.status,'accepted');assert.equal(accepted.decidedBy,employee.id);assert.equal(accepted.decidedAt,new Date(now).toISOString())
+  assert.equal(accepted.reviewRevision,final.revision);assert.deepEqual(accepted.proposed,final.proposed)
+  assert.equal((await h.state()).rosters.find(r=>r.id===draft.id).status,'draft')
+  assert.equal((await h.state(maya.cookie)).shifts.find(r=>r.id===shift.id).start,shift.start)
+  await h.cmd('roster.publish',pin(draft))
+  const published=await h.state(maya.cookie)
+  assert.ok(published.shifts.some(r=>r.status==='published'&&r.start===accepted.proposed.start&&r.end===accepted.proposed.end))
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(secondPending),decision:'accepted'},maya.cookie,409))
+  const stored=await h.state()
+  await h.restart()
+  assert.deepEqual((await h.state()).fairworkconsents,stored.fairworkconsents)
+  assert.deepEqual((await h.state()).events,stored.events)
+  assert.deepEqual((await h.state(maya.cookie)).fairworkconsents,published.fairworkconsents)
+ }finally{await h.close()}
+}
+
 export async function fairworkBrowser({widths=[1440]}={}){
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
  try{for(const width of widths){
@@ -138,6 +226,23 @@ export async function fairworkBrowser({widths=[1440]}={}){
   const record=page.locator('[data-fairwork-review]').first();await record.evaluate(el=>el.scrollIntoView({block:'start'}))
   const text=await record.innerText();assert.match(text,/Employee consent required/);assert.match(text,/Short rest requires review/);assert.match(text,/60 minutes × 1/);assert.match(text,/1 posting records linked/)
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+  await record.getByRole('button',{name:'Request employee consent'}).click();await page.waitForLoadState('networkidle')
+  assert.match(await record.innerText(),/Awaiting response/)
+  const [employeeName,...employeeValue]=f.maya.cookie.split('=')
+  await context.addCookies([{name:employeeName,value:employeeValue.join('='),url:h.origin}])
+  await page.goto(h.origin+'/app/schedule?week='+week,{waitUntil:'networkidle'})
+  const consent=page.locator('#fairwork-consent')
+  await consent.getByRole('heading',{name:'Shift change requests'}).waitFor()
+  assert.deepEqual(await consent.locator('time').evaluateAll(elements=>elements.map(el=>el.dateTime)),[
+   f.shift.start,f.shift.end,'2026-11-03T07:00:00.000Z','2026-11-03T12:00:00.000Z',
+  ])
+  await consent.getByRole('button',{name:'Decline proposed change'}).click();await page.waitForLoadState('networkidle')
+  assert.match(await consent.innerText(),/Declined/)
+  assert.equal(await consent.getByRole('button').count(),0)
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+  await context.addCookies([{name,value:value.join('='),url:h.origin}])
+  await page.goto(h.origin+'/app/settings?site='+encodeURIComponent(site),{waitUntil:'networkidle'})
+  assert.match(await record.innerText(),/Declined.*Maya Rivera responded/)
   if(process.env.FAIRWORK_SCREENS){await mkdir(process.env.FAIRWORK_SCREENS,{recursive:true});await page.screenshot({path:join(process.env.FAIRWORK_SCREENS,`review-${width}.png`)});await panel.locator('[data-fairwork-coverage]').evaluate(el=>el.scrollIntoView({block:'start'}));await page.screenshot({path:join(process.env.FAIRWORK_SCREENS,`coverage-${width}.png`)})}
   const cancelForm=panel.locator('[data-fairwork-preview]');await cancelForm.getByLabel('Published shift',{exact:true}).selectOption(f.shift.id+'|'+f.shift.revision);await cancelForm.getByLabel('Proposed change',{exact:true}).selectOption('cancel');await cancelForm.getByLabel('Change review reason',{exact:true}).fill('Review cancellation before publishing any change')
   await cancelForm.getByRole('button',{name:'Record consequence preview',exact:true}).click();await page.waitForLoadState('networkidle');assert.equal(await page.locator('.notice.error').count(),0)

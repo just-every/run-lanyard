@@ -39,6 +39,7 @@ export function readable(s:State,a:Actor,events:Event[]):Event[] {
  return events.filter(e=>{
   if(['chat.removeMember','chat.leave'].includes(e.action))return false
   if(e.actorId===a.id)return true
+  if(e.action.startsWith('fairwork.consent.'))return index.get(e.entityId)?.[1].staffId===a.staffId
   // FEEDBACK-001: events on anonymous feedback name its author, so only their performer reads them.
   if(privateEntity(s,e.entityId))return false
   const {people,sites,person}=subject(s,index,e.entityId)

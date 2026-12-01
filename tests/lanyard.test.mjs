@@ -2429,7 +2429,8 @@ test('AI-001: owner-scoped sources and model sends refuse other roles and erasur
 test('AI-001: owner corrects extracted fields inspects sources and approves a draft at 1440 and 390',async()=>{const {aiScheduleBrowser}=await import('./ai-schedule-journey.mjs');await aiScheduleBrowser()})
 
 test('POLICY-002: attributable source-versioned coverage and retained consequence previews refuse unauthorized and stale decisions atomically',async()=>{const {fairworkApi}=await import('./fairwork-journey.mjs');await fairworkApi()})
-test('POLICY-002: owner reviews coverage and change consequences in Settings',async()=>{const {fairworkBrowser}=await import('./fairwork-journey.mjs');await fairworkBrowser()})
+test('POLICY-002: only the affected employee can decide a current requested change before separate publication',async()=>{const {fairworkConsentApi}=await import('./fairwork-journey.mjs');await fairworkConsentApi()})
+test('POLICY-002: owner requests consent in Settings and the employee responds in Schedule',async()=>{const {fairworkBrowser}=await import('./fairwork-journey.mjs');await fairworkBrowser({widths:[1440,390]})})
 
 test('TEAM-001: owner organization records retain hierarchy and eligible locations without granting authority',()=>run(async h=>{const {organizationApi}=await import('./organization-journey.mjs');await organizationApi(h)}))
 test('TEAM-001: organization Settings creates two locations and a shared employee through native forms',async()=>{const {organizationBrowser}=await import('./organization-journey.mjs');await organizationBrowser()})

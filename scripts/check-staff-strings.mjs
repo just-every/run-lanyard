@@ -17,6 +17,7 @@ const inventory={
  "src/lanyard/ui/closerules.ts":["confirmForm", "reminderCard"],
  "src/lanyard/ui/askbar.ts":["askbar"],
  "src/lanyard/ui/shiftwork.ts":["response", "shiftworkCard", "segmentTime"],
+ 'src/lanyard/ui/fairwork.ts':['shiftTimes','consentStatus','fairworkConsentCard'],
  'src/lanyard/ui/shell.ts':null,'src/lanyard/ui/schedule.ts':null,'src/lanyard/ui/grid.ts':null,
  'src/lanyard/ui/swaps.ts':null,'src/lanyard/ui/openshifts.ts':null,'src/lanyard/ui/time.ts':null,
  'src/lanyard/ui/history.ts':null,'src/lanyard/ui/transfers.ts':null,'src/lanyard/ui/offline.ts':null,
