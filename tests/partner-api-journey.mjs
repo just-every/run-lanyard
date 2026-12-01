@@ -104,7 +104,7 @@ export async function partnerWebhookJourney(){
   attempts.push({method:request.method,path:request.url,eventId:request.headers['x-lanyard-event-id'],timestamp,body,verified})
   if(!verified){response.writeHead(400).end();return}
   if(attempts.length===3)response.setHeader('location','/must-not-follow')
-  response.writeHead([503,204,307][attempts.length-1]??204).end()
+  response.writeHead(request.url==='/unavailable'?503:[503,204,307][attempts.length-1]??204).end()
  })
  await new Promise((resolve,reject)=>receiver.once('error',reject).listen(0,'127.0.0.1',resolve))
  const receiverOrigin=`http://127.0.0.1:${receiver.address().port}`
@@ -118,7 +118,7 @@ export async function partnerWebhookJourney(){
   await h.cmd('partner.webhook.create',input,'',401)
   const partner=await create()
   await h.cmd('partner.webhook.create',input,'',401,{authorization:`Bearer ${partner.token}`})
-  for(const url of ['http://example.com','https://127.0.0.1','https://[::1]','https://host.local','https://user@example.com','https://example.com/#fragment',h.origin]){
+  for(const url of ['http://example.com','https://example.com','https://127.0.0.1','https://[::1]','https://host.local','https://user@example.com','https://example.com/#fragment','http://127.0.0.1',h.origin]){
    await h.cmd('partner.webhook.create',{...input,url},h.owner,400)
   }
   await h.cmd('partner.webhook.create',{...input,site:'Unknown cafe'},h.owner,400)
@@ -178,10 +178,12 @@ export async function partnerWebhookJourney(){
   assert.equal(attempts.length,2,'another cafe never reaches this receiver')
   assert.equal((await deliveries()).length,1,'another cafe never enters this outbox')
 
-  await h.cmd('roster.publish',pin(await prepare('2026-10-26',[alex])))
+  const replacement=await h.cmd('roster.publish',pin(await prepare(draft.week,[foreign])))
   await tick(4)
   assert.equal(attempts.length,3,'a receiver redirect is never followed')
-  const redirect=(await deliveries()).find(d=>d.week==='2026-10-26')
+  const redirect=(await deliveries()).find(d=>d.event_id!==queued.event_id)
+  assert.deepEqual(JSON.parse(attempts[2].body),{id:redirect.event_id,type:'schedule.published',version:1,site:'East',week:draft.week,
+   publicationId:replacement.id,revision:replacement.revision,publishedAt:replacement.publishedAt},'removing the last East shift still changes East’s publication')
   assert.equal(redirect.status,'retrying');assert.equal(redirect.last_http_status,307)
   await h.cmd('partner.webhook.revoke',{id:subscription.id},manager.cookie,403)
   await h.cmd('partner.webhook.revoke',{id:subscription.id})
@@ -191,6 +193,14 @@ export async function partnerWebhookJourney(){
   await tick(6)
   assert.equal(attempts.length,3,'revocation blocks queued retries and future publications')
   assert.equal((await deliveries()).length,2)
+
+  const second=await h.cmd('partner.webhook.create',{...input,url:`${receiverOrigin}/unavailable`,requestId:crypto.randomUUID()})
+  signingSecret=second.webhookSecret
+  await h.cmd('roster.publish',pin(await prepare('2026-10-26',[alex])))
+  for(const minutes of [7,8,13,28,88,149])await tick(minutes)
+  const exhausted=(await deliveries()).find(d=>d.subscription_id===second.id)
+  assert.equal(exhausted.status,'failed');assert.equal(exhausted.attempts,5);assert.equal(exhausted.next_attempt_at,null)
+  assert.deepEqual(attempts.slice(3).map(a=>[a.eventId,a.verified]),Array.from({length:5},()=>[exhausted.event_id,true]))
  }finally{
   try{await h?.close()}finally{await new Promise(resolve=>receiver.close(resolve))}
  }
@@ -224,7 +234,7 @@ export async function partnerBrowser(width=1440){
    const webhooks=card.locator('#schedule-webhooks')
    await webhooks.getByLabel('Webhook label').fill('Browser receiver')
    await webhooks.getByLabel('Webhook cafe').selectOption('East')
-   await webhooks.getByLabel('Receiver URL').fill('https://example.com/receive')
+   await webhooks.getByLabel('Receiver URL').fill('http://127.0.0.1:9999/receive')
    await webhooks.getByRole('button',{name:'Subscribe webhook'}).click();await page.waitForLoadState('networkidle')
    assert.equal(await webhooks.locator('.credential').count(),1)
    await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})

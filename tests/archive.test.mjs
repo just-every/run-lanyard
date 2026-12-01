@@ -293,7 +293,7 @@ test('LINK-001: public CLI archive round trip preserves a partner draft and repl
   const draft=await h.send('/api/lanyard/partner/v1/roster-drafts',input,'',headers)
   assert.equal(draft.status,200,draft.text);assert.equal(draft.value.result.status,'draft')
   assert.deepEqual((await h.send('/api/lanyard/partner/v1/roster-drafts',input,'',headers)).value,draft.value)
-  const receiverUrl='https://example.com/archive-receiver',webhook=await h.cmd('partner.webhook.create',{label:'Archive receiver',site,url:receiverUrl,requestId:crypto.randomUUID()})
+  const receiverUrl='http://127.0.0.1:9999/archive-receiver',webhook=await h.cmd('partner.webhook.create',{label:'Archive receiver',site,url:receiverUrl,requestId:crypto.randomUUID()})
   const publication=await h.cmd('roster.prepare',{week:'2026-10-19',shifts:[{...work(person.id),start:'2026-10-19T14:00:00Z',end:'2026-10-19T22:00:00Z',site}]})
   await h.cmd('roster.publish',{id:publication.id,revision:publication.revision})
   const original=await h.state(),identity={auth:h.auth,owner:h.owner}
@@ -310,6 +310,7 @@ test('LINK-001: public CLI archive round trip preserves a partner draft and repl
   const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
   assert.deepEqual(back.partnerKeys,[]);assert.deepEqual(back.rosters,original.rosters);assert.deepEqual(back.shifts,original.shifts)
   assert.deepEqual(back.partnerWebhooks,{subscriptions:[],deliveries:[]})
+  assert.deepEqual(back.events.filter(e=>e.action.startsWith('partner.webhook.')),original.events.filter(e=>e.action.startsWith('partner.webhook.')))
   assert.equal((await h.send('/api/lanyard/partner/v1/context',undefined,'',headers)).status,401)
   assert.equal((await h.send('/api/lanyard/partner/v1/roster-drafts',input,'',headers)).status,401)
   const fresh=await h.cmd('partner.create',{...create,requestId:crypto.randomUUID()},owner),freshHeaders={...headers,authorization:`Bearer ${fresh.token}`}

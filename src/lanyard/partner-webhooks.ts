@@ -10,10 +10,17 @@ export const liveWebhookOwner=`w.revoked_at IS NULL AND EXISTS(SELECT 1 FROM oa_
 export function webhookEndpoint(value:string,env:Bindings) {
  const url=URL.canParse(value)?new URL(value):null
  need(url&&!url.username&&!url.password&&!url.href.includes('#'),'Enter a webhook URL without credentials or a fragment')
- if(env.AUTH_LOCAL==='true'&&url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.origin!==new URL(env.AUTH_ORIGIN).origin)return url
+ const appOrigin=new URL(env.AUTH_ORIGIN)
+ if(env.AUTH_LOCAL==='true'){
+  // Miniflare allows private network fetches. Keep development receivers on
+  // an explicit loopback port, without resolving an owner-supplied hostname.
+  need(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&url.port!==appOrigin.port,
+   'Use an HTTP receiver on 127.0.0.1 with a separate port in local development')
+  return url
+ }
  const host=url.hostname
  need(url.protocol==='https:'&&!url.port&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]+$/.test(host)&&
-  !/\.(?:localhost|local|internal|home|lan|test|invalid|onion|arpa)$/.test(host)&&url.origin!==new URL(env.AUTH_ORIGIN).origin,
+  !/\.(?:localhost|local|internal|home|lan|test|invalid|onion|arpa)$/.test(host)&&host!==appOrigin.hostname,
  'Use a public HTTPS webhook URL')
  return url
 }
@@ -32,10 +39,12 @@ export async function partnerWebhooks(db:D1Database,a:Actor) {
  const [subscriptions,deliveries]=await db.batch([
   db.prepare(`SELECT w.id,w.label,w.site,w.endpoint_host,w.revoked_at,(${liveWebhookOwner}) AS active
    FROM l_partner_webhooks w WHERE w.owner_id=? ORDER BY w.created_at DESC,w.id`).bind(a.id),
-  db.prepare(`SELECT subscription_id,event_id,week,status,attempts,next_attempt_at,last_attempt_at,last_http_status,last_error FROM (
-   SELECT d.*,row_number() OVER(PARTITION BY d.subscription_id ORDER BY d.created_at DESC,d.event_id) AS position
-   FROM l_partner_webhook_deliveries d JOIN l_partner_webhooks w ON w.id=d.subscription_id WHERE w.owner_id=?
-  ) WHERE position<=20 ORDER BY position`).bind(a.id),
+  db.prepare(`SELECT d.subscription_id,d.event_id,d.week,d.status,d.attempts,d.next_attempt_at,d.last_attempt_at,d.last_http_status,d.last_error
+   FROM l_partner_webhooks w JOIN l_partner_webhook_deliveries d ON d.subscription_id=w.id
+   WHERE w.owner_id=? AND d.event_id IN (
+    SELECT recent.event_id FROM l_partner_webhook_deliveries recent WHERE recent.subscription_id=w.id
+    ORDER BY recent.created_at DESC,recent.event_id LIMIT 20
+   ) ORDER BY d.created_at DESC,d.event_id`).bind(a.id),
  ])
  return {subscriptions:subscriptions.results as Subscription[],deliveries:deliveries.results}
 }
@@ -63,6 +72,7 @@ export async function partnerWebhookCommand(env:Bindings,a:Actor,name:string,inp
   return {revoked:true}
  }
  need(name==='partner.webhook.create','Unknown schedule webhook command',404)
+ need(env.RER_DEMO!=='1','Schedule webhooks are unavailable in demo mode',403)
  keys(input,['label','site','url','requestId'])
  const label=text(input.label,'label',80),site=text(input.site,'cafe',80),requestId=text(input.requestId,'request id',80)
  need(/^[A-Za-z0-9-]{8,80}$/.test(requestId),'Invalid subscription creation request')

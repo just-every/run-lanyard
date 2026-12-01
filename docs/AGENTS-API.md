@@ -195,13 +195,15 @@ restoring draft data and replay receipts cannot restore their authority.
 ### Schedule publication webhooks
 
 As the owner, open **Settings → Partner Access → Schedule publication
-webhooks**. Choose one cafe, enter the receiver's public HTTPS URL and
-subscribe. Copy the signing secret when it appears. Create a new subscription
-if you need a replacement secret. Local development also accepts HTTP at
-`127.0.0.1`.
+webhooks**. Choose one named cafe and subscribe. Hosted installations use a
+public HTTPS receiver. For local development, start an HTTP receiver on
+`127.0.0.1` on a separate port and enter that URL. Copy the signing secret
+when it appears. Create a new subscription if you need a replacement secret.
+Demo installations have webhook delivery disabled.
 
 When a person publishes a roster with assigned or open shifts for the cafe,
-Lanyard queues a version 1 `schedule.published` event. The JSON body contains
+or replaces a roster and removes the cafe's last assigned shift, Lanyard
+queues a version 1 `schedule.published` event. The JSON body contains
 `id`, `type`, `version`, `site`, `week` (the Monday), `publicationId`,
 `revision` and `publishedAt` (UTC). It contains no employee, wage, contact
 or payroll details. A subscription starts with future publications.
@@ -224,8 +226,9 @@ body on every attempt and signs each attempt with a fresh timestamp. A 2xx
 response marks the event delivered. Redirects count as failures. Partner
 Access shows the latest 20 deliveries per receiver, including the attempt
 count, last error and when a retry becomes eligible. Revoking the subscription
-cancels queued attempts and stops future events. Receiver configuration and
-queued events are excluded from installation archives.
+cancels queued attempts and stops future events. A POST already in flight
+may reach the receiver. Installation archives retain the audit records and
+exclude receiver configuration and delivery history.
 
 Authorized Zapier and Make event-to-draft workflows and broader versioned
 time, coverage and report APIs remain open under LINK-001.

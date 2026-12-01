@@ -15,10 +15,12 @@ export async function harness(options = {}) {
   const dir = options.root ? join(options.root, '.wrangler/state/v3') : await mkdtemp(join(tmpdir(), 'lanyard-test-')), origin = `${options.secure ? "https" : "http"}://127.0.0.1:${port}`, setup = randomBytes(32).toString('hex')
   const auth = { AUTH_LOCAL: 'true', OWNER_EMAIL: 'owner@venue.example', SESSION_SECRET: randomBytes(32).toString('hex'), SETUP_TOKEN: setup, MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'synthetic-test-network-edge', MAIL_FROM: 'auth@venue.example', ...options.auth, AUTH_ORIGIN: origin }
   const mailbox = []
-  // Fake only the paid mail provider; native invitation and session routes stay real.
+  // Provider fixtures stay at the network edge. Webhooks go to the real loopback receiver.
   const outboundService = async request => {
     options.observeOutbound?.(request)
     if(options.webhookReceiver && new URL(request.url).origin===options.webhookReceiver){
+      assert.equal(request.headers.get('authorization'),null)
+      assert.equal(request.headers.get('cookie'),null)
       const headers=Object.fromEntries([...request.headers].filter(([name])=>name==='content-type'||name.startsWith('x-lanyard-')))
       return fetch(request.url,{method:request.method,headers,body:await request.arrayBuffer(),redirect:'manual'})
     }

@@ -8,11 +8,17 @@ import {type Context,canonical,sha} from './domain/model'
 
 /** Seed cron entry: D1's version guard makes overlapping ticks/commands atomic. */
 export async function lanyardScheduled(controller:Pick<ScheduledController,'scheduledTime'>,env:Bindings) {
- await deliverWebhooks(runtimeBindings(env),controller.scheduledTime)
+ const time=controller.scheduledTime
+ const results=await Promise.allSettled([reconcileScheduledWork(time,env),deliverWebhooks(runtimeBindings(env),time)])
+ const failures=results.filter(result=>result.status==='rejected').map(result=>result.reason)
+ if(failures.length)throw new AggregateError(failures,'Lanyard scheduled work failed')
+}
+
+async function reconcileScheduledWork(time:number,env:Bindings) {
  const row=await env.DB.prepare("SELECT id,email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at LIMIT 1").first<{id:string;email:string}>()
  if(!row)return
  const a=await actor(env.DB,{userId:row.id,email:row.email,isOwner:true}),before=await load(env.DB),s=structuredClone(before)
- const c:Context={a,s,db:env.DB,now:new Date(controller.scheduledTime).toISOString(),sql:[],entity:'reminder-scheduler'}
+ const c:Context={a,s,db:env.DB,now:new Date(time).toISOString(),sql:[],entity:'reminder-scheduler'}
  await reconcileNotices(c,a)
  await reconcileEventNotices(c,a)
  if(canonical(s.notices)!==canonical(before.notices)||canonical(s.eventnotices)!==canonical(before.eventnotices)){
