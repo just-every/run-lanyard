@@ -320,7 +320,15 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  result.swaps=agent?[]:s.swaps.filter(w=>manages||w.fromId===a.staffId||w.toId===a.staffId).map(named)
  result.swapOptions=a.staffId&&!agent?swapOptions(s,a.staffId,new Date().toISOString()):[]
  // COVER-002: managers read every open shift and request; a person reads the open shifts they may request (with their own rate when visible) and their requests.
- if(!manages){result.openshifts=agent?[]:openFor(s,a.staffId!,earnSettings(s.earnings).estimates,new Date().toISOString());result.pickups=agent?[]:s.pickups.filter(x=>x.staffId===a.staffId)}
+ const personalOpenShifts=a.staffId&&!agent?openFor(s,a.staffId,earnSettings(s.earnings).estimates,new Date().toISOString()):[]
+ const personalPickups=a.staffId&&!agent?s.pickups.filter(x=>x.staffId===a.staffId):[]
+ if(manages){
+  result.personalOpenShifts=personalOpenShifts
+  result.personalPickups=personalPickups
+ }else{
+  result.openshifts=personalOpenShifts
+  result.pickups=personalPickups
+ }
  // COST-002: managers see projected overtime alerts, and each pending pickup's and swap's projected cost before approval.
  if(manages) {
   const now=new Date().toISOString(),shiftOf=(id:string)=>s.shifts.find(x=>x.id===id)

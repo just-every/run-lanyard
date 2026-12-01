@@ -10,20 +10,20 @@ const now='2026-11-04T12:00:00.000Z',week='2026-11-02',site='Synthetic cafe'
 export async function languageJourney(){
  const h=await harness({secure:true,now}),browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
  try{
-  await h.cmd('settings.save',{timezone:'UTC'})
-  const spanish=await h.person('Synthetices'),english=await h.person('Syntheticen'),caller=await h.person('Syntheticcaller')
-  for(const p of [spanish,english,caller]){
-   await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:'staff',active:true,site,position:'Counter',hourlyRate:'20.00'})
-   await h.cmd('availability.save',{start:week+'T00:00:00Z',end:'2026-11-09T00:00:00Z'},p.cookie)
+  await h.cmd('settings.save',{timezone:'America/Los_Angeles'})
+  const spanish=await h.person('Synthetices'),english=await h.person('Syntheticen'),caller=await h.person('Syntheticcaller'),manager=await h.person('Syntheticmanager','manager')
+  for(const p of [spanish,english,caller,manager]){
+   await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:p===manager?'manager':'staff',active:true,site,position:'Counter',hourlyRate:'20.00'})
+   await h.cmd('availability.save',{start:week+'T08:00:00Z',end:'2026-11-09T08:00:00Z'},p.cookie)
   }
   const startQuestion=await h.cmd('question.save',{site,when:'in',kind:'yesno',text:'Ready for work?',textEs:'¿Listo para trabajar?',required:true})
   const injuryQuestion=await h.cmd('question.save',{site,when:'out',kind:'injury',text:'Any injury today?',textEs:'¿Alguna lesión hoy?',required:false})
   await h.cmd('breakrule.save',{site,mealAfterMinutes:300,mealMinutes:30,waiveUpTo:360,restEveryMinutes:0,restMinutes:10,premium:false})
   const q=await h.cmd('question.save',{site,when:'out',kind:'breaks',text:'Did you take all your breaks?',textEs:'¿Tomaste todos tus descansos?',required:true})
-  const coverEnd='2026-11-04T16:00:00.000Z'
+  const coverEnd='2026-11-05T04:00:00.000Z'
   const draft=await h.cmd('roster.prepare',{week,shifts:[
    {staffId:spanish.id,site,start:'2026-11-05T09:00:00Z',end:'2026-11-05T12:00:00Z',breakMinutes:0,label:'Clock in'},
-   {staffId:caller.id,site,start:'2026-11-04T14:00:00Z',end:coverEnd,breakMinutes:0,label:'Cover a shift?'},
+   {staffId:caller.id,site,start:'2026-11-05T02:00:00Z',end:coverEnd,breakMinutes:0,label:'Cover a shift?'},
   ]})
   await h.cmd('roster.publish',pin(draft))
   const published=(await h.state()).shifts.filter(x=>x.rosterId===draft.id)
@@ -48,6 +48,7 @@ export async function languageJourney(){
   assert.equal(await page.locator('html').getAttribute('lang'),'es-US');assert.equal((await h.state(spanish.cookie)).clocklanguages[0].language,'es')
   await shot('spanish-settings')
   await h.cmd('clocklanguage.save',{language:'en'},english.cookie)
+  await h.cmd('clocklanguage.save',{language:'es'},manager.cookie)
   assert.match((await h.send('/app/access',undefined,spanish.cookie)).text,/value="es" selected>Español/,'changing a PIN starts with the same personal language preference')
   const beforePrefs=await Promise.all([h.state(spanish.cookie),h.state(english.cookie)]).then(states=>states.map(s=>s.clocklanguages))
   await h.cmd('clocklanguage.save',{language:'es',staffId:english.id},spanish.cookie,400)
@@ -77,7 +78,8 @@ export async function languageJourney(){
   assert.equal(await page.locator('q').first().innerText(),'Clock in')
   await submit(page.getByRole('button',{name:'Agree',exact:true}),'swap.respond');change=(await h.state()).swaps.find(x=>x.id===change.id)
   await h.cmd('swap.decide',{...pin(change),decision:'approved'})
-  const offer=await h.cmd('openshift.post',{site,start:'2026-11-06T09:00:00Z',end:'2026-11-06T12:00:00Z',breakMinutes:0,approval:'manager',pool:[spanish.id,english.id],label:'Registrar salida'})
+  // The shift starts on Monday in UTC and on Sunday in the venue's preceding week.
+  const offer=await h.cmd('openshift.post',{site,start:'2026-11-09T01:00:00Z',end:'2026-11-09T04:00:00Z',breakMinutes:0,approval:'manager',pool:[spanish.id,english.id,manager.id],label:'Registrar salida'})
   const inboxNotice=id=>page.locator(`[data-event-notice="${id}"]`)
   const followOffer=async(employee,source,label,linkName,anchor,day)=>{
    await identity(employee.cookie);await open('/app/time?week='+week)
@@ -96,14 +98,23 @@ export async function languageJourney(){
    return {notice,target}
   }
   await page.setViewportSize({width:390,height:1000})
-  const englishPickup=await followOffer(english,offer,'Open shift offered','Review offer','open-shift','2026-11-06')
+  const englishPickup=await followOffer(english,offer,'Open shift offered','Review offer','open-shift','2026-11-08')
   assert.equal(await englishPickup.target.getByRole('button',{name:'Request',exact:true}).isVisible(),true)
-  const spanishPickup=await followOffer(spanish,offer,'Tienes una oferta de turno disponible','Ver oferta','open-shift','2026-11-06')
+  await identity(caller.cookie);await open('/app/time?week='+week)
+  assert.equal(await inboxNotice(englishPickup.notice.id).count(),0)
+  await open('/app/schedule?week='+week+'&day=2026-11-08#open-shift-'+offer.id)
+  assert.equal(await page.locator(':target').count(),0,'an employee outside the pool cannot open the offer')
+  const managerPickup=await followOffer(manager,offer,'Tienes una oferta de turno disponible','Ver oferta','open-shift','2026-11-08')
+  assert.equal(await page.locator('#my-open-shifts :target').count(),1)
+  await submit(managerPickup.target.getByRole('button',{name:'Solicitar',exact:true}),'openshift.request')
+  assert.ok((await h.state()).pickups.some(x=>x.openShiftId===offer.id&&x.staffId===manager.id&&x.status==='requested'))
+  const spanishPickup=await followOffer(spanish,offer,'Tienes una oferta de turno disponible','Ver oferta','open-shift','2026-11-08')
   assert.notEqual(spanishPickup.notice.id,englishPickup.notice.id)
   assert.equal(await inboxNotice(englishPickup.notice.id).count(),0)
+  assert.equal(await inboxNotice(spanishPickup.notice.id).getByRole('button',{name:'Confirmar lectura del aviso',exact:true}).isVisible(),true)
   await submit(spanishPickup.target.getByRole('button',{name:'Solicitar',exact:true}),'openshift.request')
   const pickup=(await h.state()).pickups.find(x=>x.openShiftId===offer.id&&x.staffId===spanish.id);assert.equal(pickup.status,'requested')
-  await h.cmd('openshift.approve',pin(pickup));await open('/app/schedule?week='+week+'&day=2026-11-06');assert.ok((await page.locator('main').innerText()).includes('Registrar salida'));await shot('spanish-pickup')
+  await h.cmd('openshift.approve',pin(pickup));await open('/app/schedule?week='+week+'&day=2026-11-08');assert.ok((await page.locator('main').innerText()).includes('Registrar salida'));await shot('spanish-pickup')
 
   const callout=await h.cmd('shift.callout',{...pin(calledOut),note:'Private call-out reason'},caller.cookie)
   const spanishOffer=callout.offers.find(o=>o.staffId===spanish.id),englishOffer=callout.offers.find(o=>o.staffId===english.id)

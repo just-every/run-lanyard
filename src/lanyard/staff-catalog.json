@@ -206,6 +206,7 @@
   "approved on pickup": "aprobado al tomarlo",
   "manager approves": "requiere aprobación de un encargado",
   "Open shifts": "Turnos disponibles",
+  "Open shifts offered to you": "Turnos que te ofrecieron",
   "Open shift offered": "Tienes una oferta de turno disponible",
   "Pickup {status}": "Turno disponible: {status}",
   "Pick up": "Tomar turno",
