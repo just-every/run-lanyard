@@ -51,14 +51,14 @@ export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[
  const overtimeMinutes=report.overtimeMinutes,rate=s.staff.find(p=>p.id===staffId)?.rate_cents
  const base={staffId,week,asOf:at,actualMinutes,scheduledMinutes:report.minutes-actualMinutes,projectedMinutes:report.minutes,overtimeMinutes,premiumCents:typeof rate==='number'?Math.round(overtimeMinutes*rate/120):null,days,remaining}
  if(!report.parts.some(p=>p.rules.length))return base
- return {...base,doubleMinutes:report.doubleMinutes,weeklyRestReviews:report.weeklyRestReviews,
+ return {...base,doubleMinutes:report.doubleMinutes,
   premiumCents:report.classificationIncomplete||report.weightedRateCents===null?null:Math.round((report.overtimeMinutes*.5+report.doubleMinutes)*report.weightedRateCents/60),
-  policy:{label:report.label,overtimeBasis:report.overtimeBasis,classificationIncomplete:report.classificationIncomplete,weightedRateCents:report.weightedRateCents,parts:report.parts}}
+  policy:{label:report.label,overtimeBasis:report.overtimeBasis,classificationIncomplete:report.classificationIncomplete,weightedRateCents:report.weightedRateCents,parts:report.parts,weeklyRestReviews:report.weeklyRestReviews}}
 }
 /** Existing cost readers receive the estimate and cited versions. Full actual
  * classification details remain on the owner-only policy review door. */
 function summary(policy:any){
- const {parts,...rest}=policy
+ const {parts,weeklyRestReviews,...rest}=policy
  const sources=[...new Map(parts.flatMap((p:any)=>p.rules).map((r:any)=>[r.id+':'+r.revision,{id:r.id,revision:r.revision,preset:r.preset,version:r.version,source:r.source,consecutiveMinutes:r.consecutiveMinutes,workdaySource:r.workdaySource,overtimeSource:r.overtimeSource,label:r.label}])).values()]
  return {...rest,sources}
 }

@@ -58,7 +58,7 @@ export function replacementReview(s:State,staffId:string,shift:Row,at:string) {
  if(recorded.some(x=>overlap(x,candidate)))return refuse('already on')
  const restWork=[...recorded,...s.shifts.filter(x=>x.status==='published'&&x.start>=at)]
  if(minimumRestIssue(s,staffId,candidate,[],restWork)||pairs.some(({before,after})=>
-  after.weeklyRestReviews?.some(r=>!before.weeklyRestReviews?.some(p=>p.timeId===r.timeId))))return refuse('minimum rest')
+  after.policy?.weeklyRestReviews.some(r=>!before.policy?.weeklyRestReviews.some(p=>p.timeId===r.timeId))))return refuse('minimum rest')
  if(pairs.some(({after})=>after.projectedMinutes>60*Math.min(profileOf(s,staffId)?.maxHours??168,patternOn(s,staffId,after.week)?.maxHours??168)))return refuse('maximum hours')
  if(pairs.some(({after})=>after.policy?.classificationIncomplete))return refuse('overtime review required')
  if(pairs.some(({after})=>after.doubleMinutes))return refuse('double time')
