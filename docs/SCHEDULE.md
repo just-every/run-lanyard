@@ -43,6 +43,14 @@ Publishing a replacement week supersedes the earlier published schedule and its 
 
 Staff open **Schedule**, select one of their published shifts and choose **Confirm shift**. A draft does not ask staff to confirm; publish first.
 
+## Get browser notifications
+
+Open **Schedule → Schedule inbox** on each device you want to use. Choose **Turn on browser notifications** and allow notifications when your browser asks. Choose English or Spanish in **My language**. Lanyard uses that language for new notifications. You need a browser that supports Web Push and an HTTPS app address or a local loopback address.
+
+Lanyard sends a notification when one of your shifts is published, changed or canceled. It starts dispatch after the schedule is saved and checks for pending notifications on its scheduled run. A newer assignment can supersede a notice before it is sent. Select the notification to open your Schedule inbox, then choose **Acknowledge notice** after reviewing the update. Shift details are visible in your signed-in inbox.
+
+To stop notifications on a device, choose **Turn off browser notifications** in its Schedule inbox. The inbox remains available. After restoring the installation from an archive, turn notifications on again on each device.
+
 ## Copy and repeat
 
 Under the week, **Copy and repeat** builds a new draft from shifts you already have. **Copy from another week** copies the chosen days of a week into the one on screen. **Save this week as a template** keeps its shifts by weekday and time; **Apply a template** adds them to any week. **Add a recurring shift** repeats a person's shift on chosen weekdays between a first and last day, skipping listed dates; **Add this week's recurring shifts** places that week's occurrences. Shifts keep their wall-clock times across daylight-saving changes. Every result is a draft checked against availability, approved time off and overlaps, and nothing is published or confirmed until you publish.
