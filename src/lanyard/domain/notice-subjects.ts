@@ -3,7 +3,9 @@
 import {type Row,type State,canonical} from './model'
 import {confirmations,swapHistory} from './history'
 import {siteOf} from './team'
-import {instantAt} from './settings'
+import {instantAt,localDate} from './settings'
+import {dayAfter} from './aca'
+import {certificationReminderDays} from './workforce'
 import {periodOf} from './periods'
 import {provisional} from './closerules'
 import {pickupFit} from './openshifts'
@@ -141,9 +143,26 @@ function periodSubjects(s:State,out:NoticeSubject[]) {
  }
 }
 
+function certificationSubjects(s:State,now:string,out:NoticeSubject[]) {
+ const today=localDate(now,s.timezone)
+ const people=new Map(s.staff.filter(p=>p.active&&!p.erased_at).map(p=>[p.id,p]))
+ for(const profile of s.workforce) {
+  const person=people.get(profile.staffId)
+  if(!person)continue
+  for(const cert of profile.certifications) {
+   if(cert.expires<today)continue
+   const next=dayAfter(cert.expires)
+   out.push({kind:'certification-expiry',subject:profile.id,basis:canonical([cert.name,cert.expires]),
+    staffId:person.id,site:person.site??'',due:instantAt(dayAfter(cert.expires,-certificationReminderDays),'00:00',s.timezone),
+    expires:next.startsWith('+')?undefined:instantAt(next,'00:00',s.timezone),
+    label:`${cert.name} expires on ${cert.expires}`,employee:true})
+  }
+ }
+}
+
 /** Includes future due times so a tick can durably schedule them before they fall due. */
 export function noticeSubjects(s:State,now:string):NoticeSubject[] {
  const out:NoticeSubject[]=[]
- shiftSubjects(s,now,out);offerSubjects(s,now,out);exceptionSubjects(s,out);periodSubjects(s,out)
+ shiftSubjects(s,now,out);offerSubjects(s,now,out);exceptionSubjects(s,out);periodSubjects(s,out);certificationSubjects(s,now,out)
  return out.filter(x=>stamp(x.due)&&(!x.expires||x.expires>now)).sort((a,b)=>a.due.localeCompare(b.due)||a.kind.localeCompare(b.kind)||a.subject.localeCompare(b.subject)||(a.staffId??'').localeCompare(b.staffId??''))
 }

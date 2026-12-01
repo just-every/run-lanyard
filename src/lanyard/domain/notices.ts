@@ -19,6 +19,7 @@ function managers(s:State,site:string,employee:string|undefined,owner:Actor) {
  return [...s.staff.filter(p=>p.active&&!p.erased_at&&p.role==='manager'&&(p.site??'')===site&&p.id!==employee&&p.id!==owner.staffId).map(p=>p.id),...(owner.staffId!==employee||!employee?[owner.id]:[])]
 }
 function withdrawal(s:State,r:Row,now:string) {
+ if(r.kind==='certification-expiry')return r.expires&&r.expires<=now?'certification expired':'certification renewed or no longer current'
  if(r.expires&&r.expires<=now)return 'shift started or offer expired'
  if(['shift','acknowledgment','late','no-show'].includes(r.kind)) {
   const x=s.shifts.find(x=>x.id===r.subject)
@@ -36,13 +37,14 @@ export async function reconcileNotices(c:Context,owner:Actor) {
  for(const x of noticeSubjects(c.s,c.now)) {
   const people=x.employee?(c.s.staff.some(p=>p.id===x.staffId&&p.active&&!p.erased_at)?[x.staffId!]:[]):managers(c.s,x.site,x.staffId,owner)
   const rule=c.s.noticerules.find(r=>r.site===x.site),higher=people.some(id=>id!==owner.id)
+  const certification=x.kind==='certification-expiry'
   const add=async(recipient:string,due:string,escalation=false)=>{
-   const id=await sha(JSON.stringify([x.kind,x.subject,x.basis,recipient,due]))
+   const id=await sha(JSON.stringify([x.kind,x.subject,x.basis,recipient,...(certification?[]:[due])]))
    desired.set(id,{...x,recipient,due,escalation,escalationState:!higher&&!x.employee?'no higher manager':null})
   }
   for(const recipient of people)await add(recipient,x.due)
   // One escalation per item, irrespective of how many cafe managers received it.
-  if(rule?.escalationMinutes!==null&&rule?.escalationMinutes!==undefined&&(x.employee||higher)&&(!x.staffId||owner.staffId!==x.staffId))
+  if(!certification&&rule?.escalationMinutes!==null&&rule?.escalationMinutes!==undefined&&(x.employee||higher)&&(!x.staffId||owner.staffId!==x.staffId))
    await add(owner.id,new Date(Date.parse(x.due)+rule.escalationMinutes*60000).toISOString(),true)
  }
  for(const r of c.s.notices)if(r.status!=='withdrawn'&&!desired.has(r.id))put(c,'notices',{...r,status:'withdrawn',withdrawnAt:c.now,withdrawalReason:withdrawal(c.s,r,c.now)},r)

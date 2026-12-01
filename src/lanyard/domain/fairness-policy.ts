@@ -17,7 +17,7 @@ export function cohortOn(s:State,site:string,position:string,on:string):FairCoho
 export function memberEligible(m:EligibilityMember,site:string,position:string,on:string,jobId?:string):boolean {
  if(!m.active)return false
  if(m.employment?.startDate&&m.employment.startDate>on)return false
- if(m.profile&&!m.profile.sites.includes(site)||!m.profile&&m.homeSite!==site)return false
+ if(m.profile?.sites.length?!m.profile.sites.includes(site):m.homeSite!==site)return false
  const jobs=m.jobs.filter(j=>(j.id===position||j.name===position)&&(!jobId||j.id===jobId))
  if(m.profile?.jobs.length) {
   return jobs.some(j=>m.profile!.jobs.includes(j.id)&&j.skills.every(v=>m.profile!.skills.includes(v))&&j.certifications.every(v=>m.profile!.certifications.some(c=>c.name===v&&c.expires>=on)))

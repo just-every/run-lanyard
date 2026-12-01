@@ -106,6 +106,44 @@ export async function workforceApi(h) {
  const key=await h.cmd('agent.create',{label:'Workforce preparation'}),agent=await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${key.token}`})
  const proposed=await h.send('/api/lanyard/agent/command',{name:'roster.prepare',input:{week,shifts:[shift(week)]}},'',{authorization:`Bearer ${key.token}`});assert.equal(proposed.status,200);assert.ok(proposed.value.result.shifts.every(x=>!x.rateBasis))
  assert.equal(agent.status,200);assert.deepEqual(agent.value.workforce,[]);assert.ok(agent.value.shifts.every(x=>!x.rateBasis));assert.ok(agent.value.timesheets.every(x=>!x.rateBasis));assert.ok(agent.value.batches.every(b=>b.lines.every(x=>!x.rateBasis)))
+
+ // Use the People forms as a native manager, both with and without a workforce profile.
+ await h.finishSetup()
+ const page=await h.send('/app/people?site=Ocean%20Beach',undefined,manager.cookie)
+ assert.equal(page.status,200);assert.match(page.text,/<h2>Certifications<\/h2>/);assert.match(page.text,/New expiry for food safety/)
+ const other=await h.send('/app/people',undefined,foreign.cookie)
+ assert.equal(other.status,200);assert.doesNotMatch(other.text,/New expiry for food safety/)
+ const post=async(name,input)=>{
+  const actions=[...page.text.matchAll(/<form method="post" action="([^"]+)"/g)].map(([,url])=>url.replaceAll('&amp;','&'))
+  const action=actions.find(url=>{
+   const q=new URL(url,h.origin).searchParams
+   return q.get('name')===name&&new URL(q.get('returnTo'),h.origin).searchParams.get('certifications')===input.staffId
+  })
+  assert.ok(action,`People renders ${name} for the selected person`)
+  const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:manager.cookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(input)})
+  const html=await response.text();assert.equal(response.status,200);assert.match(html,/role="status">Saved\./)
+  return html
+ }
+ const firstCertificate={staffId:manager.id,name:'Allergen awareness',expires:days(week,120)}
+ await h.cmd('workforce.certification.record',firstCertificate,alex.cookie,403)
+ await h.cmd('workforce.certification.record',firstCertificate,foreign.cookie,403)
+ assert.match(await post('workforce.certification.record',firstCertificate),/New expiry for Allergen awareness/)
+ const newProfile=(await h.state()).workforce.find(r=>r.staffId===manager.id)
+ assert.deepEqual(newProfile.certifications,[{name:firstCertificate.name,expires:firstCertificate.expires}])
+ assert.deepEqual(newProfile.jobs,[]);assert.deepEqual(newProfile.sites,[]);assert.deepEqual(newProfile.rates,[])
+
+ const renewal={...pin(changed),staffId:alex.id,name:'food safety',expires:days(week,10)}
+ await h.cmd('workforce.certification.renew',{...renewal,expires:expiry},manager.cookie,400)
+ assert.match(await post('workforce.certification.renew',renewal),new RegExp(`Expires <time datetime="${renewal.expires}"`))
+ await h.cmd('workforce.certification.renew',{...renewal,expires:days(week,11)},manager.cookie,409)
+ const renewed=(await h.state()).workforce.find(r=>r.staffId===alex.id)
+ assert.deepEqual(renewed.versions.at(-1).certifications,changed.certifications)
+ assert.deepEqual(renewed.rates,changed.rates);assert.deepEqual(renewed.jobs,changed.jobs);assert.deepEqual(renewed.sites,changed.sites)
+ const onRenewed=await h.cmd('roster.prepare',{week:days(week,7),shifts:[shift(renewal.expires)]})
+ assert.deepEqual(onRenewed.conflicts,[])
+ const afterRenewed=await h.cmd('roster.prepare',{week:days(week,7),shifts:[shift(days(renewal.expires,1))]})
+ assert.ok(afterRenewed.conflicts.some(c=>c.reason==='Certification missing or expired'))
+ await h.cmd('roster.publish',pin(afterRenewed),h.owner,409)
  return f
 }
 export async function workforceBrowser() {

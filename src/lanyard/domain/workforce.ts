@@ -7,8 +7,33 @@ import {instantAt,localDate} from './settings'
 import {employment} from './offerorder'
 const list=(v:unknown,label:string)=>{need(Array.isArray(v)&&v.length<=100,`Provide up to 100 ${label}`);return [...new Set(v.map(x=>text(x,label,80)))]}
 export const profileOf=(s:State,id:string)=>s.workforce.find(r=>r.staffId===id)
+export const certificationReminderDays=30
+type Certification={name:string;expires:string}
+
+function exactProfile(c:Context,staffId:string,p:Record<string,any>) {
+ const old=profileOf(c.s,staffId)
+ if(old){need(p.id===old.id,'Use the existing profile revision',409);exact(old,p)}else need(!p.id,'Profile not found',404)
+ return old
+}
+function saveProfile(c:Context,staffId:string,fields:Record<string,any>,old?:Row) {
+ return put(c,'workforce',{...fields,staffId,by:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
+}
+function saveCertification(c:Context,staffId:string,p:Record<string,any>,renew:boolean) {
+ keys(p,['id','revision','staffId','name','expires'])
+ const old=exactProfile(c,staffId,p)
+ const name=text(p.name,'certification',80),expires=date(p.expires,'certification expiry')
+ const current:Certification[]=old?.certifications??[],prior=current.find(v=>v.name===name)
+ if(renew){need(prior,'Certification not found',404);need(expires>prior.expires,'Use an expiry date later than the current expiry')}
+ else {need(!prior,'Certification already recorded',409);need(current.length<100,'Provide up to 100 certifications')}
+ const certifications=renew?current.map(v=>v.name===name?{name,expires}:v):[...current,{name,expires}]
+ // A certificate recorded before a full profile adds no job or site restrictions.
+ const fields=old??{jobs:[],skills:[],sites:[],preferences:[],minHours:0,maxHours:168,classification:'',rates:[]}
+ freezeRates(c,staffId)
+ saveProfile(c,staffId,{...fields,certifications},old)
+ return {staffId,name,expires}
+}
 export function workforce(c:Context,name:string,p:Record<string,any>) {
- if(!['job.save','workforce.save'].includes(name))return undefined
+ if(!['job.save','workforce.save','workforce.certification.record','workforce.certification.renew'].includes(name))return undefined
  manager(c.a)
  if(name==='job.save') {
   keys(p,['id','revision','name','skills','certifications'])
@@ -17,11 +42,12 @@ export function workforce(c:Context,name:string,p:Record<string,any>) {
   const label=text(p.name,'job name',80);need(!c.s.jobs.some(j=>j.id!==old?.id&&j.name===label),'Job name already exists',409)
   return put(c,'jobs',{name:label,skills:list(p.skills,'skills'),certifications:list(p.certifications,'certifications'),by:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
  }
- keys(p,['id','revision','staffId','jobs','skills','certifications','sites','preferences','minHours','maxHours','classification','employmentType','startDate','rates'])
  const person=staff(c,p.staffId)
  // Existing cafe management scope; owner acts for the missing payroll administrator role.
  need(c.a.role==='owner'||person.site===c.s.staff.find(x=>x.id===c.a.staffId)?.site,'Only a manager of this cafe',403)
- const old=profileOf(c.s,person.id);if(old){need(p.id===old.id,'Use the existing profile revision',409);exact(old,p)}else need(!p.id,'Profile not found',404)
+ if(name!=='workforce.save')return saveCertification(c,person.id,p,name==='workforce.certification.renew')
+ keys(p,['id','revision','staffId','jobs','skills','certifications','sites','preferences','minHours','maxHours','classification','employmentType','startDate','rates'])
+ const old=exactProfile(c,person.id,p)
  const jobs=list(p.jobs,'jobs');need(jobs.every(id=>c.s.jobs.some(j=>j.id===id)),'Job not found',404)
  const skills=list(p.skills,'skills'),sites=list(p.sites,'eligible sites');need(sites.length,'Choose at least one eligible site')
  const preferences=list(p.preferences,'preferences'),minHours=integer(p.minHours,'minimum weekly hours',0,168),maxHours=integer(p.maxHours,'maximum weekly hours',0,168);need(minHours<=maxHours,'Minimum hours exceed maximum')
@@ -33,7 +59,7 @@ export function workforce(c:Context,name:string,p:Record<string,any>) {
  need(new Set(rates.map((v:any)=>v.job+'|'+v.from)).size===rates.length,'Duplicate effective job rate')
  freezeRates(c,person.id)
  employment(c,person.id,false,p)
- return put(c,'workforce',{staffId:person.id,jobs,skills,certifications,sites,preferences,minHours,maxHours,classification:text(p.classification,'employment classification',80),rates,by:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
+ return saveProfile(c,person.id,{jobs,skills,certifications,sites,preferences,minHours,maxHours,classification:text(p.classification,'employment classification',80),rates},old)
 }
 function version(r:Row){const {versions,...v}=r;return v}
 /** Every venue date touched must be eligible, including an overnight certification expiry. */
@@ -43,7 +69,7 @@ export function qualification(s:State,id:string,x:Record<string,any>):string|nul
  if(p?.jobs.length&&!x.job)return 'Choose a job for this employee'
  if(x.job&&!job)return 'Job not found'
  if(x.job&&(!p||!p.jobs.includes(x.job)))return 'Not qualified for job'
- if(p&&!p.sites.includes(x.site||s.staff.find(v=>v.id===id)?.site||''))return 'Not eligible at this site'
+ if(p?.sites.length&&!p.sites.includes(x.site||s.staff.find(v=>v.id===id)?.site||''))return 'Not eligible at this site'
  if(!job)return null
  if(job.skills.some((v:string)=>!p!.skills.includes(v)))return 'Missing job skill'
  const last=localDate(new Date(Date.parse(x.end)-1).toISOString(),s.timezone)
