@@ -338,7 +338,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "056a5afc71871b92d45e44beaa33a5716335de971495ef03f3501ff6e1e68373",
+      "sha256": "f5a9afb42c3cf630e3f12e082c2322b0586ac73a1b8a242fc5ab596cffd041c8",
       "executable": false
     },
     ".gitignore": {
@@ -4726,7 +4726,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "50d5012a008edc5c61dc67f639019330665c069090409f1c84455d5f112ced71",
+      "sha256": "13eeb2bd7d75cd73c62964cae08803c1265f16014372ed59bbb917ab1eff066a",
       "executable": false
     },
     "tests/aca-fixture.mjs": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "cf5d30bd338ae355ce302f0a0b70f87c6d8f5050a8101a36b2642adb82f7516d",
+      "sha256": "c2237df606136bfdac6558267c0bbeb121df3a29b1337f064b56f63bac383892",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
