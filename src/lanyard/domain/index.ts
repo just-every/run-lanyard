@@ -24,7 +24,7 @@ import {minorCommand,checkMinorAssignments} from './minors'
 import {differentialCommand} from './differentials'
 import {clockLanguage,kioskCheck,kioskReceipt} from './kiosk'
 import {chatCommand} from './chat'
-import {accessCommand,authorizeCommand,authorizeResult,commandTargets,wholeSiteAllowed,restricted,accessView,wageRedact,allowed} from './access'
+import {accessCommand,authorizeCommand,authorizeResult,commandTargets,wholeSiteAllowed,departmentAllowed,restricted,accessView,wageRedact,allowed} from './access'
 import {eventNoticeCommand,reconcileEventNotices,eventNoticesFor} from './event-notices'
 import {noticeCommand,reconcileNotices,noticesFor,scheduleNoticeCommand,reconcileScheduleNotices,scheduleNoticesFor} from './notices'
 import {demandRule,demandCommand} from './demand'
@@ -452,17 +452,27 @@ export async function salesRead(db:D1Database,identity:Actor,week:string,site:st
  const cafe=f.role==='owner'?site:s.staff.find(p=>p.id===f.staffId)?.site??'';need(salesSite(s,f,cafe),'Not found',404)
  return salesWeek(s,week,cafe)
 }
-/** REPORT-003: one cafe's day by interval (15, 30 or 60 minutes), for the owner and that cafe's managers. */
-export async function intervalsRead(db:D1Database,identity:Actor,site:string,date:string,size:number) {
+/** REPORT-003 and ACCESS-003: cafe or department labor by interval, under current report and wage permissions. */
+export async function intervalsRead(db:D1Database,identity:Actor,site:string,date:string,size:number,departmentId:string) {
  const a=await live(db,identity),s=await load(db),f=fresh(a,s)
+ const now=new Date().toISOString()
+ const scopedReport=(report:ReturnType<typeof intervalReport>,wagesVisible:boolean)=>{
+  if(wagesVisible)return {...report,wagesVisible}
+  const hide=(group:typeof report.intervals[number]['actual'])=>({...group,cents:null,laborPercent:null,byPosition:Object.fromEntries(Object.entries(group.byPosition).map(([name,{minutes}])=>[name,{minutes,cents:null}]))})
+  return {...report,wagesVisible,intervals:report.intervals.map(x=>({...x,scheduled:hide(x.scheduled),actual:hide(x.actual),exceeded:null}))}
+ }
+ if(departmentId){
+  const department=s.departments.find(d=>d.id===departmentId),location=s.locations.find(l=>l.id===department?.locationId)
+  need(department&&location&&(!site||site===location.site)&&departmentAllowed(s,f,'reports.view',location.site,departmentId),'Report permission required for this department',403)
+  const report=intervalReport(s,location.site,date,size,now,departmentId)
+  return {...scopedReport(report,departmentAllowed(s,f,'wages.view',location.site,departmentId)),department:{id:department.id,name:department.name}}
+ }
  if(restricted(s,f)){
   need(wholeSiteAllowed(s,f,'reports.view',site),'Report permission required for the whole cafe',403)
-  const report=intervalReport(s,site,date,size,new Date().toISOString()),wagesVisible=wholeSiteAllowed(s,f,'wages.view',site)
-  if(!wagesVisible)for(const x of report.intervals){for(const group of [x.scheduled,x.actual]){(group as any).cents=null;group.laborPercent=null;for(const position of Object.values(group.byPosition))(position as any).cents=null};(x as any).exceeded=null}
-  return {...report,wagesVisible}
+  return scopedReport(intervalReport(s,site,date,size,now),wholeSiteAllowed(s,f,'wages.view',site))
  }
  manager(f);const cafe=f.role==='owner'?site:s.staff.find(p=>p.id===f.staffId)?.site??'';need(salesSite(s,f,cafe),'Not found',404)
- return intervalReport(s,cafe,date,size,new Date().toISOString())
+ return intervalReport(s,cafe,date,size,now)
 }
 /** DEMAND-001: a cafe day's forecast, saved versions and outcome, for the owner and that cafe's managers. */
 export async function demandRead(db:D1Database,identity:Actor,site:string,date:string,selection:Record<string,any>={}) {

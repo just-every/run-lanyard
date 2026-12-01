@@ -226,3 +226,61 @@ export async function organizationAccessApi(h){
  assert.ok((await h.state()).events.some(e=>e.action==='access.defaults.create'&&e.actorRole==='owner'))
  assert.ok(grant.id)
 }
+
+export async function departmentReportApi(h){
+ await h.cmd('settings.save',{timezone:'UTC'})
+ const worker=await h.person('synthetic-lanyard-1'),other=await h.person('synthetic-lanyard-2'),analyst=await h.person('synthetic-lanyard-3')
+ const business=await h.cmd('organization.business.save',{name:'Service group'})
+ const cafe=await h.cmd('organization.location.save',{name:'Ocean Beach',site:'Ocean Beach',timezone:'UTC',businessId:business.id})
+ const counter=await h.cmd('organization.department.save',{name:'Counter',locationId:cafe.id})
+ const kitchen=await h.cmd('organization.department.save',{name:'Kitchen',locationId:cafe.id})
+ const date='2026-10-12',start=date+'T09:00:00Z',shifts=[]
+ for(const [person,department,position,hourlyRate,shiftEnd,workEnd] of [
+  [worker,counter,'Cashier','18.00','11:00','10:30'],
+  [other,kitchen,'Cook','24.00','12:00','11:00'],
+ ]){
+  await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'staff',active:true,site:cafe.site,position,hourlyRate})
+  await h.cmd('organization.member.save',{staffId:person.id,locationIds:[cafe.id],departmentIds:[department.id]})
+  const work={staffId:person.id,site:cafe.site,start,breakMinutes:0}
+  shifts.push({...work,end:date+'T'+shiftEnd+':00Z'})
+  await h.cmd('availability.save',{staffId:person.id,start,end:date+'T12:00:00Z'})
+  const sheet=await h.cmd('time.prepare',{...work,end:date+'T'+workEnd+':00Z',reason:'Recorded missed clock'})
+  await h.cmd('time.approve',pin(sheet))
+ }
+ const draft=await h.cmd('roster.prepare',{week:date,shifts})
+ await h.cmd('roster.publish',pin(draft))
+ const grant=async(department,name,permission)=>{
+  const level=await h.cmd('access.level.save',{name,departmentId:department.id,permissions:[permission]})
+  return h.cmd('access.grant',{levelId:level.id,staffId:analyst.id,site:cafe.site})
+ }
+ const reportGrant=await grant(counter,'Read-only analyst','reports.view')
+ await grant(kitchen,'Kitchen wages','wages.view')
+ const base='/api/lanyard/intervals?date='+date
+ const path=base+'&departmentId='+counter.id
+ const read=async(url,cookie=analyst.cookie,status=200)=>{
+  const response=await h.send(url,undefined,cookie)
+  assert.equal(response.status,status,response.text)
+  return response.value
+ }
+ const totals=(report,key)=>['scheduled','actual'].map(group=>report.intervals.reduce((sum,x)=>sum+x[group][key],0))
+ const wholeCafe=await read(base+'&site=Ocean%20Beach',h.owner)
+ assert.deepEqual(totals(wholeCafe,'minutes'),[300,210])
+ const hidden=await read(path)
+ assert.deepEqual(hidden.department,{id:counter.id,name:counter.name})
+ assert.equal(hidden.wagesVisible,false)
+ assert.deepEqual(totals(hidden,'minutes'),[120,90])
+ assert.deepEqual(hidden.intervals.find(x=>x.time==='09:00').actual.byPosition,{Cashier:{minutes:60,cents:null}})
+ assert.ok(hidden.intervals.every(x=>x.actual.cents===null&&x.scheduled.cents===null&&x.actual.laborPercent===null&&x.exceeded===null))
+ await read(base+'&site=Ocean%20Beach',analyst.cookie,403)
+ await read(base+'&departmentId='+kitchen.id,analyst.cookie,403)
+ await read(path+'&site=Mission',analyst.cookie,403)
+ await h.cmd('roster.prepare',{week:date,shifts},analyst.cookie,403)
+ const wages=await grant(counter,'Counter wages','wages.view')
+ const visible=await read(path+'&site=Ocean%20Beach')
+ assert.equal(visible.wagesVisible,true)
+ assert.deepEqual(totals(visible,'cents'),[3600,2700])
+ await h.cmd('access.revoke',pin(wages))
+ assert.deepEqual(await read(path),hidden,'revoking wages immediately hides costs while retaining the same hours')
+ await h.cmd('access.revoke',pin(reportGrant))
+ await read(path,analyst.cookie,403)
+}

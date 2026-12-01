@@ -266,7 +266,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       const file = path.match(/^\/api\/lanyard\/batches\/([\w-]+)\.(csv|tsv|txt|xlsx|iif)$/)
       if (file) {const download=await batchFile(env.DB,who,file[1],file[2]);return new Response(download.body,{headers:{...headers,'content-type':download.contentType,'content-disposition':`attachment; filename="lanyard-${file[1]}.${download.extension}"`}})}
       if (path === '/api/lanyard/intervals' || path === '/app/intervals') {
-        const report = await intervalsRead(env.DB, who, url.searchParams.get('site') ?? '', url.searchParams.get('date') ?? '', Number(url.searchParams.get('size') ?? 60))
+        const report = await intervalsRead(env.DB, who, url.searchParams.get('site') ?? '', url.searchParams.get('date') ?? '', Number(url.searchParams.get('size') ?? 60), url.searchParams.get('departmentId') ?? '')
         return path === '/app/intervals' ? renderApp(await state(request,env,who), path + url.search, { result: { report } }) : json(report)
       }
       if (path === '/api/lanyard/demand' || path === '/app/demand') {
