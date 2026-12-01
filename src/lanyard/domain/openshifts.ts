@@ -54,8 +54,8 @@ function recheck(c:Context,o:Row,staffId:string,mine:boolean) {
 export function draftOpenShift(c:Context,rosterId:string,week:string,slot:{start:string;end:string;breakMinutes:number;label:string;site:string;position:string;job?:string}) {
  const w=work(slot);return put(c,'openshifts',{job:slot.job??'',week,rosterId,site:slot.site,position:slot.position,...w,label:slot.label,pool:null,approval:'manager',status:'draft',postedBy:c.a.id,postedAt:c.now})
 }
-export function openShifts(c:Context,name:string,p:Record<string,any>) {
- if(name==='openshift.post') {
+/** Stage the ordinary open shift and its offer log in the caller's command transaction. */
+export function postOpenShift(c:Context,p:Record<string,any>) {
   manager(c.a);keys(p,['site','position','start','end','breakMinutes','label','job','pool','approval','order','rule','size','minutes','ranking'])
   const w=work({...p,breakMinutes:typeof p.breakMinutes==='string'?Number(p.breakMinutes):p.breakMinutes??0});need(w.start>c.now,'Post open shifts that have not started')
   need(APPROVAL.includes(p.approval),'Choose approved pickup or manager approval');scoped(c,text(p.site,'site',80,true))
@@ -65,7 +65,9 @@ export function openShifts(c:Context,name:string,p:Record<string,any>) {
   const {minutes:tierMinutes,...offerOrder}=order(c,p)
   const row={job:text(p.job,'job',80,true),week:weekOf(c.s,w.start),rosterId:null,site:text(p.site,'site',80,true),position:text(p.position,'position',80,true),...w,label:text(p.label,'label',120,true),pool,approval:p.approval,...offerOrder,...(tierMinutes===undefined?{}:{tierMinutes}),status:'open',postedBy:c.a.id,postedAt:c.now}
   return put(c,'openshifts',{...row,...offerLog(c.s,row,c.now)})
- }
+}
+export function openShifts(c:Context,name:string,p:Record<string,any>) {
+ if(name==='openshift.post')return postOpenShift(c,p)
  if(name==='openshift.request') {
   keys(p,['id','revision']);const me=self(c.a)!,o=get(c.s,'openshifts',p.id);exact(o,p)
   need(!c.s.pickups.some(x=>x.openShiftId===o.id&&x.staffId===me&&x.status==='requested'),'You already requested this shift',409)

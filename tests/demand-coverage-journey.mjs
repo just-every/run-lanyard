@@ -9,7 +9,7 @@ const at=(day,time)=>`${day}T${time}:00.000Z`
 const when=time=>({'x-test-now':String(Date.parse(time))})
 const path=(extra={})=>'/api/lanyard/demand/coverage?'+new URLSearchParams({site,date,hour:'8',position:'Counter',...extra})
 const protectedSources=s=>Object.fromEntries(['sales','demandrules','demandforecasts','forecasts','timesheets','clocks','batches','claims'].map(k=>[k,s[k]]))
-async function fixture(h){
+async function fixture(h,{postExisting=true}={}){
  await h.cmd('settings.save',{timezone:'UTC'})
  const people=[];for(const name of ['Avery','Blair','Casey','Declan'])people.push(await h.person(name))
  const manager=await h.person('Marlowe','manager'),foreign=await h.person('Sydney','manager')
@@ -23,8 +23,8 @@ async function fixture(h){
  const demand=await h.send('/api/lanyard/demand?'+new URLSearchParams({site,date}),undefined,manager.cookie)
  const saved=await h.cmd('demand.save',{site,date,digest:demand.value.live.digest},manager.cookie)
  const increased=await h.cmd('demand.override',{...pin(saved),hour:8,dollars:'300',reason:'Employer reviewed increased counter demand'},manager.cookie)
- const open=await h.cmd('openshift.post',{site,position:'Counter',start:at(date,'08:30'),end:at(date,'09:30'),breakMinutes:0,approval:'manager',order:'all'},manager.cookie)
- const read=async(extra={},cookie=manager.cookie,status=200,headers={})=>{const r=await h.send(path({openShiftId:open.id,...extra}),undefined,cookie,headers);assert.equal(r.status,status,r.text);return r.value}
+ const open=postExisting?await h.cmd('openshift.post',{site,position:'Counter',start:at(date,'08:30'),end:at(date,'09:30'),breakMinutes:0,approval:'manager',order:'all'},manager.cookie):null
+ const read=async(extra={},cookie=manager.cookie,status=200,headers={})=>{const r=await h.send(path({...open&&{openShiftId:open.id},...extra}),undefined,cookie,headers);assert.equal(r.status,status,r.text);return r.value}
  const input=v=>({site,date,hour:8,position:'Counter',openShiftId:v.openShift.id,openShiftRevision:v.openShift.revision,digest:v.digest})
  const link=(v,cookie=manager.cookie,status=200)=>h.cmd('demand.coverage.link',input(v),cookie,status)
  return {people,manager,foreign,open,increased,read,input,link}
@@ -207,6 +207,80 @@ export async function demandCoverageApi(){
   assert.equal(raised.version,3)
  }finally{await h.close()}
 }
+export async function demandCoveragePostApi(){
+ const h=await harness({now})
+ try{
+  const f=await fixture(h,{postExisting:false}),initial=await h.state()
+  const preview=(await f.read()).postReview
+  assert.deepEqual(preview.proposedShift,{site,position:'Counter',start:at(date,'08:00'),end:at(date,'09:00'),minutes:60,breakMinutes:0,approval:'manager',order:'all'})
+  assert.deepEqual([preview.reviewed.interval.requiredMinutes,preview.reviewed.interval.scheduledMinutes,preview.reviewed.interval.uncoveredMinutes,preview.plannedReductionMinutes,preview.residualMinutes],[180,45,135,60,75])
+  assert.deepEqual(await h.state(),initial,'Preview writes nothing')
+  const input=v=>({site,date,hour:8,position:'Counter',digest:v.digest})
+  const post=(v,cookie=f.manager.cookie,status=200)=>h.cmd('demand.coverage.post',input(v),cookie,status)
+  await post(preview,f.people[2].cookie,403)
+  await post(preview,f.foreign.cookie,404)
+  await h.cmd('demand.coverage.post',{...input(preview),hour:9},f.manager.cookie,409)
+  assert.deepEqual(await h.state(),initial,'Out-of-scope and unknown-demand requests write nothing')
+
+  const sales=initial.sales.find(x=>x.date==='2026-10-26')
+  await h.cmd('sales.save',{...pin(sales),value:'150'})
+  const stale=await h.state()
+  assert.match((await post(preview,f.manager.cookie,409)).error,/Forecast sources changed/)
+  assert.equal((await f.read()).postReview,null)
+  assert.deepEqual(await h.state(),stale,'A stale forecast posts no offer, case or activity')
+
+  const live=(await h.send('/api/lanyard/demand?'+new URLSearchParams({site,date}),undefined,f.manager.cookie)).value.live
+  const saved=await h.cmd('demand.save',{site,date,digest:live.digest},f.manager.cookie)
+  await h.cmd('demand.override',{...pin(saved),hour:8,dollars:'300',reason:'Reviewed updated sales'},f.manager.cookie)
+  const current=(await f.read()).postReview,before=await h.state()
+  assert.notEqual(current.digest,preview.digest)
+  assert.match((await post(preview,f.manager.cookie,409)).error,/Coverage sources changed/)
+  assert.deepEqual(await h.state(),before,'A new saved version requires a new review even when the gap matches')
+  const raced=await Promise.all(Array.from({length:2},()=>h.send('/api/lanyard/command',{name:'demand.coverage.post',input:input(current)},f.manager.cookie)))
+  assert.ok(raced.every(r=>[200,409].includes(r.status)))
+  const first=raced.find(r=>r.status===200)
+  assert.ok(first,'One concurrent post succeeds')
+  const record=first.value.result
+  assert.ok(raced.filter(r=>r.status===200).every(r=>r.value.result.id===record.id))
+  const posted=await h.state(),offer=posted.openshifts[0]
+  assert.equal(posted.version,before.version+1)
+  assert.deepEqual(posted.openshifts.map(o=>o.id),[record.openShift.id])
+  assert.deepEqual(posted.demandCoverageCases.map(r=>[r.id,r.openShift.id,r.status,r.clock]),[[record.id,offer.id,'awaiting-pickup',null]])
+  assert.deepEqual(posted.shifts,before.shifts)
+  assert.deepEqual(protectedSources(posted),protectedSources(before))
+  assert.deepEqual([...offer.tiers[0].staffIds].sort(),f.people.slice(1).map(p=>p.id).sort())
+  await h.restart()
+  assert.deepEqual(await post(current),record,'Identical retry returns the original result after restart')
+  await post(current,h.owner,409)
+  assert.deepEqual(await h.state(),posted,'Retries append no offer, case or activity')
+  const staff=await h.state(f.people[2].cookie)
+  assert.ok(staff.openshifts.some(o=>o.id===offer.id))
+  assert.ok(!JSON.stringify(staff).includes(record.id))
+  assert.ok(!JSON.stringify(staff).includes(current.digest))
+
+  const request=await h.cmd('openshift.request',pin(offer),f.people[2].cookie)
+  const check=async(time)=> (await f.read({},f.manager.cookie,200,time?when(at(date,time)):{})).cases[0]
+  const pending=await check()
+  assert.deepEqual([pending.status,pending.clock],['awaiting-pickup',null])
+  await h.cmd('clock.in',{commandId:'demand-post-early-clock',capturedAt:at(date,'07:55')},f.people[2].cookie,200,when(at(date,'07:55')))
+  await h.cmd('clock.out',{commandId:'demand-post-early-end',capturedAt:at(date,'07:56'),breakMinutes:0},f.people[2].cookie,200,when(at(date,'07:56')))
+  const {shift}=await h.cmd('openshift.approve',pin(request),f.manager.cookie,200,when(at(date,'07:58')))
+  const assigned=await check('07:59')
+  assert.equal(assigned.assignment.shiftId,shift.id)
+  assert.deepEqual([assigned.status,assigned.clock,assigned.approvedReductionMinutes,assigned.residualMinutes],['assigned',null,60,75],'A clock-in from before approval cannot verify the assignment')
+  await h.cmd('clock.in',{commandId:'demand-post-other-clock',capturedAt:at(date,'08:01')},f.people[0].cookie,200,when(at(date,'08:02')))
+  assert.equal((await check('08:03')).clock,null,'A different worker cannot verify the coverage')
+  const clock=await h.cmd('clock.in',{commandId:'demand-post-approved-clock',capturedAt:at(date,'08:03')},f.people[2].cookie,200,when(at(date,'08:06')))
+  assert.equal((await check('08:05')).status,'assigned','Only a received clock-in verifies arrival')
+  const arrived=await check('08:07')
+  assert.deepEqual([arrived.status,arrived.clock.clockId,arrived.residualMinutes],['arrived',clock.id,75])
+  const manager=(await h.state()).staff.find(p=>p.id===f.manager.id)
+  await h.cmd('staff.save',{...pin(manager),name:manager.name,email:manager.email,payrollId:manager.payrollId,role:'manager',active:true,site:'Mission',position:'Manager'})
+  const moved=await h.state()
+  await post(current,f.manager.cookie,404)
+  assert.deepEqual(await h.state(),moved,'Replay still checks current cafe authority')
+ }finally{await h.close()}
+}
 async function clearedDeficitBrowser(browser,width){
  const h=await harness({now}),context=await browser.newContext({viewport:{width,height:1000}})
  try{
@@ -236,12 +310,12 @@ async function clearedDeficitBrowser(browser,width){
   await shot('assigned','[data-demand-coverage-case]')
  }finally{await context.close();await h.close()}
 }
-export async function demandCoverageBrowser({proof=false}={}){
+export async function demandCoverageBrowser({proof=false,postFromGap=false}={}){
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
  try{for(const width of proof?[1440,390]:[1440]){
   const h=await harness({now}),manager=await browser.newContext({viewport:{width,height:1000}}),employee=await browser.newContext({viewport:{width,height:1000}})
   try{
-   const f=await fixture(h);let browserNow=now
+   const f=await fixture(h,{postExisting:!postFromGap});let browserNow=now
    await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded',...when(now)},body:'confirm=yes',redirect:'manual'})
    for(const [context,cookie] of [[manager,f.manager.cookie],[employee,f.people[2].cookie]]){
     const [name,...value]=cookie.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
@@ -250,31 +324,52 @@ export async function demandCoverageBrowser({proof=false}={}){
    const page=await manager.newPage(),staff=await employee.newPage()
    const submit=async(p,button,command)=>{const [response]=await Promise.all([p.waitForResponse(r=>r.url().includes('/app/action?name='+command)),button.click()]);assert.equal(response.status(),200);assert.ok(!(await response.text()).includes('class="notice error"'));await p.waitForLoadState('networkidle')}
    const shot=async(name,p,selector)=>{await p.locator(selector).scrollIntoViewIfNeeded();if(width===1440)assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(process.env.DEMAND_COVERAGE_SCREENS){await mkdir(process.env.DEMAND_COVERAGE_SCREENS,{recursive:true});await p.screenshot({path:join(process.env.DEMAND_COVERAGE_SCREENS,`demand-coverage-${name}-${width}.png`)})}}
-   await page.goto(h.origin+'/app/demand?'+new URLSearchParams({site,date,hour:'8',position:'Counter'}),{waitUntil:'networkidle'})
-   await page.locator('#demand-coverage').getByLabel('Existing open shift').selectOption(f.open.id)
-   await page.locator('#demand-coverage').getByRole('button',{name:'Review selected shift',exact:true}).click();await page.waitForLoadState('networkidle')
-   if(width===1440){const text=await page.locator('[data-demand-coverage-review]').innerText();assert.match(text,/180 required minutes/);assert.match(text,/45 published minutes/);assert.match(text,/reduction: 30 minutes/);assert.match(text,/Residual demand if assigned: 105 minutes/)}
-   await page.locator('[data-demand-coverage-review]').getByText('Reviewed sources',{exact:true}).click()
-   await shot('review',page,'[data-demand-coverage-review]')
-   await page.locator('[data-demand-coverage-review]').getByText('Reviewed sources',{exact:true}).click()
-   await submit(page,page.getByRole('button',{name:'Link reviewed open shift',exact:true}),'demand.coverage.link')
-   await h.cmd('openshift.request',pin(f.open),f.people[1].cookie);await h.cmd('openshift.decline',pin(f.open),f.people[3].cookie)
+   const demandPage=h.origin+'/app/demand?'+new URLSearchParams({site,date})
+   let open=f.open
+   if(postFromGap){
+    await page.goto(demandPage,{waitUntil:'networkidle'})
+    await page.locator('#demand-coverage').getByText('Uncovered intervals',{exact:true}).click()
+    await page.locator('#demand-coverage').getByRole('link',{name:'Review interval',exact:true}).click()
+    const preview=page.locator('[data-demand-coverage-post-review]'),text=await preview.innerText()
+    assert.match(text,/Counter · Ocean Beach/)
+    assert.match(text,/180 required minutes · 45 published minutes · 135 uncovered minutes/)
+    assert.match(text,/Planned deficit reduction: 60 minutes/)
+    assert.match(text,/Residual demand if assigned: 75 minutes/)
+    assert.deepEqual((await h.state()).openshifts,[])
+    await shot('new-offer-review',page,'[data-demand-coverage-post-review]')
+    await submit(page,preview.getByRole('button',{name:'Post and link open shift',exact:true}),'demand.coverage.post')
+    assert.match(await page.locator('[data-demand-coverage-case]').innerText(),/No assignment approved.*arrival unverified/)
+    const posted=await h.state()
+    assert.equal(posted.openshifts.length,1)
+    open=posted.openshifts[0]
+   }else{
+    await page.goto(demandPage+'&hour=8&position=Counter',{waitUntil:'networkidle'})
+    await page.locator('#demand-coverage').getByLabel('Existing open shift').selectOption(open.id)
+    await page.locator('#demand-coverage').getByRole('button',{name:'Review selected shift',exact:true}).click();await page.waitForLoadState('networkidle')
+    if(width===1440){const text=await page.locator('[data-demand-coverage-review]').innerText();assert.match(text,/180 required minutes/);assert.match(text,/45 published minutes/);assert.match(text,/reduction: 30 minutes/);assert.match(text,/Residual demand if assigned: 105 minutes/)}
+    await page.locator('[data-demand-coverage-review]').getByText('Reviewed sources',{exact:true}).click()
+    await shot('review',page,'[data-demand-coverage-review]')
+    await page.locator('[data-demand-coverage-review]').getByText('Reviewed sources',{exact:true}).click()
+    await submit(page,page.getByRole('button',{name:'Link reviewed open shift',exact:true}),'demand.coverage.link')
+   }
+   await h.cmd('openshift.request',pin(open),f.people[1].cookie);await h.cmd('openshift.decline',pin(open),f.people[3].cookie)
    await staff.goto(h.origin+`/app/schedule?week=${date}`,{waitUntil:'networkidle'})
-   const offered=staff.locator('#open-shifts li').filter({has:staff.locator(`input[name=id][value="${f.open.id}"]`)})
+   const offered=staff.locator('#open-shifts li').filter({has:staff.locator(`input[name=id][value="${open.id}"]`)})
    await submit(staff,offered.getByRole('button',{name:'Request',exact:true}),'openshift.request')
    await shot('pickup',staff,'#open-shifts')
    await page.goto(h.origin+`/app/schedule?week=${date}&site=${encodeURIComponent(site)}`,{waitUntil:'networkidle'})
-   const request=(await h.state()).pickups.find(x=>x.staffId===f.people[2].id&&x.openShiftId===f.open.id)
+   const request=(await h.state()).pickups.find(x=>x.staffId===f.people[2].id&&x.openShiftId===open.id)
    await shot('approval',page,'#open-shifts')
    await submit(page,page.locator('#open-shifts .request').filter({has:page.locator(`input[name=id][value="${request.id}"]`)}).getByRole('button',{name:'Approve Casey',exact:true}),'openshift.approve')
-   await page.goto(h.origin+'/app/demand?'+new URLSearchParams({site,date}),{waitUntil:'networkidle'})
-   if(width===1440){const text=await page.locator('[data-demand-coverage-case]').innerText();assert.match(text,/Approved deficit reduction: 30 minutes/);assert.match(text,/Residual demand: 105 minutes/);assert.match(text,/arrival unverified/);assert.match(text,/Blair: closed/);assert.match(text,/Declan: declined/)}
+   await page.goto(demandPage,{waitUntil:'networkidle'})
+   const reduction=postFromGap?60:30,residual=postFromGap?75:105
+   if(width===1440||postFromGap){const text=await page.locator('[data-demand-coverage-case]').innerText();assert.ok(text.includes(`Approved deficit reduction: ${reduction} minutes`));assert.ok(text.includes(`Residual demand: ${residual} minutes`));assert.match(text,/arrival unverified/);assert.match(text,/Blair: closed/);assert.match(text,/Declan: declined/)}
    await shot('assigned',page,'[data-demand-coverage-case]')
    await h.cmd('clock.in',{commandId:'synthetic-lanyard-2',capturedAt:at(date,'08:31')},f.people[2].cookie,200,when(at(date,'09:00')))
    browserNow=at(date,'09:05');await page.reload({waitUntil:'networkidle'})
-   if(width===1440){assert.match(await page.locator('[data-demand-coverage-case]').innerText(),/Received clock-in/);assert.match(await page.locator('[data-demand-coverage-case]').innerText(),/Residual demand: 105 minutes/)}
+   if(width===1440||postFromGap){const text=await page.locator('[data-demand-coverage-case]').innerText();assert.match(text,/Received clock-in/);assert.ok(text.includes(`Residual demand: ${residual} minutes`))}
    await shot('arrival',page,'[data-demand-coverage-case]')
   }finally{await manager.close();await employee.close();await h.close()}
-  await clearedDeficitBrowser(browser,width)
+  if(!postFromGap)await clearedDeficitBrowser(browser,width)
  }}finally{await browser.close()}
 }

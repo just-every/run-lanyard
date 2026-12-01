@@ -26,6 +26,14 @@ export function instantAt(day:string,time:string,tz:string) {
  for(let i=0;i<3;i++){const w=wall(guess,tz);guess+=target-Date.parse(`${w.date}T${w.time}:00Z`)}
  return new Date(guess).toISOString()
 }
+/** All real offsets around this date, including half-hour changes. */
+export function localTimeCandidates(value:unknown,tz:string):string[] {
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return []
+ const target=Date.parse(value+':00Z');if(!Number.isFinite(target)||new Date(target).toISOString().slice(0,16)!==value)return []
+ const offsets=new Set<number>()
+ for(let h=-36;h<=36;h+=6){const at=target+h*3600000,w=wall(at,tz);offsets.add(Date.parse(`${w.date}T${w.time}:00Z`)-at)}
+ return [...offsets].map(offset=>new Date(target-offset).toISOString()).filter(at=>{const w=wall(at,tz);return `${w.date}T${w.time}`===value}).sort()
+}
 export function settings(c:Context,name:string,p:Record<string,any>) {
  if(name!=='settings.save')return undefined
  need(c.a.role==='owner','Owner required',403);keys(p,['timezone'])
