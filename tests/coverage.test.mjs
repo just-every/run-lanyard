@@ -65,6 +65,8 @@ test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals 
   for (const shift of foreign.shifts.filter(x => x.id === called.shift.id)) {
     for (const field of ['note', 'qualified', 'leftOut']) assert.equal(shift.callout[field], undefined)
   }
+  const foreignSchedule = await h.send(`/app/schedule?week=${weekOf(nextMonday)}&site=Ocean%20Beach`, undefined, omar.cookie)
+  assert.doesNotMatch(foreignSchedule.text, /Replacement offers|Cannot make this shift/)
   assert.deepEqual(await read(undefined, priya.cookie, 200, 'Mission'), [])
   assert.ok((await read(undefined, h.owner, 200, 'Ocean Beach')).some(c => c.shiftId === called.shift.id))
 
@@ -219,6 +221,10 @@ test('COVER-003: work recorded at another cafe excludes candidates and invalidat
 
   const other = await h.cmd('cover.respond', { ...pin(called.offers[0]), decision: 'accepted' }, ben.cookie)
   assert.equal((await h.cmd('cover.approve', pin(other), priya.cookie)).staffId, ben.id)
+  const level = await h.cmd('access.level.save', { name: 'Draft editor', permissions: ['draft.edit'], site: east })
+  await h.cmd('access.grant', { staffId: priya.id, levelId: level.id, site: east })
+  assert.equal((await h.send('/api/lanyard/coverage', undefined, priya.cookie)).status, 403)
+  assert.deepEqual((await h.state(priya.cookie)).coverageCases, [])
 }, { now: '2026-12-11T18:00:00.000Z' }))
 
 test('COVER-003: a Sunday replacement cannot create a seventh workday at another cafe on Monday', () => run(async h => {

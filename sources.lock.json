@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "96f050d90476e96d6710ef77680ae2430bf17ff352dd9850bb02b25494c9d89f",
+      "sha256": "3ad94897e8d2595e72bb25b414167509e9a7606cdf37ed41a4b9db106265dcd7",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "52ed24744c5ff37273935467623ceb2a37df1ee8f3d84ecdb1cd787fe8b13ea9",
+      "sha256": "b8c06777c468882568d910bd6741e74bb82d54cf63367bc5b14b65773d602c38",
       "executable": false
     },
     "DEMO.md": {
@@ -410,7 +410,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "2018bb32a5153a1e27ccc7a021b1358c156d40df5e218af3f9ecf40d1948d43a",
+      "sha256": "a6675b2832ebe2cb60888df23940bc22e36316e05effc282b8ed99b3aa125644",
       "executable": false
     },
     "docs/GETTING-STARTED.md": {
@@ -1614,7 +1614,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "7b1a6f35bc8b51dff769d82b55c9f41b0420eab47d9a5b41253764f44072c324",
+      "sha256": "8d064f1fddfebe9f696c07145111445b0f5f150adaaebd4524067a753eff031c",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -2166,7 +2166,7 @@
       "executable": false
     },
     "src/lanyard/ui/grid.ts": {
-      "sha256": "291a2acc002827f046c97e97834106d1f852af2cace9ef6d9622fd2d6671c9c1",
+      "sha256": "77c409e6aff38f65ffea912ad47ac2c33055c851a1aa6886161d9da6978fd1f5",
       "executable": false
     },
     "src/lanyard/ui/history.ts": {
@@ -4774,7 +4774,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "99b74bf030fb8c1a39ce2c54d4c7c95cd08365870b259b8e60da45c3bbb74c6b",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4822,7 +4822,7 @@
       "executable": false
     },
     "tests/coverage.test.mjs": {
-      "sha256": "e89c661d16cfeefd10017a25e9bc20f090bb18a090261e4cbe68a2196974f405",
+      "sha256": "3953d9ff7754324c607ae38f8607be87e6d128f249f8dba61034443682d79a76",
       "executable": false
     },
     "tests/cutoff-journey.mjs": {

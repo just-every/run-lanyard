@@ -496,6 +496,7 @@ export async function autoRulePreview(db:D1Database,identity:Actor,id:string) {
 /** COVER-003: the manager's coverage cases at an explicit reporting instant. */
 export async function coverageRead(db:D1Database,identity:Actor,asOf:string,site:string) {
  const a=await live(db,identity);manager(a);const s=await load(db),f=fresh(a,s);manager(f)
+ need(!restricted(s,f),'Coverage review requires native cafe manager access',403)
  return coverageCases(s,f,instant(asOf,'asOf'),site)
 }
 
