@@ -14,6 +14,7 @@ import {project} from './overtime'
 import {localDate} from './settings'
 import {holidayBasis} from './holidays'
 import {approve} from './time'
+import {cutoffCaseFor} from './cutoff-followup'
 
 const owner=(c:Context)=>need(c.a.role==='owner','Owner required',403)
 const minute=(v:string)=>Math.floor(Date.parse(v)/60000)
@@ -21,6 +22,7 @@ const minute=(v:string)=>Math.floor(Date.parse(v)/60000)
 export function reasons(s:State,rule:Row,t:Row,now:string):string[] {
  const out:string[]=[],clock=t.clockId?s.clocks.find(k=>k.id===t.clockId):undefined,shift=clock?.shiftId?s.shifts.find(x=>x.id===clock.shiftId):undefined
  const person=s.staff.find(p=>p.id===t.staffId)
+ if(cutoffCaseFor(s,t.clockId))out.push('missed clock-out follow-up needs human approval')
  if(!clock)out.push('not punched')
  else if(!shift||shift.status!=='published')out.push('no published shift')
  else {

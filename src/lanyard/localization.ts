@@ -44,6 +44,7 @@ export function punchFlag(s:any,value:string){
  if(value==='unconfirmed meal deduction')return t(s,'unconfirmed meal deduction')
  if(value==='short meal break')return t(s,'short meal break')
  if(value==='short rest break')return t(s,'short rest break')
+ if(value==='attested break differs from timed meal')return t(s,'attested break differs from timed meal')
  if(value==='late meal break')return t(s,'late meal break')
  return value
 }

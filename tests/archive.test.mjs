@@ -541,3 +541,45 @@ test('POLICY-002: public CLI archive round trip preserves the exact employee con
     assert.deepEqual((await h.state(await h.signIn(coworker.email))).fairworkconsents,[])
   }finally{if(h)await h.close();await rm(temporary,{recursive:true,force:true})}
 })
+
+test('CUTOFF-001: public CLI archive preserves the pending private follow-up and its attested reply for manager approval', {timeout:300_000}, async()=>{
+ const temporary=await mkdtemp(join(tmpdir(),'lanyard-cutoff-archive-')),source=join(temporary,'source'),restored=join(temporary,'restored')
+ let h
+ try{
+  await checkout(source);await checkout(restored)
+  await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
+  h=await harness({root:source})
+  const employee=await h.person('ArchiveCutoff'),manager=await h.person('ArchiveReviewer','manager')
+  const start='2026-09-29T16:00:00Z',end='2026-09-30T00:00:00Z'
+  const period=await h.cmd('period.save',{start:'2026-09-29',end:'2026-09-29'})
+  const template=await h.cmd('payroll.template.save',{name:'Archive hours',approved:true,header:true,columns:[{field:'employee',header:'Employee'},{field:'minutes',header:'Minutes'}],groupBy:[],employees:{},codes:{},jobs:{},locations:{}})
+  const now=Date.now()
+  await h.cmd('cutoff.save',{periodId:period.id,periodRevision:period.revision,templateId:template.id,templateRevision:template.revision,revision:0,cutoffAt:new Date(now+3600000).toISOString(),reason:'Reviewed payroll cutoff for archive',reviewed:true})
+  await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:start},employee.cookie)
+  const cron=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(now),cron:'*/15 * * * *'})
+  assert.equal(cron.outcome,'ok')
+  const [prompt]=(await h.state(employee.cookie)).cutoffcases
+  const {timesheet}=await h.cmd('time.cutoff.reply',{id:prompt.id,revision:prompt.revision,end,breakMinutes:27,attest:true},employee.cookie)
+  const before=await h.state(employee.cookie)
+  assert.equal(before.cutoffcases[0].status,'awaiting_approval')
+  const identity={auth:h.auth,owner:h.owner}
+  await h.close();h=null
+
+  const archive=join(temporary,'cutoff.rer'),exportedAgain=join(temporary,'restored.rer')
+  await command(source,['export','--output',archive,'--no-queue'])
+  await command(restored,['import','--input',archive,'--yes','--no-queue'])
+  await command(restored,['export','--output',exportedAgain,'--no-queue'])
+  const parts=async path=>(await readFile(path,'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(row=>row.kind==='part')
+  assert.deepEqual(await parts(exportedAgain),await parts(archive))
+
+  h=await harness({root:restored,...identity})
+  await h.state(employee.cookie,401)
+  const employeeSession=await h.signIn(employee.email),managerSession=await h.signIn(manager.email)
+  const after=await h.state(employeeSession)
+  assert.deepEqual(after.cutoffcases,before.cutoffcases)
+  assert.deepEqual(after.timesheets,before.timesheets)
+  assert.deepEqual((await h.state(managerSession)).cutoffcases,[])
+  await h.cmd('time.approve',{id:timesheet.id,revision:timesheet.revision},managerSession)
+  assert.equal((await h.state(employeeSession)).cutoffcases[0].status,'approved')
+ }finally{await h?.close();await rm(temporary,{recursive:true,force:true})}
+})

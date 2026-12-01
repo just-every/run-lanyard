@@ -9,6 +9,7 @@ import {coverageCase,coverageOffers} from './coverage'
 import {fit} from './cover'
 import {siteOf} from './team'
 import {provisional} from './closerules'
+import {cutoffCaseFor,cutoffEligibility} from './cutoff-followup'
 
 export type EventNoticeSubject={topic:string;source:{kind:string;id:string;revision:number};basis:string;label:string;href:string;at:string;assignment?:{start:string;end:string;site:string}}
 const person=(s:State,a:Actor)=>s.staff.find(p=>p.id===a.staffId&&p.active&&!p.erased_at)
@@ -63,8 +64,11 @@ export function eventNoticeSubjects(s:State,a:Actor,now:string):EventNoticeSubje
   add('chat-message','chatmessages',m,String(m.revision),'New conversation message','/app/chat',m.at)
  }
  for(const k of s.clocks){
-  const close=k.staffId===me?provisional(s,k,now):null
-  if(close)add('clock-out','clocks',k,close.due,'Confirm your forgotten clock-out','/app/time',close.due)
+  if(k.staffId!==me||k.status!=='open')continue
+  const followup=cutoffCaseFor(s,k.id)
+  const due=followup?cutoffEligibility(s,k,followup):provisional(s,k,now)?.due
+  if(due)add('clock-out','clocks',k,due,followup?'Reply to your missed clock-out / Responde por tu salida sin registrar':'Confirm your forgotten clock-out',
+   followup?'/app/time#cutoff-follow-up':'/app/time',followup?.requestedAt??due)
  }
  return out
 }

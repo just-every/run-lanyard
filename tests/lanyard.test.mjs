@@ -2572,6 +2572,7 @@ test('REPORT-002: native audit filters, source links and download remain usable 
 test('MOBILE-001 MOBILE-002: phone shift change, offline unsent state, current attendance, reasoned edits and scoped exact-revision approvals',async()=>{const {mobileJourney}=await import('./clock-offline-journey.mjs');await mobileJourney()})
 
 test('CUTOFF-001: owner cutoff monitoring follows native facts, exact approvals and mappings without submitting payroll or rewriting paid history',async()=>{const {cutoffApi}=await import('./cutoff-journey.mjs');await cutoffApi()})
+test('CUTOFF-001: the private missed clock-out follow-up survives replay and needs independent approval of the attested reply',async()=>{const {cutoffFollowup}=await import('./cutoff-journey.mjs');await cutoffFollowup()})
 test('CUTOFF-001: owner reviews cutoff Settings and source-linked payroll readiness',async()=>{const {cutoffBrowser}=await import('./cutoff-journey.mjs');await cutoffBrowser()})
 test('LINK-001: a single-cafe partner prepares one replay-safe roster draft for separate human publication and current authority refuses unsafe retries',async()=>{const {partnerApiJourney}=await import('./partner-api-journey.mjs');await partnerApiJourney()})
 test('LINK-001: signed schedule webhooks retry the same site event after restart and stop on revocation',async()=>{const {partnerWebhookJourney}=await import('./partner-api-journey.mjs');await partnerWebhookJourney()})

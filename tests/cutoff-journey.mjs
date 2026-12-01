@@ -24,6 +24,150 @@ async function fixture(h,classified=false){
 }
 const sourceBytes=async h=>JSON.stringify({records:(await h.db.prepare("SELECT kind,id,revision,data FROM l_records ORDER BY kind,id").all()).results,claims:(await h.db.prepare('SELECT * FROM l_payroll_claims ORDER BY time_id,time_revision').all()).results})
 
+export async function cutoffFollowup(){
+ const h=await harness({now:NOW})
+ try{
+  const employee=await h.person('Marisol'),coworker=await h.person('Ben'),manager=await h.person('Hector','manager'),outside=await h.person('Carmen','manager')
+  await h.cmd('staff.save',{...pin(outside),name:outside.name,email:outside.email,payrollId:outside.payrollId,active:true,role:'manager',site:'Elsewhere'})
+  await h.cmd('settings.save',{timezone:'UTC'})
+  await h.cmd('mealrule.save',{site:'',enabled:true,afterMinutes:60,deductMinutes:30})
+  const at=hm=>`2026-11-02T${hm}:00.000Z`,start=at('09:00'),cutoffAt=at('19:00')
+  for(const p of [employee,coworker])await h.cmd('availability.save',{staffId:p.id,start:at('08:00'),end:at('23:00')})
+  const draft=await h.cmd('roster.prepare',{week:'2026-11-02',shifts:[
+   {staffId:employee.id,start,end:at('16:00'),breakMinutes:30},
+   {staffId:coworker.id,start:at('17:30'),end:at('18:15'),breakMinutes:0},
+  ]})
+  await h.cmd('roster.publish',pin(draft))
+  const punch=await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:start},employee.cookie)
+  await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:at('17:30')},coworker.cookie)
+  const period=await h.cmd('period.save',{start:'2026-11-02',end:'2026-11-02'})
+  const template=await h.cmd('payroll.template.save',{name:'Reviewed native hours',approved:true,header:true,columns:[{field:'employee',header:'Employee'},{field:'minutes',header:'Minutes'}],groupBy:[],employees:{},codes:{},jobs:{},locations:{}})
+  const configure=(revision=0,deadline=cutoffAt)=>h.cmd('cutoff.save',{periodId:period.id,periodRevision:period.revision,templateId:template.id,templateRevision:template.revision,revision,cutoffAt:deadline,reason:'Reviewed payroll deadline',reviewed:true})
+  const tick=async (time,delivered=time)=>{
+   const worker=await h.mf.getWorker(),result=await worker.scheduled({scheduledTime:new Date(time),cron:'delivered:'+delivered})
+   assert.equal(result.outcome,'ok')
+  }
+  const own=async()=> (await h.state(employee.cookie)).cutoffcases
+  const page=async cookie=>{
+   const r=await h.send('/app/time?week=2026-11-02',undefined,cookie)
+   assert.equal(r.status,200,r.text);return r.text
+  }
+  const report=async()=> (await h.send(`/api/lanyard/cutoffs?periodId=${period.id}`,undefined,h.owner)).value[0].issues
+  const mailCount=h.mailbox.length
+  await tick(NOW);assert.deepEqual(await own(),[],'no outreach without a reviewed cutoff')
+  const configuration=await configure()
+  await tick(at('16:10'));assert.deepEqual(await own(),[],'allow the clock-out grace window')
+  await Promise.all([tick(NOW),tick(NOW)])
+  const prompts=await own();assert.equal(prompts.length,1)
+  const [prompt]=prompts
+  assert.deepEqual([prompt.clockId,prompt.requestedAt,prompt.cutoffAt,prompt.status],[punch.id,at('18:00'),cutoffAt,'awaiting_reply'])
+  await h.restart();const renewed=await configure(configuration.revision);await tick(NOW)
+  assert.deepEqual(await own(),prompts,'restart, cutoff review and replay preserve the same prompt')
+  await tick(at('18:30'),at('19:01'));await tick(cutoffAt);await tick(at('19:30'))
+  assert.deepEqual((await h.state(coworker.cookie)).cutoffcases,[],'no new prompt at or after the cutoff')
+  assert.ok((await report()).some(i=>i.source.id===punch.id&&i.message.includes('private in-app follow-up')))
+  const screen=await page(employee.cookie)
+  assert.match(screen,/What time did you finish working/);assert.match(screen,/¿A qué hora terminaste de trabajar/)
+  assert.match(screen,/name=time\.cutoff\.reply/);assert.match(screen,/name="breakMinutes"/)
+  const inbox=(await h.state(employee.cookie)).eventnotices.filter(n=>n.source.id===punch.id)
+  assert.deepEqual(inbox.map(n=>n.href),['/app/time#cutoff-follow-up'])
+  assert.match(screen,/<form hidden data-clock-form/,'the cutoff case replaces live capture controls but keeps the outbox')
+  for(const person of [coworker,manager,outside]){
+   const state=await h.state(person.cookie)
+   assert.deepEqual(state.cutoffcases,[])
+   assert.ok(!state.eventnotices.some(n=>n.source.id===punch.id))
+   assert.ok(!(await page(person.cookie)).includes(prompt.id),'only the recipient sees the prompt')
+  }
+  assert.equal(h.mailbox.length,mailCount,'the prompt is delivered in the app')
+  const reply={...pin(prompt),end:at('15:42'),breakMinutes:0,attest:true}
+  await h.cmd('time.cutoff.reply',reply,'',401)
+  for(const p of [coworker,manager,outside])await h.cmd('time.cutoff.reply',reply,p.cookie,404)
+  const otherCompany=await harness({now:NOW})
+  try{
+   const sameEmail=await otherCompany.person(employee.name)
+   assert.deepEqual((await otherCompany.state(sameEmail.cookie)).cutoffcases,[])
+   await otherCompany.cmd('time.cutoff.reply',reply,sameEmail.cookie,404)
+  }finally{await otherCompany.close()}
+  await h.cmd('time.cutoff.reply',{...reply,attest:false},employee.cookie,400)
+  await h.cmd('time.cutoff.reply',{...reply,revision:2},employee.cookie,409)
+  await h.cmd('clock.out',{commandId:crypto.randomUUID(),capturedAt:at('17:00'),breakMinutes:0},employee.cookie,409)
+  await h.cmd('time.confirm',{...pin(punch),end:reply.end,breakMinutes:0},manager.cookie,409)
+  assert.deepEqual(await own(),prompts)
+  assert.deepEqual((await h.state()).timesheets,[],'a prompt does not invent time')
+
+  await submitCutoffInBrowser(h,employee.cookie)
+  const [time]=(await h.state(manager.cookie)).timesheets
+  const actor=(await h.state(employee.cookie)).actor
+  assert.deepEqual([time.start,time.end,time.breakMinutes,time.minutes,time.attestation.by,time.status],[start,reply.end,0,402,actor.id,'submitted'])
+  assert.equal(time.mealDeduction,undefined,'no automatic meal is substituted for an attested zero break')
+  assert.match(await page(manager.cookie),/Employee attested to the end time and break/)
+  assert.ok(!(await page(outside.cookie)).includes(time.id))
+  assert.equal((await own())[0].status,'awaiting_approval')
+  assert.ok(!(await h.state(employee.cookie)).eventnotices.some(n=>n.source.id===punch.id),'submitting clears the action notice')
+  assert.ok((await report()).some(i=>i.kind==='approval'&&i.source.id===time.id))
+  await h.cmd('time.cutoff.reply',reply,employee.cookie,409)
+  await h.cmd('time.approve',pin(time),employee.cookie,403)
+  await h.cmd('time.approve',pin(time),outside.cookie,403)
+  await h.cmd('time.edit',{...pin(time),start,end:reply.end,breakMinutes:15,reason:'Change break'},manager.cookie,409)
+  const returned=await h.cmd('time.return',{...pin(time),reason:'Please double-check the break'},manager.cookie)
+  assert.equal((await own())[0].status,'returned')
+  const corrected={...pin(returned),start,end:reply.end,breakMinutes:15}
+  await h.cmd('time.resubmit',corrected,employee.cookie,400)
+  const review=await h.cmd('time.resubmit',{...corrected,attest:true},employee.cookie)
+  await h.cmd('time.approve',pin(time),manager.cookie,409)
+  assert.equal((await own())[0].status,'awaiting_approval')
+  const approved=await h.cmd('time.approve',pin(review),manager.cookie)
+  assert.deepEqual([approved.approvedBy,approved.breakMinutes,approved.minutes],[(await h.state(manager.cookie)).actor.id,15,387])
+  await tick(at('20:00'));await h.restart()
+  const cases=await own()
+  assert.deepEqual(cases.map(r=>[r.id,r.status,r.timeId,r.approvedAt]),[[prompt.id,'approved',time.id,approved.approvedAt]])
+  assert.ok(!(await report()).some(i=>['open_punch','approval'].includes(i.kind)&&i.staffId===employee.id))
+  assert.match(await page(employee.cookie),/Approved by a manager/)
+  assert.equal((await h.state()).batches.length,0)
+
+  await configure(renewed.revision,at('20:00'));await tick(at('19:15'))
+  const [latePrompt]=(await h.state(coworker.cookie)).cutoffcases
+  assert.equal(latePrompt.status,'awaiting_reply')
+  const rule=await h.cmd('autorule.save',{site:''})
+  const preview=await h.send('/api/lanyard/autorules/'+rule.id+'/preview',undefined,h.owner)
+  assert.equal(preview.status,200,preview.text)
+  await h.cmd('autorule.authorize',{...pin(rule),digest:preview.value.digest})
+  const capture={commandId:crypto.randomUUID(),capturedAt:at('18:15'),breakMinutes:0,breakNote:'No unpaid break taken'}
+  const receive=()=>h.cmd('clock.out',capture,coworker.cookie,200,{'x-test-now':String(Date.parse(at('19:15')))})
+  const received=await receive()
+  assert.deepEqual(await receive(),received)
+  const [reconciled]=(await h.state(coworker.cookie)).cutoffcases
+  assert.deepEqual([reconciled.id,reconciled.status,reconciled.receivedClockOut],[latePrompt.id,'awaiting_approval',true])
+  assert.match(await page(coworker.cookie),/Your original clock-out arrived/)
+  await h.cmd('time.approve',pin(received.timesheet),manager.cookie)
+  assert.equal((await h.state(coworker.cookie)).cutoffcases[0].status,'approved')
+ }finally{await h.close()}
+}
+
+async function submitCutoffInBrowser(h,cookie){
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']})
+ try{
+  await h.finishSetup()
+  const context=await browser.newContext({viewport:{width:390,height:900},extraHTTPHeaders:{'x-test-now':String(Date.parse(NOW))}})
+  const [name,...value]=cookie.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
+  await context.route('**/*.js',async route=>{
+   const path=new URL(route.request().url()).pathname
+   const body=await readFile(join(process.cwd(),'public',path.slice(1))).catch(()=>null)
+   if(body)return route.fulfill({body,contentType:'application/javascript'})
+   return route.continue()
+  })
+  const page=await context.newPage()
+  await page.goto(h.origin+'/app/schedule',{waitUntil:'load'})
+  await page.locator('#activity-inbox a[href="/app/time#cutoff-follow-up"]').click()
+  const form=page.locator('#cutoff-follow-up form')
+  await form.getByLabel('Actual end time / Hora real de salida').fill('2026-11-02T15:42')
+  await form.getByLabel('Unpaid break minutes / Minutos de descanso sin pago').fill('0')
+  await form.getByRole('checkbox').check()
+  await form.getByRole('button',{name:'Send for approval / Enviar para aprobación'}).click()
+  await page.locator('#cutoff-follow-up').getByText('Waiting for manager approval.',{exact:false}).waitFor()
+ }finally{await browser.close()}
+}
+
 export async function cutoffApi(){
  const clock={now:NOW},h=await harness(clock)
  try{

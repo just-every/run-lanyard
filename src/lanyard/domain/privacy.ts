@@ -5,6 +5,7 @@ import {createPortability} from '@runeditrun/rer/modules/portability'
 import archivePolicy from '../archive-policy.mjs'
 import {type Context,type State,type Row,keys,text,need,integer,put,exact} from './model'
 import {ownTipShares} from './tip-pools'
+import {cutoffFollowupsFor} from './cutoff-followup'
 export const privacyTypes=['history','notes','attachments','location','photos'] as const
 export function privacyHeld(s:State,staffId:string,type:string){return s.privacyholds.some(h=>h.staffId===staffId&&h.type===type&&h.hold)}
 function schedule(s:State,type:string){return s.privacypolicies.find(r=>r.type===type)}
@@ -39,7 +40,7 @@ export async function privacyCommand(c:Context,name:string,p:Record<string,any>)
   // batch CSV, other employees' payroll lines, credentials or manager-only records.
   const own=(rows:Row[])=>rows.filter(r=>r.staffId===staffId)
   return {format:'lanyard.employee.v1',receiptId:receipt.id,staffId,generatedAt:c.now,employee:{name:employee.name,email:employee.email,payrollId:employee.payroll_id,active:Boolean(employee.active),position:employee.position,site:employee.site},
-   shifts:own(c.s.shifts),clocks:own(c.s.clocks),timesheets:own(c.s.timesheets),
+   shifts:own(c.s.shifts),clocks:own(c.s.clocks),timesheets:own(c.s.timesheets),cutoffFollowups:cutoffFollowupsFor(c.s,staffId),
    payroll:c.s.batches.filter(b=>b.lines?.some((l:any)=>l.staffId===staffId)).map(b=>({id:b.id,status:b.status,lines:b.lines.filter((l:any)=>l.staffId===staffId)})),
    tipShares:ownTipShares(c.s,staffId),tipDiscrepancies:own(c.s.tipdiscrepancies),
    notes:own(c.s.notes).filter(n=>n.visibility==='employee').map(({versions,by,byName,author,...n})=>n),
