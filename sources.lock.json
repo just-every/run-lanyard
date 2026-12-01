@@ -1066,7 +1066,7 @@
       "executable": false
     },
     "scripts/ci/verify-shard.mjs": {
-      "sha256": "1b22956798ef674db54a0b6973e7cf6d213148eb44e13722d7eb1c37a01d0798",
+      "sha256": "4d8a09ba3cfb6186f6fac27e0acb955ee2b726e89ff8af9f9bf76ee40078abbd",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
