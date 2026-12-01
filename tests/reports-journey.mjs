@@ -127,6 +127,24 @@ export async function reportsApi(){
   current=await read({site:'East',kind:'worked'})
   await h.restart();assert.deepEqual((await read({site:'East',kind:'worked'})).rows,current.rows)
   assert.deepEqual((await reconciliation(firstDay)).rows.map(r=>r.detail),reconciled.rows.map(r=>r.detail))
+  // The original claim stays in its source period. Only the actual signed
+  // difference can be exported when a correction moves into another period.
+  const westBatch=await h.cmd('payroll.prepare',{ids:[t.id]})
+  await h.cmd('payroll.export',pin(westBatch))
+  const moved=await h.cmd('time.prepare',{staffId:west.id,site:'Annex',job:f.counter.id,start:'2026-10-19T08:00:00Z',end:'2026-10-19T09:00:00Z',breakMinutes:0,corrects:t.id,reason:'Correct the cafe, date and duration'})
+  await h.cmd('time.approve',pin(moved))
+  const westPeriod={site:'West',person:west.id},annexPeriod={from:'2026-10-19',through:'2026-10-19',site:'Annex',job:f.counter.id,person:west.id}
+  const oldPeriod=await reconciliation(westPeriod)
+  assert.deepEqual(oldPeriod.rows.map(amounts),[[0,120,-120,0]],'the old period has a historical difference, with no export pending there')
+  assert.ok(oldPeriod.choices.sites.includes('Annex'),'a cafe recorded only on a timesheet is selectable')
+  assert.deepEqual((await reconciliation(annexPeriod)).rows.map(amounts),[[60,0,60,-60]])
+  const movedBatch=await h.cmd('payroll.prepare',{ids:[moved.id]})
+  const movedExport=await h.cmd('payroll.export',pin(movedBatch))
+  const afterMove=await reconciliation(annexPeriod)
+  assert.deepEqual(afterMove.rows.map(amounts),[[60,-60,120,0]])
+  assert.equal(afterMove.rows[0].status,'Source allocation difference')
+  assert.equal(JSON.parse(afterMove.rows[0].detail).claims[0].batchId,movedExport.id)
+  assert.deepEqual((await reconciliation({from:week,through:'2026-10-19',person:west.id})).rows.map(amounts),[[60,60,0,0]])
   const person=(await h.state()).staff.find(p=>p.id===manager.id)
   await h.cmd('staff.save',{...pin(person),name:manager.name,email:manager.email,payrollId:manager.payrollId,role:'manager',active:false,site:'East'})
   await read({},manager.cookie,403)
@@ -135,6 +153,14 @@ export async function reportsApi(){
   assert.equal(await sourceRecords(),beforeRefusal)
   assert.equal((await h.db.prepare("SELECT count(*) n FROM l_events WHERE action='reports.download'").first()).n,auditCount)
  }finally{await h.close()}
+ const other=await harness({now:'2026-10-26T12:00:00Z'})
+ try{
+  const path='/api/lanyard/reports?kind=payroll-reconciliation&from=2026-10-12&through=2026-10-19'
+  assert.equal((await other.send(path,undefined,h.owner)).status,401,'an owner session belongs to its installation')
+  const separate=await other.send(path,undefined,other.owner)
+  assert.equal(separate.status,200)
+  assert.deepEqual(separate.value.rows,[],'another installation with the same owner email has its own payroll ledger')
+ }finally{await other.close()}
  const {reportsDeliveryApi}=await import('./report-delivery-journey.mjs');await reportsDeliveryApi()
  const {reportsDeliveryArchive}=await import('./report-delivery-archive.mjs');await reportsDeliveryArchive()
 }

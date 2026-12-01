@@ -26,6 +26,14 @@ export async function reportsDeliveryArchive(){
   const person=await h.person('ReportArchive')
   const prepared=await h.cmd('time.prepare',{staffId:person.id,start:'2026-10-25T08:00:00Z',end:'2026-10-25T10:00:00Z',breakMinutes:0,reason:'Approved archive service'})
   const approved=await h.cmd('time.approve',pin(prepared))
+  const batch=await h.cmd('payroll.prepare',{ids:[approved.id]})
+  await h.cmd('payroll.export',pin(batch))
+  const reportPath='/api/lanyard/reports?kind=payroll-reconciliation&from=2026-10-25&through=2026-10-25'
+  const reportRows=async cookie=>{
+   const r=await h.send(reportPath,undefined,cookie)
+   assert.equal(r.status,200,r.text)
+   return r.value.rows
+  }
   const input={label:'Archive report approval',recipient:'owner',site:'',kind:'worked',periodDays:1,cadenceDays:7,nextDue:'2026-10-26T12:00:00Z',consent:true}
   const schedule=await h.cmd('report.schedule.save',input)
   const tick=async at=>{const result=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(at),cron:'*/15 * * * *'});assert.equal(result.outcome,'ok')}
@@ -34,6 +42,9 @@ export async function reportsDeliveryArchive(){
   const path=link(),original=await h.state()
   assert.equal((await h.send(path,undefined,h.owner)).status,200)
   assert.equal((await h.db.prepare('SELECT count(*) n FROM l_report_approvals').first()).n,1)
+  const rowsBefore=await reportRows(h.owner)
+  assert.equal(rowsBefore.length,1)
+  assert.equal(JSON.parse(rowsBefore[0].detail).claims[0].batchId,batch.id)
   const auth=h.auth,previousOwner=h.owner
   await h.close();h=null
   console.log('Report archive: exporting approved schedule and retained source')
@@ -46,6 +57,7 @@ export async function reportsDeliveryArchive(){
   assert.deepEqual(back.reportschedules,original.reportschedules)
   assert.deepEqual(back.reportdeliveries,original.reportdeliveries)
   assert.deepEqual(back.timesheets,original.timesheets)
+  assert.deepEqual(await reportRows(owner),rowsBefore,'restoring the installation preserves the reconciliation and its export sources')
   assert.equal((await h.db.prepare('SELECT count(*) n FROM l_report_approvals').first()).n,0,'Same installation secrets cannot restore delivery authority')
   assert.equal((await h.send(path,undefined,owner)).status,403,'A still-unexpired restored link cannot grant access')
   const before=h.mailbox.length

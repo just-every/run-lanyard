@@ -307,13 +307,13 @@ ct ruling RL-103. A native transfer is not provider acceptance or legal certific
 
 Signed-in native managers can read `GET /api/lanyard/reports` or download `GET /api/lanyard/reports.csv`. Supply `from` and `through` as venue dates, inclusive, for a period of at most 93 days. Optional filters are `site`, `job` (the job id), `person` (the staff id) and `kind`: `schedule`, `attendance`, `breaks`, `PTO`, `worked`, `labor`, `tips`, `payroll`, or `all`. For example: `/api/lanyard/reports.csv?from=2026-10-12&through=2026-10-18&site=East&kind=worked`.
 
-The owner can report across sites. A native manager defaults to their home site, cannot request another site's wages or people, and cannot read owner-only PTO inputs or payroll export records. Custom access levels and preparation keys do not gain report access. CSV downloads are audited and spreadsheet formula characters in text cells are escaped.
+The owner can report across sites and select `kind=payroll-reconciliation`. A native manager defaults to their home site, cannot request another site's wages or people, and cannot read owner-only PTO inputs or payroll export records. Custom access levels and preparation keys do not gain report access. CSV downloads are audited and spreadsheet formula characters in text cells are escaped.
 
 Worked rows use approved time and retained rate revisions; pending corrections leave those approved totals unchanged until approval. Amounts are USD cents and remain estimates. Labor rows include configured employer burdens and list approved-time and manually entered sales revisions, with missing budgets or incomplete sales marked incomplete. Job and person filters omit unallocated site labor rows. Missing punches, overnight no-shows, open breaks and unresolved device-reported captures remain visible. Captures still held only on a disconnected device cannot be observed by the server.
 
 Report kinds are separate ledgers: do not add schedule, worked, labor, PTO or payroll rows together. Tips distinguish declared clock-out amounts from employer-approved input amounts; the totals keep declared amounts separate. Exception summaries do not count timed breaks a second time. Each row identifies its source and revision. Empty report categories are incomplete rather than proof that no activity occurred.
 
-These API reports do not yet have an app report screen, scheduled email delivery or revocable download links. Manual sales entries and employer payroll acknowledgements do not establish POS or provider-applied payroll reconciliation. Approved tip pools remain outside the supported report sources.
+In **Operational reports**, owners can choose **Payroll reconciliation** to see each employee’s approved minutes, signed native exports and balance. Expand **Export batch revisions** to trace a total to its batches and timesheets. Claims use the local work-start date of their source. If a correction moves work between dates, cafes or jobs, a filtered balance can differ from the pending export. Widen the filters to see both sides. The CSV includes the same source details.
 
 ## Job labor caps
 

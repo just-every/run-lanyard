@@ -201,7 +201,18 @@ export async function classifiedSegmentsApi(h,transfer=false){
  const delta=await h.cmd('payroll.prepare',{ids:[correction.id],templateId:template.id})
  assert.deepEqual(delta.classificationLines.map(l=>[l.job,l.minutes]),[[f.counter.id,-14],[f.kitchen.id,-15]])
  assert.equal(delta.classificationLines.reduce((n,l)=>n+l.minutes,0),-29)
+ const jobBalance=async job=>{
+  const query=new URLSearchParams({kind:'payroll-reconciliation',person:f.alex.id,job,site:'Ocean Beach',from:f.week,through:f.week})
+  const response=await h.send('/api/lanyard/reports?'+query,undefined,h.owner)
+  assert.equal(response.status,200,response.text)
+  const {approvedMinutes,exportedMinutes,adjustmentMinutes}=JSON.parse(response.value.rows[0].detail)
+  return [approvedMinutes,exportedMinutes,adjustmentMinutes]
+ }
+ assert.deepEqual(await jobBalance(f.counter.id),[226,240,-14])
+ assert.deepEqual(await jobBalance(f.kitchen.id),[225,240,-15])
  await h.cmd('payroll.export',pin(delta))
+ assert.deepEqual(await jobBalance(f.counter.id),[226,226,0])
+ assert.deepEqual(await jobBalance(f.kitchen.id),[225,225,0])
  assert.equal((await h.db.prepare('SELECT count(*) AS n FROM l_payroll_claims WHERE root_id=?').bind(approved.rootId).first()).n,2)
  assert.equal((await h.send(`/api/lanyard/batches/${sent.id}.csv`,undefined,h.owner)).text,sent.csv)
 }

@@ -9,7 +9,7 @@ function reconciliationCells(row:ReportRow) {
  const approved=d.approvedSources.map(v=>`${v.timeId} · revision ${v.timeRevision} · ${minutes(v.minutes)}`)
  const exported=d.claims.map(v=>`Batch ${v.batchId} · revision ${v.batchRevision} · ${minutes(v.minutes)} (time ${v.timeId} · revision ${v.timeRevision})`)
  const sources=(label:string,items:string[])=>`<details><summary>${label} · ${items.length}</summary>${items.length?`<ul>${items.map(v=>`<li>${h(v)}</li>`).join('')}</ul>`:'<p>None in this period.</p>'}</details>`
- return `<td data-label="Reported values"><p>Approved: ${minutes(d.approvedMinutes)}</p><p>Exported: ${minutes(d.exportedMinutes)}</p><p><strong>Balance: ${minutes(d.balanceMinutes)}</strong></p>${d.adjustmentMinutes<0?`<p>Pending adjustment: ${minutes(d.adjustmentMinutes)}</p>`:''}</td><td data-label="Coverage and details">${sources('Approved time sources',approved)}${sources('Export batch revisions',exported)}</td>`
+ return `<td data-label="Reported values"><p>Approved: ${minutes(d.approvedMinutes)}</p><p>Exported: ${minutes(d.exportedMinutes)}</p><p><strong>Balance: ${minutes(d.balanceMinutes)}</strong></p>${d.adjustmentMinutes<0?`<p>Pending adjustment: ${minutes(d.adjustmentMinutes)}</p>`:''}${d.pendingMinutes!==d.balanceMinutes?`<p>Pending net export: ${minutes(d.pendingMinutes)}. A correction moved work across the selected dates, cafes or jobs. Each signed claim stays with its recorded source.</p>`:''}</td><td data-label="Coverage and details">${sources('Approved time sources',approved)}${sources('Export batch revisions',exported)}</td>`
 }
 function details(row:ReportRow) {
  if(row.kind==='labor'){

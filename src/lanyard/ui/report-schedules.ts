@@ -1,11 +1,11 @@
 import {h,card,disclosure,exact,field,form,moment,utc,venue} from './shared'
-import {payrollReconciliationKind,reportKinds} from '../domain/reports'
+import {payrollReconciliationKind,reportKinds,reportSites} from '../domain/reports'
 
 /** Delivery configuration stays in the existing owner Settings surface. */
 export function reportScheduleSettings(s:any,now:number){
  if(s.actor.role!=='owner')return ''
  const back='/app/settings#report-delivery-settings',schedules=s.reportschedules??[],deliveries=s.reportdeliveries??[]
- const sites=[...new Set([...(s.staff??[]).map((p:any)=>p.site??''),...(s.locations??[]).map((l:any)=>l.site)])].sort() as string[]
+ const sites=reportSites(s,s.actor)
  const recipients=[{id:'owner',name:'Owner'},...(s.staff??[]).filter((p:any)=>p.active&&!p.erasedAt&&p.role==='manager'&&!(s.accessgrants??[]).some((g:any)=>g.staffId===p.id&&!g.archivedAt)).map((p:any)=>({id:p.id,name:p.name+' · '+(p.site||'Unassigned cafe')}))]
  const select=(name:string,label:string,options:{id:string;name:string}[],value:string)=>`<label>${h(label)}<select name="${h(name)}" aria-label="${h(label)}">${options.map(o=>`<option value="${h(o.id)}"${o.id===value?' selected':''}>${h(o.name)}</option>`).join('')}</select></label>`
  const edit=(r:any={})=>form('report.schedule.save',back,(r.id?exact(r):'')+`<div class="fields">${field('label','Report name',r.label??'','text','required maxlength="80"')}${select('recipient','Recipient',recipients,r.recipient??'owner')}${select('site','Report cafe',sites.map(id=>({id,name:id||'Unassigned cafe'})),r.site??sites[0]??'')}${select('kind','Scheduled report kind',[{id:'all',name:'All permitted report kinds'},...reportKinds.map(id=>({id,name:id==='PTO'?'Paid non-work':id===payrollReconciliationKind?'Payroll reconciliation':id}))],r.kind??'all')}${select('job','Report job',[{id:'',name:'All jobs'},...(s.jobs??[]).map((j:any)=>({id:j.id,name:j.name}))],r.job??'')}${select('person','Report person',[{id:'',name:'All permitted people'},...(s.staff??[]).filter((p:any)=>!p.erasedAt).map((p:any)=>({id:p.id,name:p.name}))],r.person??'')}${field('periodDays','Completed days per report',r.periodDays??14,'number','required min="1" max="93" step="1"')}${select('cadenceDays','Delivery frequency',[{id:'1',name:'Daily'},{id:'7',name:'Weekly'}],String(r.cadenceDays??7))}${utc('nextDue','First run (venue time)',r.nextDue&&Date.parse(r.nextDue)>now?r.nextDue:new Date(now+15*60000).toISOString())}</div><label class="check"><input name="consent" type="checkbox" required> I approve email notifications to this current account for these report filters. Email contains a sign-in link and no report data.</label>`,r.id?'Approve updated schedule':'Approve report schedule','data-report-schedule','secondary')

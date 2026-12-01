@@ -20,6 +20,7 @@ export async function reportsDeliveryApi(){
   await h.cmd('report.schedule.save',{...input,recipient:foreign.id},h.owner,403)
   await h.cmd('report.schedule.save',{...input,kind:'PTO'},h.owner,403)
   await h.cmd('report.schedule.save',{...input,kind:'payroll'},h.owner,403)
+  await h.cmd('report.schedule.save',{...input,kind:'payroll-reconciliation'},h.owner,403)
   const agent=await h.cmd('agent.create',{label:'Preparation cannot schedule reports'})
   const refused=await h.send('/api/lanyard/agent/command',{name:'report.schedule.save',input},'',{authorization:'Bearer '+agent.token});assert.equal(refused.status,403)
   const schedule=await h.cmd('report.schedule.save',input)

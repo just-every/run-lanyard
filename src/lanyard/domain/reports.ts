@@ -1,72 +1,22 @@
 import {approvedTipPools,tipPoolCurrent} from './tip-pools'
 // Operational reads use current source revisions and never imply provider settlement.
-import {type Actor,type Row,type State,manager,need,instant} from './model'
+import {type Actor,type State,manager,need,instant} from './model'
 import {date,dayAfter,mayReadPerson} from './aca'
 import {localDate} from './settings'
 import {siteOf} from './team'
 import {attendanceFact} from './attendance'
 import {laborCosts} from './labor-cost'
 
-export const payrollReconciliationKind='payroll-reconciliation'
+import {payrollReconciliation,payrollReconciliationKind} from './payroll-reconciliation'
+export {payrollReconciliationKind,type PayrollReconciliationDetail} from './payroll-reconciliation'
 export const reportKinds=['schedule','attendance','breaks','PTO','worked','labor','tips','payroll',payrollReconciliationKind] as const
 export function reportSites(s:State,a:Actor) {
  manager(a)
- return a.role==='owner'?[...new Set([...s.locations.map(l=>l.site),...s.staff.map(p=>p.site??''),...s.shifts.map(x=>siteOf(s,x)),...s.forecasts.map(f=>f.site??''),...s.sales.map(r=>r.site)])].sort():[s.staff.find(p=>p.id===a.staffId)?.site??'']
+ if(a.role!=='owner')return [s.staff.find(p=>p.id===a.staffId)?.site??'']
+ const workSites=s.timesheets.flatMap(t=>[t.site??siteOf(s,t),...(t.workSegments??[]).map((w:{site:string})=>w.site)])
+ return [...new Set([...s.locations.map(l=>l.site),...s.staff.map(p=>p.site??''),...s.shifts.map(x=>siteOf(s,x)),...workSites,...s.forecasts.map(f=>f.site??''),...s.sales.map(r=>r.site)])].sort()
 }
 export type ReportRow={kind:string;date:string;site:string;job:string;staffId:string;sourceId:string;revision:number;status:string;minutes:number|null;overtimeMinutes:number|null;amountCents:number|null;incomplete:boolean;detail:string}
-type TimeSource={timeId:string;timeRevision:number;minutes:number}
-type ClaimSource=TimeSource&{batchId:string;batchRevision:number}
-export type PayrollReconciliationDetail={from:string;through:string;approvedMinutes:number;exportedMinutes:number;balanceMinutes:number;adjustmentMinutes:number;approvedSources:TimeSource[];claims:ClaimSource[]}
-type Reconciliation={approvedSources:TimeSource[];claims:ClaimSource[];balances:Map<string,number>}
-
-function payrollReconciliation(s:State,{from,through,site,job,person}:{from:string;through:string;site:string|null;job:string|null;person:string|null}):ReportRow[] {
- const people=new Map<string,Reconciliation>()
- const entry=(id:string)=>{
-  const current=people.get(id)??{approvedSources:[],claims:[],balances:new Map<string,number>()}
-  people.set(id,current)
-  return current
- }
- const update=(r:Reconciliation,rootId:string,delta:number)=>r.balances.set(rootId,(r.balances.get(rootId)??0)+delta)
- const inScope=(t:{site?:string;job?:string})=>(site===null||(t.site??'')===site)&&(!job||(t.job??'')===job)
- const inPeriod=({start,staffId}:Row)=>{
-  const on=localDate(start,s.timezone)
-  return on>=from&&on<=through&&(!person||staffId===person)
- }
- const times=new Map(s.timesheets.map(t=>[t.id,t]))
- const batches=new Map(s.batches.filter(b=>b.status==='exported'||b.status==='acknowledged').map(b=>[b.id,b]))
- for(const t of times.values()){
-  if(t.status!=='approved'||!inPeriod(t))continue
-  const work=t.workSegments?.length?t.workSegments:[{site:siteOf(s,t),job:t.job,minutes:t.minutes}]
-  const matching=work.filter(inScope)
-  if(!matching.length)continue
-  const minutes=matching.reduce((sum:number,w:{minutes:number})=>sum+w.minutes,0),r=entry(t.staffId)
-  r.approvedSources.push({timeId:t.id,timeRevision:t.revision,minutes})
-  update(r,t.rootId||t.id,minutes)
- }
- for(const claim of s.claims){
-  const t=times.get(claim.time_id),b=batches.get(claim.batch_id)
-  if(!t||!b||!inPeriod(t))continue
-  let minutes=claim.minutes
-  if(site!==null||job){
-   // The signed claim can be split into retained job/site lines. Premium and
-   // classified pay lines do not change the enclosing worked-time claim.
-   const matching=b.lines.filter((l:any)=>l.timeId===t.id&&l.revision===claim.time_revision&&!l.payCode&&inScope({site:l.site??siteOf(s,t),job:l.job??t.job}))
-   if(!matching.length)continue
-   minutes=matching.reduce((sum:number,l:{minutes:number})=>sum+l.minutes,0)
-  }
-  const r=entry(t.staffId)
-  // Acknowledgement advances the batch one revision after the export.
-  r.claims.push({timeId:t.id,timeRevision:claim.time_revision,batchId:b.id,batchRevision:b.revision-(b.status==='acknowledged'?1:0),minutes})
-  update(r,claim.root_id,-minutes)
- }
- return [...people].map(([staffId,r])=>{
-  const approvedMinutes=r.approvedSources.reduce((sum,v)=>sum+v.minutes,0),exportedMinutes=r.claims.reduce((sum,v)=>sum+v.minutes,0)
-  const balanceMinutes=approvedMinutes-exportedMinutes
-  const adjustmentMinutes=[...r.balances.values()].reduce((sum,v)=>sum+Math.min(v,0),0)
-  const detail:PayrollReconciliationDetail={from,through,approvedMinutes,exportedMinutes,balanceMinutes,adjustmentMinutes,approvedSources:r.approvedSources,claims:r.claims}
-  return {kind:payrollReconciliationKind,date:from,site:site??'',job:job??'',staffId,sourceId:staffId,revision:s.version,status:adjustmentMinutes<0?'Adjustment due':balanceMinutes>0?'Minutes remaining':'Balanced',minutes:balanceMinutes,overtimeMinutes:null,amountCents:null,incomplete:false,detail:JSON.stringify(detail)}
- })
-}
 export function operationalReport(s:State,a:Actor,q:URLSearchParams,now:string) {
  manager(a)
  const from=date(q.get('from'),'period start'),through=date(q.get('through'),'period end'),asOf=instant(now)
