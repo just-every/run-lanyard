@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {createHmac} from 'node:crypto'
+import {createServer} from 'node:http'
 import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from '@playwright/test'
@@ -44,7 +46,13 @@ export async function partnerApiJourney(){
   const request=await body(key),identity=crypto.randomUUID(),results=await Promise.all([post(key,request,identity),post(key,request,identity)])
   assert.deepEqual(results[0],results[1]);const draft=results[0].result
   assert.equal(draft.status,'draft');assert.equal(draft.approvalRequired,'roster.publish');assert.deepEqual(draft.conflicts,[])
-  for(const value of [alex.email,alex.payrollId,'rateBasis','2347','costCents','policyWarnings'])assert.ok(!JSON.stringify(draft).includes(value),value)
+  const privateFields=new Set(['rateBasis','costCents','policyWarnings'])
+  const privateValues=new Set([alex.email,alex.payrollId,2347,'2347'])
+  JSON.stringify(draft,(field,value)=>{
+   assert.ok(!privateFields.has(field),'partner draft omits payroll and policy fields')
+   assert.ok(!privateValues.has(value),'partner draft omits private contact and pay values')
+   return value
+  })
   const prepared=await h.state();assert.equal(prepared.rosters.length,1);assert.equal(prepared.shifts.filter(s=>s.status==='draft').length,1)
   for(const kind of ['timesheets','batches'])assert.deepEqual(prepared[kind],protectedBefore[kind])
   assert.deepEqual((await h.db.prepare('SELECT * FROM l_payroll_claims').all()).results,claimsBefore)
@@ -90,6 +98,120 @@ export async function partnerApiJourney(){
  }finally{await h.close()}
 }
 
+export async function partnerWebhookJourney(){
+ const attempts=[]
+ let signingSecret
+ const receiver=createServer(async (request,response)=>{
+  const chunks=[]
+  for await(const chunk of request)chunks.push(chunk)
+  const body=Buffer.concat(chunks),timestamp=request.headers['x-lanyard-timestamp']
+  const expected=createHmac('sha256',signingSecret).update(timestamp+'.').update(body).digest('hex')
+  const verified=request.headers['x-lanyard-signature']===`v1=${expected}`
+  attempts.push({method:request.method,path:request.url,eventId:request.headers['x-lanyard-event-id'],timestamp,body,verified})
+  if(!verified){response.writeHead(400).end();return}
+  if(attempts.length===3)response.setHeader('location','/must-not-follow')
+  response.writeHead(request.url==='/unavailable'?503:[503,204,307][attempts.length-1]??204).end()
+ })
+ await new Promise((resolve,reject)=>receiver.once('error',reject).listen(0,'127.0.0.1',resolve))
+ const receiverOrigin=`http://127.0.0.1:${receiver.address().port}`
+ let h
+ try{
+  h=await harness({webhookReceiver:receiverOrigin})
+  const {alex,foreign,manager,shift,create}=await fixture(h)
+  const input={label:'Schedule receiver',site:'East',url:`${receiverOrigin}/publication`,requestId:crypto.randomUUID()}
+  for(const cookie of [alex.cookie,manager.cookie])await h.cmd('partner.webhook.create',input,cookie,403)
+  await h.cmd('partner.webhook.create',input,h.owner,403,{origin:'https://example.com'})
+  await h.cmd('partner.webhook.create',input,'',401)
+  const partner=await create()
+  await h.cmd('partner.webhook.create',input,'',401,{authorization:`Bearer ${partner.token}`})
+  for(const url of ['http://example.com','https://example.com','https://127.0.0.1','https://[::1]','https://host.local','https://user@example.com','https://example.com/#fragment','http://127.0.0.1',h.origin]){
+   await h.cmd('partner.webhook.create',{...input,url},h.owner,400)
+  }
+  await h.cmd('partner.webhook.create',{...input,site:'Unknown cafe'},h.owner,400)
+  const subscription=await h.cmd('partner.webhook.create',input)
+  assert.ok(subscription.webhookSecret)
+  signingSecret=subscription.webhookSecret
+  assert.deepEqual(await h.cmd('partner.webhook.create',input),{id:subscription.id})
+  await h.cmd('partner.webhook.create',{...input,site:'West'},h.owner,409)
+  assert.deepEqual((await h.state(manager.cookie)).partnerWebhooks,{subscriptions:[],deliveries:[]})
+  assert.ok(!(await h.send('/api/lanyard/state',undefined,h.owner)).text.includes(subscription.webhookSecret))
+  await h.finishSetup()
+
+  const base=Date.now()+60_000
+  const tick=async minutes=>{
+   const result=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(base+minutes*60_000),cron:'*/15 * * * *'})
+   assert.equal(result.outcome,'ok')
+  }
+  const deliveries=async()=>(await h.state()).partnerWebhooks.deliveries
+  const prepare=async(week,people)=>h.cmd('roster.prepare',{week,shifts:people.map(p=>({...shift(p),start:`${week}T08:00:00Z`,end:`${week}T16:00:00Z`}))})
+  const draft=await prepare('2026-10-12',[alex,foreign])
+  await h.cmd('roster.publish',{id:draft.id,revision:draft.revision+1},h.owner,409)
+  await tick(0)
+  assert.deepEqual(await deliveries(),[],'preparation and a refused publication queue nothing')
+  assert.equal(attempts.length,0)
+  const published=await h.cmd('roster.publish',pin(draft))
+  const [queued]=await deliveries()
+  assert.equal(queued.status,'pending');assert.equal(queued.attempts,0)
+  await tick(1)
+  const [failed]=await deliveries()
+  assert.equal(failed.status,'retrying');assert.equal(failed.attempts,1);assert.equal(failed.last_http_status,503)
+  assert.equal(failed.event_id,queued.event_id)
+  assert.equal(failed.next_attempt_at,base+2*60_000)
+  const settings=await h.send('/app/settings',undefined,h.owner)
+  assert.equal(settings.status,200);assert.match(settings.text,/Retry scheduled/);assert.match(settings.text,/HTTP 503/)
+  assert.ok(settings.text.includes(queued.event_id))
+  assert.ok(!settings.text.includes(subscription.webhookSecret))
+
+  await h.restart()
+  await tick(1.5)
+  assert.equal(attempts.length,1,'retry waits until due, even after restart')
+  await Promise.all([tick(2),tick(2)])
+  assert.equal(attempts.length,2,'overlapping ticks claim a retry once')
+  for(const attempt of attempts){
+   assert.equal(attempt.method,'POST');assert.equal(attempt.path,'/publication')
+   assert.equal(attempt.eventId,queued.event_id)
+   assert.match(attempt.timestamp,/^\d+$/)
+   assert.ok(attempt.verified,'receiver verified the signature over the exact bytes')
+  }
+  assert.deepEqual(attempts[0].body,attempts[1].body)
+  assert.deepEqual(JSON.parse(attempts[1].body),{id:queued.event_id,type:'schedule.published',version:1,site:'East',week:draft.week,
+   publicationId:published.id,revision:published.revision,publishedAt:published.publishedAt})
+  const [delivered]=await deliveries()
+  assert.equal(delivered.status,'delivered');assert.equal(delivered.attempts,2);assert.equal(delivered.last_http_status,204)
+
+  await h.cmd('roster.publish',pin(await prepare('2026-10-19',[foreign])))
+  await tick(3)
+  assert.equal(attempts.length,2,'another cafe never reaches this receiver')
+  assert.equal((await deliveries()).length,1,'another cafe never enters this outbox')
+
+  const replacement=await h.cmd('roster.publish',pin(await prepare(draft.week,[foreign])))
+  await tick(4)
+  assert.equal(attempts.length,3,'a receiver redirect is never followed')
+  const redirect=(await deliveries()).find(d=>d.event_id!==queued.event_id)
+  assert.deepEqual(JSON.parse(attempts[2].body),{id:redirect.event_id,type:'schedule.published',version:1,site:'East',week:draft.week,
+   publicationId:replacement.id,revision:replacement.revision,publishedAt:replacement.publishedAt},'removing the last East shift still changes East’s publication')
+  assert.equal(redirect.status,'retrying');assert.equal(redirect.last_http_status,307)
+  await h.cmd('partner.webhook.revoke',{id:subscription.id},manager.cookie,403)
+  await h.cmd('partner.webhook.revoke',{id:subscription.id})
+  assert.equal((await deliveries()).find(d=>d.event_id===redirect.event_id).status,'cancelled')
+  await h.cmd('roster.publish',pin(await prepare('2026-10-26',[alex])))
+  await h.restart()
+  await tick(6)
+  assert.equal(attempts.length,3,'revocation blocks queued retries and future publications')
+  assert.equal((await deliveries()).length,2)
+
+  const second=await h.cmd('partner.webhook.create',{...input,url:`${receiverOrigin}/unavailable`,requestId:crypto.randomUUID()})
+  signingSecret=second.webhookSecret
+  await h.cmd('roster.publish',pin(await prepare('2026-10-26',[alex])))
+  for(const minutes of [7,8,13,28,88,149])await tick(minutes)
+  const exhausted=(await deliveries()).find(d=>d.subscription_id===second.id)
+  assert.equal(exhausted.status,'failed');assert.equal(exhausted.attempts,5);assert.equal(exhausted.next_attempt_at,null)
+  assert.deepEqual(attempts.slice(3).map(a=>[a.eventId,a.verified]),Array.from({length:5},()=>[exhausted.event_id,true]))
+ }finally{
+  try{await h?.close()}finally{await new Promise(resolve=>receiver.close(resolve))}
+ }
+}
+
 export async function partnerBrowser(width=1440){
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
  try{
@@ -115,6 +237,16 @@ export async function partnerBrowser(width=1440){
    await card.locator('tbody tr').filter({hasText:'Active'}).getByRole('button',{name:'Revoke credential',exact:true}).click();await page.waitForLoadState('networkidle')
    assert.equal((await h.send(path+'/context',undefined,'',{authorization:`Bearer ${rotated}`})).status,401)
    assert.equal(await card.locator('tbody tr').filter({hasText:'Revoked'}).count(),2)
+   const webhooks=card.locator('#schedule-webhooks')
+   await webhooks.getByLabel('Webhook label').fill('Browser receiver')
+   await webhooks.getByLabel('Webhook cafe').selectOption('East')
+   await webhooks.getByLabel('Receiver URL').fill('http://127.0.0.1:9999/receive')
+   await webhooks.getByRole('button',{name:'Subscribe webhook'}).click();await page.waitForLoadState('networkidle')
+   assert.equal(await webhooks.locator('.credential').count(),1)
+   await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+   assert.equal(await webhooks.locator('.credential').count(),0,'clear signing secret is shown once')
+   await webhooks.getByRole('button',{name:'Revoke webhook'}).click();await page.waitForLoadState('networkidle')
+   assert.match(await webhooks.locator('summary').innerText(),/Browser receiver · East · Revoked/)
    await card.scrollIntoViewIfNeeded();await iconTooltips(page)
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
    assert.ok(await card.locator('label,button,p,td').evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).fontSize)>=13)))
