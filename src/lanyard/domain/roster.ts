@@ -20,7 +20,9 @@ export function available(s:State,staffId:string,w:Record<string,any>) {
 }
 export const onLeave=(s:State,staffId:string,w:Record<string,any>)=>s.leave.some(l=>l.staffId===staffId&&l.status==='approved'&&overlap(l,w))
 
-function insufficientTravel(s:State,shift:Row,others:Row[]){
+export const travelConflict='Insufficient travel time between locations'
+export function insufficientTravel(s:State,shift:Row,others:Row[]){
+ if(!s.travelrules.length)return false
  const site=siteOf(s,shift),location=s.locations.find(l=>l.site===site)
  if(!location)return false
  const rules=s.travelrules.filter(r=>r.minimumMinutes>0&&(r.firstLocationId===location.id||r.secondLocationId===location.id))
@@ -56,7 +58,7 @@ export function conflicts(c:Context,shifts:Row[],week:string) {
   if(reason)errors.push({shiftId:s.id,staffId:s.staffId,reason})
   const others=scheduled.filter(x=>x.id!==s.id&&x.staffId===s.staffId)
   if(others.some(x=>overlap(x,s)))errors.push({shiftId:s.id,staffId:s.staffId,reason:'Overlapping shift'})
-  if(c.s.travelrules.length&&insufficientTravel(c.s,s,others))errors.push({shiftId:s.id,staffId:s.staffId,reason:'Insufficient travel time between locations'})
+  if(insufficientTravel(c.s,s,others))errors.push({shiftId:s.id,staffId:s.staffId,reason:travelConflict})
  }
  // AVAIL-001: publication and saved/approved pattern review share the weekly-limit check.
  errors.push(...weeklyMaximumConflicts(c.s,shifts,week))

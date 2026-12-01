@@ -5,7 +5,7 @@ import {readFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 const pin=r=>({id:r.id,revision:r.revision})
 
-export async function travelTimeApi(h){
+export async function travelTimeApi(h,now){
  await h.finishSetup()
  await h.cmd('settings.save',{timezone:'UTC'})
  const alex=await h.person('synthetic-lanyard-1'),manager=await h.person('synthetic-lanyard-2','manager')
@@ -32,7 +32,7 @@ export async function travelTimeApi(h){
  await h.cmd('organization.travel.save',{...pair,secondLocationId:ocean.id},h.owner,400)
  await h.cmd('organization.travel.save',{...pair,minimumMinutes:-1},h.owner,400)
  const formResponse=await h.mf.dispatchFetch(h.origin+'/app/action?name=organization.travel.save&returnTo=%2Fapp%2Fsettings',{
-  method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+  method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded','x-test-now':String(Date.parse(now))},
   body:new URLSearchParams(pair)
  })
  assert.equal(formResponse.status,200)
@@ -42,6 +42,11 @@ export async function travelTimeApi(h){
  assert.equal(rule.minimumMinutes,30)
  await h.cmd('organization.travel.save',{...pair,firstLocationId:mission.id,secondLocationId:ocean.id},h.owner,409)
  assert.deepEqual((await h.state(manager.cookie)).travelrules,[])
+ assert.deepEqual((await h.state(alex.cookie)).travelrules,[])
+ const key=await h.cmd('agent.create',{label:'Travel settings exclusion'})
+ const agent=await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${key.token}`})
+ assert.equal(agent.status,200)
+ assert.deepEqual(agent.value.travelrules,[])
  await h.restart()
  assert.deepEqual((await h.state()).travelrules,[rule])
 
@@ -67,9 +72,18 @@ export async function travelTimeApi(h){
  assert.deepEqual(onTime.conflicts,[])
  assert.equal((await publish(onTime)).status,'published')
 
+ const open=(start,end)=>h.cmd('openshift.post',{site:mission.site,start:nextWeek+start,end:nextWeek+end,approval:'auto',pool:[alex.id]})
+ const tooSoon=await open('T02:15:00Z','T02:30:00Z')
+ const beforePickup=(await h.state()).version
+ assert.match((await h.cmd('openshift.request',pin(tooSoon),alex.cookie,409)).error,new RegExp(reason))
+ assert.equal((await h.state()).version,beforePickup,'the refused pickup leaves the schedule unchanged')
+ const enoughTime=await open('T02:30:00Z','T03:00:00Z')
+ assert.equal((await h.cmd('openshift.request',pin(enoughTime),alex.cookie)).shift.staffId,alex.id)
+
  const disabled=await h.cmd('organization.travel.save',{...pair,...pin(rule),minimumMinutes:0})
  assert.equal(disabled.versions[0].minimumMinutes,30)
  await h.cmd('organization.travel.save',{...pair,...pin(rule)},h.owner,409)
+ assert.equal((await h.cmd('openshift.request',pin(tooSoon),alex.cookie)).shift.staffId,alex.id)
  assert.deepEqual((await prepare(nextWeek,arrival)).conflicts,[])
 }
 
@@ -139,6 +153,18 @@ export async function organizationBrowser(){
   await open('Departments');const department=org.locator('form[action*="name=organization.department.save"]');await department.locator('[name=name]').fill('Counter');await department.locator('[name=locationId]').selectOption({label:'Ocean Beach'});await department.getByRole('button',{name:'Create department'}).click()
   await open('Employee locations');const member=org.locator('form[action*="name=organization.member.save"]');await member.locator('[name=staffId]').selectOption(alex.id);for(const checkbox of await member.locator('[name=locationIds]').all())await checkbox.check();await member.locator('[name=departmentIds]').check();await member.getByRole('button',{name:'Assign locations'}).click()
   const state=await h.state();assert.equal(state.locations.length,2);assert.deepEqual(state.orgmemberships[0].locationIds.slice().sort(),state.locations.map(l=>l.id).sort());assert.deepEqual(state.orgmemberships[0].departmentIds,[state.departments[0].id])
+  const travel=await open('Travel times')
+  await travel.getByLabel('Location A').selectOption({label:'Ocean Beach'})
+  await travel.getByLabel('Location B').selectOption({label:'Mission'})
+  await travel.getByRole('button',{name:'Add travel minimum'}).click()
+  await page.setViewportSize({width:390,height:1000})
+  await open('Travel times')
+  await travel.locator('summary').filter({hasText:/· 30 min$/}).click()
+  const saved=travel.locator('form').filter({has:page.getByRole('button',{name:'Save minimum'})})
+  await saved.getByLabel('Minimum travel time (minutes)').fill('0')
+  await saved.getByRole('button',{name:'Save minimum'}).click()
+  assert.equal((await h.state()).travelrules[0].minimumMinutes,0)
+  await page.setViewportSize({width:1440,height:1000})
   const account=page.locator('summary[aria-label="Account"]');await account.focus();await page.getByRole('tooltip',{name:'Account menu',exact:true}).waitFor();await page.locator('h1').click()
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:1000})

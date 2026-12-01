@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5dd64067c11cbf99a98c964d0c1a44e961f2ee94ed2c18774cfcd6986a643ab9",
+      "sha256": "5f59afaa3da9f31dfc634e2c8f98f1b05d0f5710e279e1589da3d4076867bf9a",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "bf583d1f3b4c52dadb63dfbc929452c08a12df18b29dff74a554a569d665ba58",
+      "sha256": "ec48a30fbd94fac6c3729b25e79823ac403d9591f711c188e055457d9bd3e87c",
       "executable": false
     },
     "DEMO.md": {
@@ -1506,7 +1506,7 @@
       "executable": false
     },
     "src/lanyard/domain/cover.ts": {
-      "sha256": "c6de51806f06c89484be115217084654289543afec1185e9e0a7e0d347cfc119",
+      "sha256": "5a23fcadf18178b07593396ebd0356ea194ceeddcdfdb8a075dd036339bc49cd",
       "executable": false
     },
     "src/lanyard/domain/coverage.ts": {
@@ -1530,7 +1530,7 @@
       "executable": false
     },
     "src/lanyard/domain/demand-generator.ts": {
-      "sha256": "997f44a4ad1cee8c84d67ba3c6d9dba93db1fb8a23f140a61dc3360c9bf2935e",
+      "sha256": "92fe2c142c71235690c2973d8bf5c5f613fa3ca216130ed99b80a0b49ef3c2ed",
       "executable": false
     },
     "src/lanyard/domain/demand-tradeoff.ts": {
@@ -1874,7 +1874,7 @@
       "executable": false
     },
     "src/lanyard/domain/roster.ts": {
-      "sha256": "3f57f11534107582f4fa7cd706984253706f2deaa37a13b9936f81c2d02af01b",
+      "sha256": "f4d161189c73e026e4f737b450dce7d9a6c74aec2c618e3fcbcea637f9719e94",
       "executable": false
     },
     "src/lanyard/domain/rounding.ts": {
@@ -4774,7 +4774,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "ca41d40eef2c2ed7a951b7d29301bb89292ff3a5f65bac4f9f7cf3fc031ac8d6",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "3de45e62bf7d7976440d191c76328cb136bacc8943e0ca94c74102dd97da029b",
+      "sha256": "909a874d735b5c62b6abe9d5071318f36c4ffb2154a11391dd3ff50d755bab42",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -4958,7 +4958,7 @@
       "executable": false
     },
     "tests/organization-journey.mjs": {
-      "sha256": "bd7299e95f4f261e6f73f5b06d62cc7f0b4aa5800a9865507319107f1bf969c5",
+      "sha256": "28d0b30d6f27fcb6717446e31377c44b29f47d40ea160455cb059a3dda7c6ecc",
       "executable": false
     },
     "tests/partner-api-journey.mjs": {
