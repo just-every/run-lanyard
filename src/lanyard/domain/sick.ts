@@ -7,6 +7,7 @@ import {localDate} from './settings'
 import {priced,rateAt} from './workforce'
 import {sickTransferCommand} from './sick-transfers'
 import {heldByPeriod} from './periods'
+import {calloutAbsence} from './cover'
 export const sickRule=(plan:Row,on:string)=>[...(plan.versions??[]),plan].filter(r=>r.from<=on).sort((a,b)=>a.from.localeCompare(b.from)||a.revision-b.revision).at(-1)
 export function sickWork(s:State,staffId:string,site:string){
  return s.timesheets.filter(t=>t.staffId===staffId&&t.status==='approved').flatMap(t=>(t.workSegments?.length?t.workSegments:[{...t,rateBasis:priced(s,staffId,t)}]).flatMap((w:any)=>(w.rateBasis.site||s.staff.find(p=>p.id===staffId)?.site||'')===site?w.rateBasis.segments.map((p:any)=>({kind:'work',id:t.id,revision:t.revision,date:p.date,minutes:p.minutes,site,job:w.job??'',area:w.area??''})):[]))
@@ -51,12 +52,39 @@ export function sickBalance(s:State,staffId:string,plan:Row,on:string,exclude?:s
  return {staffId,policyId:plan.id,site:plan.site,asOf:on,preset:current?.preset,paid:current?.paid!==false,label:current?.label??'Not effective',code:current?.code,balanceMinutes:balance,annualAccrued,annualUsed,pendingMinutes:pending,reconciliationRequired:balance<0,permittedReasons:current?sickReasons(current,on):[],purposeRules:current?.purposeRules,bankBasis:current?.bankBasis,eligibility:sickEligibility(s,staffId,plan,on),sources}
 }
 export function sickReports(s:State,on:string,staffId?:string){return s.sickpolicies.flatMap(p=>s.staff.filter(w=>!w.erased_at&&(!staffId||w.id===staffId)).map(w=>sickBalance(s,w.id,p,on)).filter(r=>r.sources.some(x=>x.kind!=='carry')||r.pendingMinutes||s.staff.find(w=>w.id===r.staffId)?.site===p.site))}
+
+const oneDate=(s:State,w:{start:string;end:string},on:string)=>localDate(new Date(Date.parse(w.end)-1).toISOString(),s.timezone)===on
+const hasCalloutUse=(s:State,key:string)=>s.sickuses.some(u=>u.calloutKey===key&&u.status!=='rejected')
+
+export function sickCallouts(s:State,staffId:string){
+ const seen=new Set<string>()
+ return [...s.shifts].sort((a,b)=>Number(b.status==='published')-Number(a.status==='published')||b.start.localeCompare(a.start)).flatMap(r=>{
+  const absence=calloutAbsence(s,r)
+  if(!absence||absence.staffId!==staffId||seen.has(absence.key)||hasCalloutUse(s,absence.key))return []
+  seen.add(absence.key)
+  const {shiftId,site,start,end,minutes}=absence,on=localDate(start,s.timezone)
+  if(!oneDate(s,absence,on)||minutes<1||minutes>1440)return []
+  const policies=s.sickpolicies.filter(p=>p.site===site).flatMap(p=>{
+   const retained=sickRule(p,on)
+   if(!retained||retained.paid===false)return []
+   const rule=sickBankRule(s,staffId,p,retained,on)
+   return [{id:p.id,label:rule.label,reasons:sickReasons(rule,on)}]
+  })
+  return policies.length?[{shiftId,site,date:on,start,end,minutes,policies}]:[]
+ })
+}
+
 function useAllowed(c:Context,u:any,minutes:number){
  const plan=get(c.s,'sickpolicies',u.policyId),retained=sickRule(plan,u.date);need(retained,'Leave policy is not effective',409);const rule=sickBankRule(c.s,u.staffId,plan,retained,u.date)
  const start=c.s.employment.find(e=>e.staffId===u.staffId)?.startDate
  need(!rule.wait||start&&u.date>=dayAfter(start,rule.wait),'Waiting period is not complete or employment start date is missing',409)
  const eligibility=sickEligibility(c.s,u.staffId,plan,u.date);need(eligibility.status==='covered',eligibility.label,409)
- need(minutes%rule.increment===0,'Use the policy usage increment',409)
+ // The full paid duration can have a partial increment after the unpaid break.
+ need(minutes%rule.increment===0||(minutes===u.calloutMinutes&&minutes>=rule.increment),'Use the policy usage increment',409)
+ if(u.calloutShiftId){
+  need(minutes<=u.calloutMinutes,'Paid minutes exceed the called-out shift’s paid time')
+  need(!c.s.timesheets.some(t=>t.staffId===u.staffId&&t.status==='approved'&&t.minutes>0&&overlap(t,u)),'Approved work overlaps the call-out. Review the absence and recorded hours.',409)
+ }
  need(!u.policyRevision||u.policyRevision===rule.revision,'Leave policy changed; reject and resubmit the request',409)
  const balance=sickBalance(c.s,u.staffId,plan,u.date,u.id)
  need(balance.balanceMinutes>=minutes,'Insufficient accrued leave balance',409)
@@ -80,12 +108,25 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
   return put(c,'sickpolicies',{...custom,coverage,workerCoverage:old&&old.preset===p.preset?old.workerCoverage:[],donations:['OR','OR_UNPAID'].includes(p.preset)&&p.donations==='yes',preset:p.preset,bank,site,from,code:text(p.code,'mapped paid-leave code',80),by:c.a.id,at:c.now,versions:old?[...(versions??[]),prior]:[]},old)
  }
  if(name==='sick.request'){
-  keys(p,['policyId','start','end','minutes','purpose']);const staffId=self(c.a)!,plan=get(c.s,'sickpolicies',p.policyId),w=window(p,1),on=localDate(w.start,c.s.timezone)
-  need(localDate(new Date(Date.parse(w.end)-1).toISOString(),c.s.timezone)===on,'Request one venue date at a time')
-  const retained=sickRule(plan,on);need(retained,'Policy is not effective',409);const rule=sickBankRule(c.s,staffId,plan,retained,on);need(sickReasons(rule,on).includes(p.purpose),'Choose a listed permitted reason effective on the absence date')
-  const minutes=integer(Number(p.minutes),'paid-leave minutes',1,1440);need(minutes<=(Date.parse(w.end)-Date.parse(w.start))/60000,'Paid minutes exceed the absence')
+  const staffId=self(c.a)!
+  const linked=p.calloutShiftId!==undefined
+  keys(p,linked?['calloutShiftId','policyId','purpose']:['policyId','start','end','minutes','purpose'])
+  let absence:ReturnType<typeof calloutAbsence>
+  if(linked){
+   const shift=c.s.shifts.find(r=>r.id===p.calloutShiftId)
+   absence=shift&&calloutAbsence(c.s,shift)
+   need(absence?.staffId===staffId,'Call-out not found',404)
+   need(!hasCalloutUse(c.s,absence.key),'This call-out already has a paid leave request',409)
+  }
+  const plan=get(c.s,'sickpolicies',p.policyId),w=window(absence??p,1),on=localDate(w.start,c.s.timezone)
+  need(oneDate(c.s,w,on),'Request one venue date at a time')
+  const retained=sickRule(plan,on);need(retained,'Policy is not effective',409);const rule=sickBankRule(c.s,staffId,plan,retained,on)
+  if(absence)need(absence.site===plan.site&&rule.paid!==false,'Choose a paid leave policy for the called-out shift’s cafe',409)
+  need(sickReasons(rule,on).includes(p.purpose),'Choose a listed permitted reason effective on the absence date')
+  const minutes=integer(Number(absence?.minutes??p.minutes),'paid-leave minutes',1,1440);need(minutes<=(Date.parse(w.end)-Date.parse(w.start))/60000,'Paid minutes exceed the absence')
   need(!c.s.leave.some(l=>l.staffId===staffId&&['approved','pending'].includes(l.status)&&overlap(l,w)),'Leave overlaps an existing request',409)
-  const facts={staffId,policyId:plan.id,site:plan.site,date:on,...w,minutes,paid:rule.paid!==false,bankBasis:rule.bankBasis??'',purpose:p.purpose};useAllowed(c,facts,minutes)
+  const source=absence?{calloutShiftId:absence.shiftId,calloutKey:absence.key,calloutMinutes:absence.minutes}:{}
+  const facts={staffId,policyId:plan.id,site:plan.site,date:on,...w,minutes,paid:rule.paid!==false,bankBasis:rule.bankBasis??'',purpose:p.purpose,...source};useAllowed(c,facts,minutes)
   const leave=put(c,'leave',{staffId,...w,reason:rule.paid===false?'Unpaid leave':'Paid leave',status:'pending',requestedBy:c.a.id,requestedAt:c.now})
   return put(c,'sickuses',{...facts,leaveId:leave.id,status:'pending',policyRevision:rule.revision,presetVersion:rule.version,code:rule.code,requestedBy:c.a.id,requestedAt:c.now})
  }
@@ -94,7 +135,9 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
   keys(p,['id','revision','decision','reference']);const u=get(c.s,'sickuses',p.id);exact(u,p);need(u.status==='pending','Request already decided',409);need(u.staffId!==c.a.staffId&&u.requestedBy!==c.a.id,'You cannot decide your own leave',403);need(['approved','rejected'].includes(p.decision),'Choose approve or reject')
   const leave=get(c.s,'leave',u.leaveId),reference=p.decision==='approved'?text(p.reference,'paid-service source reference',120):''
   if(p.decision==='approved'){
-   useAllowed(c,u,u.minutes);need(!c.s.shifts.some(x=>x.staffId===u.staffId&&x.status==='published'&&overlap(x,u)),'Remove the conflicting published shift before approving leave',409)
+   useAllowed(c,u,u.minutes)
+   const conflicts=c.s.shifts.some(x=>x.staffId===u.staffId&&x.status==='published'&&overlap(x,u)&&(!u.calloutKey||calloutAbsence(c.s,x)?.key!==u.calloutKey))
+   need(!conflicts,'Remove the conflicting published shift before approving leave',409)
    need(!c.s.sickuses.some(x=>x.id!==u.id&&x.reference===reference)&&!c.s.holidaypay.some(x=>x.reference===reference),'Paid-service reference is already used',409)
    const credit=c.s.acaCredits.find(x=>x.reference===reference);need(u.paid!==false||!credit,'Unpaid leave cannot use a paid-service credit reference',409);need(!credit||credit.staffId===u.staffId&&credit.date===u.date&&credit.minutes===u.minutes,'Paid-service reference conflicts with ACA credit',409)
   }

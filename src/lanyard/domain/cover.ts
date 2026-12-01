@@ -11,6 +11,14 @@ import {patternFit} from './patterns'
 import {replacementOrder,tiers} from './offerorder'
 import {siteOf} from './team'
 import {coverageCase} from './coverage'
+import {lineageOf} from './history'
+
+/** Republished copies can carry the same call-out. Keep one absence across those copies. */
+export function calloutAbsence(s:State,r:Row) {
+ const callout=r.callout
+ if(!callout?.staffId||!['published','superseded'].includes(r.status))return
+ return {shiftId:r.id,key:JSON.stringify([lineageOf(r),callout.at,callout.staffId]),staffId:callout.staffId,site:siteOf(s,r),start:r.start,end:r.end,minutes:r.minutes}
+}
 
 const WEEK_LIMIT=40*60, DAY_LIMIT=8*60
 type Fit={staffId:string;before:number;after:number;reason?:'overtime'|'already on'|'unavailable'|'time off'|'not qualified'|'maximum hours'|'minor rule';minorRule?:string;shiftId?:string;overlap?:number}
