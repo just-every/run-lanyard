@@ -26,6 +26,7 @@ export function approve(c:Context,submitted:Row) {
  need(r.status==='submitted','Only submitted time can be approved',409);need(r.staffId!==c.a.staffId,'You cannot approve your own time',403);staff(c,r.staffId);clearOverlap(c,r.staffId,r,r.rootId)
  const old=r.corrects?get(c.s,'timesheets',r.corrects):undefined
  if(old)need(old.status==='approved','Correction source changed',409)
+ need(!c.s.sickuses.some(u=>u.calloutShiftId&&u.staffId===r.staffId&&u.status==='approved'&&u.minutes>0&&r.minutes>0&&overlap(u,r)),'Approved leave overlaps this time. Ask the owner to reconcile the absence before approving work.',409)
  need(!c.s.holidaypay.some(p=>p.staffId===r.staffId&&p.minutes>0&&p.date>=localDate(r.start,c.s.timezone)&&p.date<=localDate(new Date(Date.parse(r.end)-1).toISOString(),c.s.timezone)),'Correct non-work holiday pay to zero before approving worked holiday time',409)
  const exported=c.s.claims.filter(cl=>cl.root_id===r.rootId).reduce((n,cl)=>n+cl.minutes,0)
  const clock=c.s.clocks.find(k=>k.id===r.clockId),shift=c.s.shifts.find(x=>x.id===clock?.shiftId),job=r.job??shift?.job??'',site=r.site??shift?.site??''

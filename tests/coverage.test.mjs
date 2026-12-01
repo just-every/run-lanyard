@@ -37,6 +37,11 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
   assert.equal(time.status, 200)
   assert.match(time.text, /Called-out shift[^<]+7\.5 paid hours/)
   assert.match(time.text, /<input type="number" value="450" readonly>/)
+  await h.cmd('clocklanguage.save', { language: 'es' }, alex.cookie)
+  const spanishTime = await h.send('/app/time', undefined, alex.cookie)
+  assert.equal(spanishTime.status, 200)
+  assert.match(spanishTime.text, /Minutos pagados<input type="number" value="450" readonly>/)
+  await h.cmd('clocklanguage.save', { language: 'en' }, alex.cookie)
   const balance = async () => {
     const report = await h.send('/api/lanyard/sick-balances?asOf=' + date, undefined, h.owner)
     assert.equal(report.status, 200)
@@ -81,6 +86,9 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
 
   await h.cmd('sick.decide', decision, h.owner, 200, at(end))
   await h.cmd('sick.decide', decision, h.owner, 409, at(end))
+  const managerState = await h.state(morgan.cookie)
+  assert.equal(managerState.leave.find(l => l.id === use.leaveId).reason, 'Paid leave')
+  assert.deepEqual(managerState.sickuses, [])
   const after = await h.send('/api/lanyard/sick-balances?asOf=' + date, undefined, h.owner, at(end))
   assert.equal(after.status, 200)
   const remaining = after.value.find(b => b.staffId === alex.id && b.policyId === policy.id)
@@ -93,19 +101,40 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
   await h.cmd('payroll.prepare', {}, h.owner, 409, at(end))
 
   const nextStart = local('2026-01-12', '09:00'), nextEnd = local('2026-01-12', '17:00')
+  const overnight = { staffId: alex.id, start: local('2026-01-13', '23:00'), end: local('2026-01-14', '01:00') }
   for (const person of [alex, ben]) await h.cmd('availability.save', { staffId: person.id, start: nextStart, end: nextEnd })
-  const next = await h.cmd('roster.prepare', { week: '2026-01-12', shifts: [{ staffId: alex.id, start: nextStart, end: nextEnd, breakMinutes: 30, site: policy.site }] })
+  await h.cmd('availability.save', overnight)
+  const next = await h.cmd('roster.prepare', { week: '2026-01-12', shifts: [
+    { staffId: alex.id, start: nextStart, end: nextEnd, breakMinutes: 30, site: policy.site },
+    { ...overnight, breakMinutes: 0, site: policy.site },
+  ] })
   await h.cmd('roster.publish', pin(next))
-  const nextShift = (await h.state()).shifts.find(x => x.rosterId === next.id && x.status === 'published')
+  const shifts = (await h.state()).shifts.filter(x => x.rosterId === next.id && x.status === 'published')
+  const nightShift = shifts.find(x => x.start === overnight.start)
+  await h.cmd('shift.callout', pin(nightShift), alex.cookie)
+  const nightRequest = await h.cmd('sick.request', { ...input, calloutShiftId: nightShift.id }, alex.cookie, 400)
+  assert.match(nightRequest.error, /one venue date/)
+  assert.ok(!(await h.state(alex.cookie)).sickCallouts.some(x => x.shiftId === nightShift.id))
+  const nextShift = shifts.find(x => x.start === nextStart)
   const waiting = await h.cmd('shift.callout', pin(nextShift), alex.cookie)
   const nextUse = await h.cmd('sick.request', { ...input, calloutShiftId: nextShift.id }, alex.cookie)
-  await h.cmd('sick.decide', { ...pin(nextUse), decision: 'approved', reference: 'Reviewed second call-out' })
+  const nextApproved = await h.cmd('sick.decide', { ...pin(nextUse), decision: 'approved', reference: 'Reviewed second call-out' })
   const uncovered = await h.state()
   assert.equal(uncovered.shifts.find(x => x.id === nextShift.id).staffId, alex.id, 'leave approval leaves the coverage assignment alone')
   const offer = waiting.offers.find(o => o.staffId === ben.id)
   const acceptedAfterLeave = await h.cmd('cover.respond', { ...pin(offer), decision: 'accepted' }, ben.cookie)
   const coveredAfterLeave = await h.cmd('cover.approve', pin(acceptedAfterLeave), morgan.cookie)
   assert.equal(coveredAfterLeave.staffId, ben.id, 'the original offer stays valid after leave approval')
+
+  const increase = await h.cmd('sick.correct', { ...pin(nextApproved), minutes: 480, reason: 'Test the paid shift limit' }, h.owner, 400)
+  assert.match(increase.error, /exceed the called-out shift/)
+  const callerWork = await h.cmd('time.prepare', { staffId: alex.id, start: nextStart, end: local('2026-01-12', '10:00'), breakMinutes: 0, reason: 'Caller worked before leaving' }, morgan.cookie, 200, at(nextEnd))
+  const blocked = await h.cmd('time.approve', pin(callerWork), morgan.cookie, 409, at(nextEnd))
+  assert.match(blocked.error, /Approved leave overlaps this time/)
+  const reversed = await h.cmd('sick.correct', { ...pin(nextApproved), minutes: 0, reason: 'Caller worked part of the shift' })
+  await h.cmd('time.approve', pin(callerWork), morgan.cookie, 200, at(nextEnd))
+  const restore = await h.cmd('sick.correct', { ...pin(reversed), minutes: 450, reason: 'Test approved work overlap' }, h.owner, 409, at(nextEnd))
+  assert.match(restore.error, /Approved work overlaps the call-out/)
 }, { now: sickCalloutNow }))
 
 test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals retain assignments and history through a scoped no-show reoffer until a real clock verifies coverage', () => run(async h => {

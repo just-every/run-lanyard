@@ -1,15 +1,16 @@
 import {h,rows,owner,card,disclosure,form,field,hidden,exact,person,utc} from './shared'
+import {html,t as tr} from '../localization'
 import {sickPresets} from '../domain/sick-presets'
 import {type sickCallouts} from '../domain/sick'
 import {hours,money,span} from './format'
 
 function calloutRequests(s:any,back:string){
  const callouts:ReturnType<typeof sickCallouts>=rows(s,'sickCallouts')
- const requests=callouts.map(c=>`<section><h3>${h(c.date)} · ${h(c.site||'Your cafe')}</h3><p>Called-out shift · ${h(span(c.start,c.end,s.settings.timezone))} · ${h(hours(c.minutes))} paid hours</p>${c.policies.map(p=>
-  form('sick.request',back,hidden('calloutShiftId',c.shiftId)+hidden('policyId',p.id)+`<p>${h(p.label)}</p><div class="fields"><label>Paid minutes<input type="number" value="${h(c.minutes)}" readonly></label><label>Permitted purpose<select name="purpose" required><option value="">Choose a permitted purpose</option>${p.reasons.map(v=>`<option>${h(v)}</option>`).join('')}</select></label></div>`,'Request paid sick leave','','secondary')
+ const requests=callouts.map(c=>html(s)`<section><h3>${h(c.date)} · ${h(c.site||tr(s,'Your cafe'))}</h3><p>Called-out shift · ${h(span(c.start,c.end,s.settings.timezone))} · ${h(hours(c.minutes))} paid hours</p>${c.policies.map(p=>
+  form('sick.request',back,hidden('calloutShiftId',c.shiftId)+hidden('policyId',p.id)+html(s)`<p>${h(p.label)}</p><div class="fields"><label>Paid minutes<input type="number" value="${h(c.minutes)}" readonly></label><label>Permitted purpose<select name="purpose" required><option value="">Choose a permitted purpose</option>${p.reasons.map(v=>html(s)`<option>${h(v)}</option>`).join('')}</select></label></div>`,tr(s,'Request paid sick leave'),'','secondary')
  ).join('')}</section>`).join('')
- const history=rows(s,'sickuses').filter(u=>u.calloutShiftId).map(u=>`<li>${h(u.date)} · ${h(u.site)} · ${h(hours(u.minutes))} paid hours · ${h(u.status)}</li>`).join('')
- return (requests?`<h3>Paid sick leave from a call-out</h3><p>Choose a permitted category only. The owner reviews this private request.</p>${requests}`:'')+(history?`<h3>Call-out leave requests</h3><ul>${history}</ul>`:'')
+ const history=rows(s,'sickuses').filter(u=>u.staffId===s.actor.staffId&&u.calloutShiftId).map(u=>html(s)`<li>${h(u.date)} · ${h(u.site)} · ${h(hours(u.minutes))} paid hours · ${h(tr(s,u.status))}</li>`).join('')
+ return (requests?html(s)`<h3>Paid sick leave from a call-out</h3><p>Choose a permitted category only. The owner reviews this private request.</p>${requests}`:'')+(history?html(s)`<h3>Call-out leave requests</h3><ul>${history}</ul>`:'')
 }
 export function sickPoliciesCard(s:any){
  if(!owner(s))return ''

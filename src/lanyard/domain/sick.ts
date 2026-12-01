@@ -81,6 +81,10 @@ function useAllowed(c:Context,u:any,minutes:number){
  const eligibility=sickEligibility(c.s,u.staffId,plan,u.date);need(eligibility.status==='covered',eligibility.label,409)
  // The full paid duration can have a partial increment after the unpaid break.
  need(minutes%rule.increment===0||(minutes===u.calloutMinutes&&minutes>=rule.increment),'Use the policy usage increment',409)
+ if(u.calloutShiftId){
+  need(minutes<=u.calloutMinutes,'Paid minutes exceed the called-out shift’s paid time')
+  need(!c.s.timesheets.some(t=>t.staffId===u.staffId&&t.status==='approved'&&t.minutes>0&&overlap(t,u)),'Approved work overlaps the call-out. Review the absence and recorded hours.',409)
+ }
  need(!u.policyRevision||u.policyRevision===rule.revision,'Leave policy changed; reject and resubmit the request',409)
  const balance=sickBalance(c.s,u.staffId,plan,u.date,u.id)
  need(balance.balanceMinutes>=minutes,'Insufficient accrued leave balance',409)
@@ -123,7 +127,7 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
   need(!c.s.leave.some(l=>l.staffId===staffId&&['approved','pending'].includes(l.status)&&overlap(l,w)),'Leave overlaps an existing request',409)
   const source=absence?{calloutShiftId:absence.shiftId,calloutKey:absence.key,calloutMinutes:absence.minutes}:{}
   const facts={staffId,policyId:plan.id,site:plan.site,date:on,...w,minutes,paid:rule.paid!==false,bankBasis:rule.bankBasis??'',purpose:p.purpose,...source};useAllowed(c,facts,minutes)
-  const leave=put(c,'leave',{staffId,...w,reason:absence?'Time off':rule.paid===false?'Unpaid leave':'Paid leave',status:'pending',requestedBy:c.a.id,requestedAt:c.now})
+  const leave=put(c,'leave',{staffId,...w,reason:rule.paid===false?'Unpaid leave':'Paid leave',status:'pending',requestedBy:c.a.id,requestedAt:c.now})
   return put(c,'sickuses',{...facts,leaveId:leave.id,status:'pending',policyRevision:rule.revision,presetVersion:rule.version,code:rule.code,requestedBy:c.a.id,requestedAt:c.now})
  }
  need(c.a.role==='owner','Only the owner reviews private paid-leave use',403)

@@ -111,6 +111,15 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     await h.cmd('sick.correct',{id:prenatalApproved.id,revision:prenatalApproved.revision,minutes:60,reason:'synthetic-lanyard-122 reviewed correction'})
     const leaveAdjustment=await h.cmd('payroll.prepare',{});assert.deepEqual(leaveAdjustment.lines.filter(l=>l.sickLine).map(l=>[l.minutes,l.costCents]),[[-60,-2000]]);await h.cmd('payroll.export',{id:leaveAdjustment.id,revision:leaveAdjustment.revision})
     files[leaveAdjustment.id]=(await h.send(`/api/lanyard/batches/${leaveAdjustment.id}.csv`,undefined,h.owner)).text
+    const calloutAt={'x-test-now':String(Date.parse('2026-10-19T14:00:00Z'))}
+    const absence={staffId:leavePerson.id,start:'2026-10-19T16:00:00Z',end:'2026-10-19T18:30:00Z'}
+    await h.cmd('availability.save',absence)
+    const calloutRoster=await h.cmd('roster.prepare',{week:'2026-10-19',shifts:[{...absence,breakMinutes:30}]})
+    await h.cmd('roster.publish',{id:calloutRoster.id,revision:calloutRoster.revision})
+    const calloutShift=(await h.state()).shifts.find(x=>x.rosterId===calloutRoster.id)
+    await h.cmd('shift.callout',{id:calloutShift.id,revision:calloutShift.revision},leavePerson.cookie,200,calloutAt)
+    const linkedInput={calloutShiftId:calloutShift.id,policyId:prenatalPolicy.id,purpose:'prenatal care'}
+    const linkedLeave=await h.cmd('sick.request',linkedInput,leavePerson.cookie,200,calloutAt)
     const donor=await h.person('DonationArchive'),recipient=await h.person('RecipientArchive')
     for(const worker of [donor,recipient])await h.cmd('staff.save',{id:worker.id,revision:worker.revision,name:worker.name,email:worker.email,payrollId:worker.payrollId,role:'staff',active:true,site:'Oregon archive cafe',hourlyRate:'20.00',startDate:'2020-01-01'})
     const donationPolicy=await h.cmd('sickpolicy.save',{site:'Oregon archive cafe',from:'2025-01-01',preset:'OR',code:'DONATED-SICK',donations:'yes'})
@@ -176,7 +185,12 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const eligibilityRefusal=await h.cmd('sick.request',{policyId:donationPolicy.id,start:'2026-10-29T16:00:00Z',end:'2026-10-29T17:00:00Z',minutes:60,purpose:'illness'},donorSession,409)
     assert.match(eligibilityRefusal.error,/eligibility needs review/,'restored employment review still fences future use')
     assert.deepEqual(back.sickuses,original.sickuses)
-    assert.deepEqual(back.sickuses.map(u=>[u.paid,u.minutes,u.costCents]).sort((a,b)=>Number(a[0])-Number(b[0])),[[false,120,0],[true,60,2000]])
+    assert.deepEqual(back.sickuses.filter(u=>u.status==='approved').map(u=>[u.paid,u.minutes,u.costCents]).sort((a,b)=>Number(a[0])-Number(b[0])),[[false,120,0],[true,60,2000]])
+    assert.deepEqual(back.leave.find(l=>l.id===linkedLeave.leaveId),original.leave.find(l=>l.id===linkedLeave.leaveId))
+    assert.deepEqual(back.sickuses.find(u=>u.id===linkedLeave.id),linkedLeave)
+    const restoredCaller=await h.signIn(leavePerson.email)
+    const duplicate=await h.cmd('sick.request',linkedInput,restoredCaller,409,calloutAt)
+    assert.match(duplicate.error,/already has a paid leave request/)
     const leaveBalances=(await h.send('/api/lanyard/sick-balances?asOf=2026-10-16',undefined,owner)).value.filter(r=>r.staffId===leavePerson.id)
     assert.deepEqual(leaveBalances.map(r=>[r.preset,r.balanceMinutes]).sort(),[['NYC_UPFRONT',1800],['NY_PRENATAL',1140]])
     assert.deepEqual(back.auditgrants,original.auditgrants)
