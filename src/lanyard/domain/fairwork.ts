@@ -29,18 +29,20 @@ export function fairworkCommand(c:Context,name:string,p:Record<string,any>){
   need(policy?.covered,'A covered cafe is required to issue an estimate',409)
   exact(policy,{revision:number(p.policyRevision,'coverage revision')})
   const old=c.s.fairworkestimates.find(r=>r.staffId===person.id&&r.site===site)
+  let versions:Record<string,any>[]=[]
   if(old){
    need(p.id===old.id,'Reload the current estimate before revising it',409)
    exact(old,p)
+   const {versions:history,...previous}=old
+   versions=[...history,previous]
   }else need(p.id===undefined&&p.revision===undefined,'Estimate not found',404)
   const weeklyHours=typeof p.weeklyHours==='string'&&p.weeklyHours.trim()?Number(p.weeklyHours):p.weeklyHours
   need(typeof weeklyHours==='number'&&Number.isFinite(weeklyHours)&&weeklyHours>=0&&weeklyHours<=168,'Weekly hours must be between 0 and 168')
-  const {versions=[],...previous}=old??{}
   return put(c,'fairworkestimates',{
    staffId:person.id,site,policyId:policy.id,policyRevision:policy.revision,
    effectiveDate:date(p.effectiveDate,'effective date'),weeklyHours,
    workdays:text(p.workdays,'typical workdays',200),onCall:text(p.onCall,'on-call expectations',500),
-   version:(old?.version??0)+1,issuedAt:c.now,issuedBy:c.a.id,acknowledgment:null,versions:old?[...versions,previous]:[]
+   version:(old?.version??0)+1,issuedAt:c.now,issuedBy:c.a.id,acknowledgment:null,versions
   },old)
  }
  if(name==='fairwork.save'){
