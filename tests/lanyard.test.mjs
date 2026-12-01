@@ -2490,3 +2490,8 @@ test('MAILOFF-001: with MAIL_PROVIDER=none email sign-in refuses plainly, nothin
   assert.deepEqual(h.mailbox, [])
  } finally { await h.close() }
 })
+
+test('Homebase roster upload reports row issues, applies exactly once and keeps journals company-scoped', async () => {
+  const { homebaseRosterJourney } = await import('./homebase-roster-journey.mjs')
+  await homebaseRosterJourney()
+})

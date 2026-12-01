@@ -1,10 +1,12 @@
 import {commandDocs} from './commands'
+import {homebaseImport} from './homebase-import'
 import {h,rows,form,field,hidden,textarea,disclosure,card,status,empty,outcome,moment,titleRow,venue} from './shared'
 const counts=(c:Record<string,unknown>)=>`<dl class="counts">${Object.entries(c).map(([k,v])=>`<div><dt>${h(k.replace(/([A-Z])/g,' $1').toLowerCase())}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>`
 export function movein(s:any,extras:any,now:number) {
  const result=outcome(extras), preview=result?.fingerprint&&result?.counts?result:null
  const csv=extras.result?.csv ?? result?.csv ?? extras.csv ?? ''
  let body=titleRow('Import staff',s,now)
+ body+=homebaseImport(result?.homebasePreview, result?.fileData)
  body+=card('Preview a staff CSV',form('import.preview','import',textarea('csv','Staff CSV',csv,'required rows="9" spellcheck="false"')+`<p class="note">Use the exact headers staff_id,name,email,payroll_id. Preview checks every row before anything changes. Imported people start inactive so you can review them.</p>`,'Preview import','','primary'))
  if(preview) body+=card('Review the preview',`${counts(preview.counts)}${preview.diagnostics?.length?`<h3>Diagnostics</h3><ul>${preview.diagnostics.map((d:any)=>`<li>${h(typeof d==='string'?d:[d.severity==='error'?'Error':'Warning',d.sourceId,d.field,d.message].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''}${preview.conflicts?.length?`<h3>Conflicts</h3><ul>${preview.conflicts.map((d:any)=>`<li>${h(d.reason)} · ${h(d.staffId)}</li>`).join('')}</ul>`:''}${disclosure('People in this file',`<ul>${(preview.staff??[]).map((p:any)=>`<li>${h(p.name)} · ${h(p.email)} · Payroll ID ${h(p.payroll_id)}</li>`).join('')}</ul>`)}${form('import.apply','import',hidden('fingerprint',preview.fingerprint)+textarea('csv','Exact reviewed CSV',csv,'required rows="6" readonly')+`<p class="note">Fingerprint <code>${h(preview.fingerprint)}</code></p><label class="check"><input type="checkbox" required> Apply this exact preview.</label>`,'Apply reviewed import','','primary')}`)
  const jobs=[...rows(s,'importJobs')]; if(result?.job&&!jobs.some(j=>j.id===result.job.id)) jobs.unshift(result.job)

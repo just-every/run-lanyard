@@ -542,8 +542,8 @@ SCHEDULE-005 is rechecked on this round's exact candidate, named with its execut
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 10 | 6 | 0 | 16 |
-| Target and push further | 41 | 52 | 31 | 124 |
-| All | 51 | 58 | 31 | 140 |
+| Target and push further | 41 | 53 | 30 | 124 |
+| All | 51 | 59 | 30 | 140 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -664,7 +664,7 @@ SCHEDULE-005 is rechecked on this round's exact candidate, named with its execut
 | `MIGRATE-001` | Reviewed complete workforce migration and cutover | target | partial | `src/lanyard/movein/index.ts`; `src/lanyard/movein/csv.ts`; `tests/lanyard.test.mjs` | Only documented inactive Staff CSV import/journal/undo exists; full workforce history, vendor mappings, reconciliation and operational cutover do not. |
 | `MIGRATE-002` | Deputy migration | target | missing |  | No Deputy extractor/adapter or real-source migration journey. |
 | `MIGRATE-003` | When I Work migration | target | missing |  | No When I Work adapter, recurrence/coverage migration or verified cutover. |
-| `MIGRATE-004` | Homebase migration | target | missing |  | No Homebase adapter or verified offline-punch/POS cutover. |
+| `MIGRATE-004` | Homebase migration | target | partial | `src/lanyard/movein/homebase.ts`; `tests/homebase-roster-journey.mjs` — reviewed staff roster CSV import with synthetic fixture. | Buyer-authorized data, workforce history, offline punches and POS cutover remain unverified. |
 | `MIGRATE-005` | 7shifts restaurant migration | target | missing |  | No 7shifts extraction, restaurant/tip mapping or real-source migration acceptance. |
 | `MIGRATE-006` | Connecteam workforce migration | target | missing |  | No Connecteam adapter, lock/clock-settings import or workforce cutover. |
 | `MIGRATE-007` | Legion workforce migration | target | missing |  | No Legion extraction, constraint/demand migration or verified reconciliation. |

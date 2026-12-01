@@ -4,6 +4,7 @@ import {
 } from '../../modules/import-kit/src/d1/index.ts'
 import type { D1ImportContext, D1Database as KitDatabase, D1Sql, D1TargetAdapter, ImportMapping, ImportPlan } from '../../modules/import-kit/src/d1/index.ts'
 import { namespace, staffSource } from './csv'
+import { homebaseNamespace, homebaseRosterSource } from './homebase'
 import { destination, mappingVersion, staffTargets, nativeConflicts } from './targets'
 import { ImportError, requiredText } from './errors'
 export { ImportError } from './errors'
@@ -15,10 +16,10 @@ function auditedTargets(actor: ImportActor, action: string): D1TargetAdapter {
   return { ...staffTargets, write: row => [...staffTargets.write(row), event(row.targetId)], remove: (dest, kind, id) => [...staffTargets.remove(dest, kind, id), event(id)] }
 }
 
-export function importContext(db: D1Database, actor: ImportActor, action = 'import.read'): D1ImportContext {
+export function importContext(db: D1Database, actor: ImportActor, action = 'import.read', sourceNamespace = namespace): D1ImportContext {
   if (actor.role !== 'owner') throw new ImportError('owner_required', 403)
   return {
-    destination, namespace, mappingVersion, storage: { database: db as unknown as KitDatabase, targets: auditedTargets(actor, action) },
+    destination, namespace: sourceNamespace, mappingVersion, storage: { database: db as unknown as KitDatabase, targets: auditedTargets(actor, action) },
     batchSize: 10, maxBatches: 1, reversalPolicy: 'preserve-conflicts',
     authorization: { principalId: actor.id, predicate: () => ({
       sql: "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",
@@ -35,14 +36,53 @@ const mapping: ImportMapping = {
 }
 const staffValues = (plan: ImportPlan) => plan.entries.flatMap(entry => entry.effects.map(effect => effect.value as Record<string, any>))
 
+const staffJobs = "destination=? AND namespace IN (?,?) AND mapping_version=? AND principal_id=?"
+
+export function listImportJobs(db: D1Database, actor: ImportActor) {
+  return db.prepare(`SELECT id,state,checkpoint,total,fingerprint,error,namespace FROM ik_jobs WHERE ${staffJobs} ORDER BY rowid DESC LIMIT 30`)
+    .bind(destination, namespace, homebaseNamespace, mappingVersion, actor.id).all()
+}
+
+async function importHomebase(db: D1Database, context: D1ImportContext, name: string, input: Record<string, unknown>) {
+  const fileData = typeof input.fileData === 'object' && input.fileData !== null
+    ? (input.fileData as { data?: unknown }).data
+    : input.fileData
+  const source = homebaseRosterSource(fileData)
+  const blocking = source.diagnostics.some(diagnostic => diagnostic.severity === 'error')
+  const apply = name === 'import.homebase.apply'
+  if (blocking) {
+    if (apply) throw new ImportError('invalid_staff_row', 422, 'Fix the Homebase CSV errors and preview again')
+    return { diagnostics: source.diagnostics, staff: source.records.map(record => record.payload), blocking }
+  }
+  const plan = await planD1Import(source, mapping, context)
+  if (apply && requiredText(input.fingerprint, 'fingerprint') !== plan.fingerprint) {
+    throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact Homebase CSV again before applying')
+  }
+  const existing = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND namespace=? AND mapping_version=? AND principal_id=? AND fingerprint=?')
+    .bind(destination, homebaseNamespace, mappingVersion, context.authorization.principalId, plan.fingerprint).first<{ id: string }>()
+  if (existing) return { job: await readD1ImportJob(existing.id, context) }
+
+  const staff = staffValues(plan)
+  const conflicts = await nativeConflicts(db, staff)
+  if (!apply) return { fingerprint: plan.fingerprint, staff, diagnostics: plan.diagnostics, conflicts }
+  if (conflicts.length) throw new ImportError('import_conflict', 409, 'Resolve Homebase staff conflicts and preview again')
+
+  const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint: plan.fingerprint })
+  return { job: await applyD1ImportBatches(job.id, context) }
+}
+
 /** Caller authenticates the request and checks its origin; every kit batch rechecks the active owner. */
 export async function importCommand(db: D1Database, actor: ImportActor, name: string, input: Record<string, unknown>): Promise<unknown> {
-  const context = importContext(db, actor, name)
+  if (actor.role !== 'owner') throw new ImportError('owner_required', 403)
   // Friendly 403 before parsing input; SQL predicates also fence every kit publication.
   const owner = await db.prepare("SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active'").bind(actor.id).first()
   if (!owner) throw new ImportError('owner_required', 403)
   try {
+    if (name === 'import.homebase.preview' || name === 'import.homebase.apply') {
+      return await importHomebase(db, importContext(db, actor, name, homebaseNamespace), name, input)
+    }
     if (name === 'import.preview' || name === 'import.apply') {
+      const context = importContext(db, actor, name)
       const plan = await planD1Import(staffSource(input.csv), mapping, context)
       if (name === 'import.preview') return {
         fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
@@ -56,18 +96,24 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint })
       return { job: await applyD1ImportBatches(job.id, context) }
     }
+    if (!['import.rollback', 'import.undo', 'import.resume', 'import.journal'].includes(name)) {
+      throw new ImportError('unknown_import_command', 400)
+    }
     const jobId = requiredText(input.jobId, 'jobId')
-    if (name === 'import.rollback') return { job: await rollbackD1Import(jobId, context) }
-    if (name === 'import.undo') return { job: await undoD1Import(jobId, context) }
-    if (name === 'import.resume') return { job: await resumeD1Import(jobId, context) }
+    const binding = await db.prepare(`SELECT namespace FROM ik_jobs WHERE ${staffJobs} AND id=?`)
+      .bind(destination, namespace, homebaseNamespace, mappingVersion, actor.id, jobId).first<{ namespace: string }>()
+    if (!binding) throw new ImportError('import_job_not_found', 404)
+    const jobContext = importContext(db, actor, name, binding.namespace)
+    if (name === 'import.rollback') return { job: await rollbackD1Import(jobId, jobContext) }
+    if (name === 'import.undo') return { job: await undoD1Import(jobId, jobContext) }
+    if (name === 'import.resume') return { job: await resumeD1Import(jobId, jobContext) }
     if (name === 'import.journal') {
-      const job = await readD1ImportJob(jobId, context)
-      const originals = await readD1ImportOriginals(jobId, context)
+      const job = await readD1ImportJob(jobId, jobContext)
+      const originals = await readD1ImportOriginals(jobId, jobContext)
       const { results: batches } = await db.prepare('SELECT action,position,end_position,fence FROM ik_batches WHERE job_id=? ORDER BY rowid').bind(jobId).all()
-      await readD1ImportJob(jobId, context)
+      await readD1ImportJob(jobId, jobContext)
       return { job, originals, batches }
     }
-    throw new ImportError('unknown_import_command', 400)
   } catch (error) {
     if (error instanceof ImportError) throw error
     const message = error instanceof Error ? error.message : ''
