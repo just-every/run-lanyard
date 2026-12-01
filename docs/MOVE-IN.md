@@ -45,3 +45,13 @@ For a completed job, open **Resume or undo** and select **Undo import**. For a p
 Undo removes untouched imported people. It preserves people who have since been activated, edited or used in availability, leave, shifts, clocks, timesheets or payroll. Inspect the journal for conflicts rather than assuming the whole job disappeared.
 
 Undo and rollback keep the journal and original CSV. They are not personal-data erasure. Imported identities cannot use **Erase unused staff**; deactivate them to revoke access while keeping their records.
+
+## Move staff from When I Work
+
+In the When I Work web app, open **Users**, select the top-right menu and choose **Export Users**. In Lanyard, sign in as the owner, open **Import staff** and upload the Users export under **Import from When I Work**. The importer accepts UTF-8 CSV and single-sheet XLSX. The preview shows the source row count, mapped people, row errors and skipped duplicates. Apply the reviewed file after resolving errors and conflicts. Use **Resume import** if more than ten people are ready. Reopening the same file links to its existing job, including after undo. [When I Work export instructions](https://help.wheniwork.com/articles/exporting-users/)
+
+The import combines first and last names, requires a valid email and uses Employee ID as the optional payroll ID. If When I Work lists someone without email, add their address before exporting again or set their row aside until you have an address. For a match to existing staff by email or payroll ID, review the matching record in **People** and set the row aside before retrying the import. New people start inactive.
+
+In XLSX files, whole-number IDs retain leading zeros supplied by a simple zero-padding format. Enter longer or specially formatted IDs as text so the workbook preserves the exact identifier.
+
+The preview lists every column kept only in the retained file, including any phone numbers, positions, tags, assigned schedules, maximum hours, wage rates and dates in the export. After apply, use **View journal** to download the original file and refer to it when entering those values. The adapter was tested with synthetic Users files. The same 100-row and 100,000-byte limits apply.

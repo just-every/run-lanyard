@@ -8,7 +8,26 @@ export function movein(s:any,extras:any,now:number) {
  const upload=form('import.preview','import',`<label>Staff CSV file<input type="file" name="staffFile" accept=".csv,text/csv" required></label>`,'Preview import','enctype="multipart/form-data"','primary')
  const paste=form('import.preview','import',textarea('csv','Staff CSV',csv,'required rows="9" spellcheck="false"'),'Preview pasted CSV','enctype="multipart/form-data"','secondary')
  body+=card('Preview a staff CSV',`<p>Choose a Deputy team-member export or a Lanyard Staff CSV. Imported people start inactive.</p>${upload}${disclosure('Paste CSV instead',paste)}`)
- if(preview) {
+ body+=card('Import from When I Work',form('import.preview','import',hidden('format','when-i-work')+`<label>When I Work Users export<input type="file" name="exportFile" accept=".csv,.xlsx" required></label><p class="note">Choose the file from Users → Export Users. Lanyard imports names, emails and employee IDs as inactive staff.</p>`,'Preview When I Work import','enctype="multipart/form-data"','primary'))
+ if(preview?.format === 'when-i-work') {
+   const file = result.exportFile
+   const reviewed = hidden('format','when-i-work')+(file ? hidden('exportFile',file.data ?? file) : hidden('csv',csv))
+   const review = `<p class="note">Fingerprint <code>${h(preview.fingerprint)}</code></p><label class="check"><input type="checkbox" required> Apply this exact preview.</label>`
+   let apply = form('import.apply','import',hidden('fingerprint',preview.fingerprint)+reviewed+review,'Apply reviewed import','enctype="multipart/form-data"','primary')
+   if(preview.diagnostics.some((d:any)=>d.severity==='error')) apply = '<p>Fix the rows marked as errors and preview the file again.</p>'
+   else if(preview.existingJobId) apply = form('import.journal','import',hidden('jobId',preview.existingJobId),'View the existing job','','secondary')
+   else if(preview.conflicts.length) apply = '<p>Resolve the listed staff conflicts and preview the file again.</p>'
+   const totals = counts({ sourceRows: preview.sourceRows, mappedPeople: preview.staff.length })
+   const unmapped = preview.unmappedColumns?.length
+     ? `<h3>Columns kept only in the original file</h3><ul>${preview.unmappedColumns.map((column:any)=>`<li>Column ${h(column.column)} · ${h(column.name)}</li>`).join('')}</ul>` : ''
+   const diagnostics = preview.diagnostics?.length
+     ? `<h3>Diagnostics</h3><ul>${preview.diagnostics.map((d:any)=>`<li>${h(typeof d==='string'?d:[d.severity==='error'?'Error':'Warning',d.sourceId,d.field,d.message].filter(Boolean).join(' · '))}</li>`).join('')}</ul>` : ''
+   const conflicts = preview.conflicts?.length && !preview.existingJobId
+     ? `<h3>Conflicts</h3><ul>${preview.conflicts.map((d:any)=>`<li>${h(`Line ${d.line} · ${d.email} · ${d.reason==='erased_identity'?'This identity was erased.':'This email or employee ID is already used in Lanyard.'}`)}</li>`).join('')}</ul>` : ''
+   const people = disclosure('People in this file',`<ul>${(preview.staff??[]).map((p:any)=>`<li>${h(p.name)} · ${h(p.email)} · Payroll ID ${h(p.payroll_id)}</li>`).join('')}</ul>`)
+   body+=card('Review the When I Work import',totals+unmapped+diagnostics+conflicts+people+apply)
+ }
+ else if(preview) {
   const apply=form('import.apply','import',hidden('fingerprint',preview.fingerprint)+hidden('reviewedCsv',preview.reviewedCsv)+`<label>Exact reviewed CSV<textarea rows="6" readonly>${h(csv)}</textarea></label><p class="note">Fingerprint <code>${h(preview.fingerprint)}</code></p><label class="check"><input type="checkbox" required> Apply this exact preview.</label>`,'Apply reviewed import','','primary')
   const diagnostics=preview.diagnostics?.length?`<h3>Diagnostics</h3><ul>${preview.diagnostics.map((d:any)=>`<li>${h(typeof d==='string'?d:[d.severity==='error'?'Error':'Warning',d.sourceId,d.field,d.message].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''
   const deputyScope=preview.unmappedColumns?`${preview.unmappedColumns.length?`<h3>Columns kept only in the original CSV</h3><p>${h(preview.unmappedColumns.join(', '))}</p>`:''}<p>Set home cafes, roles, pay rates and missing payroll IDs in People before activating staff. Export schedules, time, leave and payroll history separately from Deputy.</p>`:''
@@ -20,9 +39,14 @@ export function movein(s:any,extras:any,now:number) {
   body+=card('Review the preview',`<p>${h(preview.format)}</p>${counts(preview.counts)}${diagnostics}${deputyScope}${conflicts}${people}${action}`)
  }
  const jobs=[...rows(s,'importJobs')]; if(result?.job&&!jobs.some(j=>j.id===result.job.id)) jobs.unshift(result.job)
- body+=card('Import jobs',jobs.length?`<table class="list"><thead><tr><th>Job</th><th>State</th><th>Progress</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${jobs.map(j=>`<tr><td><code>${h(j.id.slice(0,8))}</code></td><td>${status(j.state)}${j.error?`<p role="alert" class="note">${h(j.error)}</p>`:''}</td><td>Checkpoint ${h(j.checkpoint)} of ${h(j.total)}</td><td><div class="row-actions">${form('import.journal','import',hidden('jobId',j.id),'View journal','','secondary small')}${['applying','undoing','rolling_back','failed','interrupted'].includes(j.state)?form('import.resume','import',hidden('jobId',j.id),'Resume import','','secondary small'):''}${j.state==='completed'?form('import.undo','import',hidden('jobId',j.id),'Undo import','','secondary small'):''}${!['completed','undone','rolled_back','undoing','rolling_back'].includes(j.state)?form('import.rollback','import',hidden('jobId',j.id),'Roll back partial import','','secondary small'):''}</div></td></tr>`).join('')}</tbody></table><p class="note">Resume continues in small batches. Undo and rollback keep later edits and dependent work, and keep the journal and original CSV.</p>`:empty('No import jobs yet. Preview a CSV to begin.'))
+ body+=card('Import jobs',jobs.length?`<table class="list"><thead><tr><th>Job</th><th>State</th><th>Progress</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${jobs.map(j=>`<tr><td><code>${h(j.id.slice(0,8))}</code></td><td>${status(j.state)}${j.error?`<p role="alert" class="note">${h(j.error)}</p>`:''}</td><td>Checkpoint ${h(j.checkpoint)} of ${h(j.total)}</td><td><div class="row-actions">${form('import.journal','import',hidden('jobId',j.id),'View journal','','secondary small')}${['applying','undoing','rolling_back','failed','interrupted'].includes(j.state)?form('import.resume','import',hidden('jobId',j.id),'Resume import','','secondary small'):''}${j.state==='completed'?form('import.undo','import',hidden('jobId',j.id),'Undo import','','secondary small'):''}${!['completed','undone','rolled_back','undoing','rolling_back'].includes(j.state)?form('import.rollback','import',hidden('jobId',j.id),'Roll back partial import','','secondary small'):''}</div></td></tr>`).join('')}</tbody></table><p class="note">Resume continues in small batches. Undo and rollback keep later edits and dependent work, and keep the journal and original file.</p>`:empty('No import jobs yet. Preview a staff file to begin.'))
  body+=disclosure('Find an existing import job',form('import.journal','import',field('jobId','Job ID','','text','required'),'View job journal','','secondary'))
- if(result?.batches||result?.originals) body+=card('Job journal',`<pre>${h(JSON.stringify({job:result.job,originals:result.originals,batches:result.batches},null,2))}</pre>`)
+ if(result?.batches||result?.originals) {
+   const originals = result.originals?.map(({ original, ...file }:any) => ({ ...file, original: original.status === 'retained' ? { status: original.status } : original }))
+   const downloads = originals?.filter((file:any) => file.original.status === 'retained').map((file:any) =>
+     form('import.journal','import',hidden('jobId',result.job.id)+hidden('downloadOriginal',file.key),`Download ${file.name}`,'','secondary')).join('') ?? ''
+   body+=card('Job journal',`${downloads}<pre>${h(JSON.stringify({job:result.job,originals,batches:result.batches},null,2))}</pre>`)
+ }
  return body
 }
 export function agent(s:any,extras:any,now:number) {

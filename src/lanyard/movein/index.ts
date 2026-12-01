@@ -4,6 +4,7 @@ import {
 } from '../../modules/import-kit/src/d1/index.ts'
 import type { D1ImportContext, D1Database as KitDatabase, D1Sql, D1TargetAdapter, ImportMapping, ImportPlan } from '../../modules/import-kit/src/d1/index.ts'
 import { staffImportFormats, staffSource } from './csv'
+import { whenIWorkFormat, whenIWorkSource } from './when-i-work'
 import { destination, staffTargets, nativeConflicts } from './targets'
 import { ImportError, requiredText } from './errors'
 export { ImportError } from './errors'
@@ -31,11 +32,13 @@ const mapStaff: ImportMapping['map'] = record => {
 }
 const staffValues = (plan: ImportPlan) => plan.entries.flatMap(entry => entry.effects.map(effect => effect.value as Record<string, any>))
 
+const formats = [...staffImportFormats, whenIWorkFormat]
+
 function ownerJobs(db: D1Database, actor: ImportActor, suffix: string, ...params: string[]) {
-  const formats = staffImportFormats.map(() => '(namespace=? AND mapping_version=?)').join(' OR ')
+  const scope = formats.map(() => '(namespace=? AND mapping_version=?)').join(' OR ')
   return db.prepare(`SELECT id,state,checkpoint,total,fingerprint,error,namespace,mapping_version FROM ik_jobs
-    WHERE destination=? AND principal_id=? AND (${formats}) ${suffix}`)
-    .bind(destination, actor.id, ...staffImportFormats.flatMap(format => [format.namespace, format.mappingVersion]), ...params)
+    WHERE destination=? AND principal_id=? AND (${scope}) ${suffix}`)
+    .bind(destination, actor.id, ...formats.flatMap(format => [format.namespace, format.mappingVersion]), ...params)
 }
 
 export async function listImportJobs(db: D1Database, actor: ImportActor) {
@@ -51,11 +54,17 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
   if (!owner) throw new ImportError('owner_required', 403)
   try {
     if (name === 'import.preview' || name === 'import.apply') {
-      const { format, source, unmappedColumns } = staffSource(input.csv)
+      if (input.format !== undefined && input.format !== 'when-i-work') throw new ImportError('unknown_import_format', 400)
+      const vendor = input.format === 'when-i-work' ? whenIWorkSource(input) : null
+      const parsed = vendor ? { ...vendor, format: whenIWorkFormat } : staffSource(input.csv)
+      const { format, source, unmappedColumns } = parsed
       const context = importContext(db, actor, name, format)
       const plan = await planD1Import(source, { version: format.mappingVersion, map: mapStaff }, context)
       const reviewedFingerprint = name === 'import.apply' ? requiredText(input.fingerprint, 'fingerprint') : plan.fingerprint
-      if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact CSV again before applying')
+      if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, vendor ? 'Preview this exact file again before applying' : 'Preview this exact CSV again before applying')
+      if (name === 'import.apply' && vendor && plan.diagnostics.some(d => d.severity === 'error')) {
+        throw new ImportError('invalid_export_rows', 422, 'Fix the rows marked as errors and preview the file again')
+      }
       const staff = staffValues(plan)
       const existingJob = await ownerJobs(db, actor, 'AND fingerprint=?', plan.fingerprint).first<{ id: string }>()
       const conflicts = existingJob ? [] : await nativeConflicts(db, staff)
@@ -63,8 +72,12 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
         const importJob = existingJob ? await readD1ImportJob(existingJob.id, context) : undefined
         const sourceLines = new Map(source.records.map(record => [record.sourceId, record.location?.row]))
         return {
-          format: format.label, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
-          staff, unmappedColumns, conflicts: conflicts.map(conflict => ({ ...conflict, line: sourceLines.get(conflict.staffId) })),
+          format: vendor ? 'when-i-work' : ('label' in format ? format.label : undefined), fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
+          staff, unmappedColumns, conflicts: conflicts.map(conflict => ({
+            ...conflict, line: sourceLines.get(conflict.staffId),
+            ...(vendor ? { email: staff.find(person => person.id === conflict.staffId)?.email } : {}),
+          })),
+          ...(vendor ? { sourceRows: vendor.sourceRows, existingJobId: importJob?.id } : {}),
           existingJob: importJob ? { id: importJob.id, state: importJob.state } : undefined,
           completedJobId: importJob?.state === 'completed' ? importJob.id : undefined,
         }
@@ -72,8 +85,11 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       // A new job must be clear of known conflicts before it can write a first batch.
       // The kit and native writes still check for changes that occur during or after this review.
       if (conflicts.some(c => c.reason === 'erased_identity')) throw new ImportError('erased_identity', 409, 'An erased staff identity cannot be imported again')
-      if (conflicts.length) throw new ImportError('existing_staff_requires_review', 409, 'This CSV matches existing staff. Preview it again and resolve the conflicts before applying.')
+      if (conflicts.length) throw new ImportError('existing_staff_requires_review', 409, vendor
+        ? 'Resolve the listed staff conflicts and preview again'
+        : 'This CSV matches existing staff. Preview it again and resolve the conflicts before applying.')
       const job = await createD1ImportJob(plan, { ...context, reviewedFingerprint })
+      if (vendor && ['undoing', 'undone', 'rolling_back', 'rolled_back'].includes(job.state)) return { job }
       return { job: await applyD1ImportBatches(job.id, context) }
     }
     const jobId = requiredText(input.jobId, 'jobId')

@@ -23,6 +23,7 @@ import {customAccessRead} from './domain'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
 import { importCommand, listImportJobs } from './movein'
+import type { RetainedOriginal } from '../modules/import-kit/src/types'
 import { decodeStaffCsv, staffCsvLimit } from './movein/csv'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
@@ -83,7 +84,7 @@ async function inputBody(request: Request): Promise<Record<string, unknown>> {
     const log = name === 'log.save', maxFile = log ? 10_000_000 : 1_000_000
     if (Number(request.headers.get('content-length') ?? 0) > (staffPreview ? staffCsvLimit + 10_000 : log ? 50_100_000 : 1_500_000)) fail('Request is too large', 413)
     const form = await request.formData(), input: Record<string, unknown> = {}
-    if (staffPreview) {
+    if (staffPreview && form.get('format') !== 'when-i-work') {
       const file = form.get('staffFile'), pasted = form.get('csv')
       if (file && typeof file !== 'string' && file.name) {
         if (typeof pasted === 'string' && pasted.trim()) fail('Choose a staff CSV file or paste CSV text', 400)
@@ -326,7 +327,19 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
-        let displayed:any=name === 'import.preview' ? { ...shown, csv: input.csv, reviewedCsv: Buffer.from(String(input.csv), 'utf8').toString('base64') } : name === 'sales.preview' ? { ...shown, csv: input.csv, mapping: input.mapping, site: input.site } : name.startsWith('clockbrowser.') ? shown : result
+        if (name === 'import.journal' && typeof input.downloadOriginal === 'string') {
+          const file = (shown.originals as RetainedOriginal[]).find(original => original.key === input.downloadOriginal)
+          if (!file || file.original.status !== 'retained') return fail('Original file is unavailable', 404)
+          const bytes = Uint8Array.from(atob(file.original.base64), char => char.charCodeAt(0))
+          return new Response(bytes, { headers: { ...headers, 'content-type': 'application/octet-stream',
+            'content-disposition': `attachment; filename="${file.name.replace(/[^\w.-]/g, '_')}"` } })
+        }
+        if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
+        if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
+        if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
+        let displayed:any=name === 'import.preview' ? { ...shown, csv: input.csv, ...(shown.format === 'when-i-work'
+          ? { exportFile: input.exportFile }
+          : { reviewedCsv: Buffer.from(String(input.csv), 'utf8').toString('base64') }) } : name === 'sales.preview' ? { ...shown, csv: input.csv, mapping: input.mapping, site: input.site } : name.startsWith('clockbrowser.') ? shown : result
         if(name==='policy.worker.save') displayed={workerInput:input}
         if(name==='policy.worker.preview') displayed={workerInput:input,workerPreview:{review:(result as any).result??result,input}}
         if(name==='policy.preview') displayed={policyInput:input,policyPreview:{review:(result as any).result??result,input}}
