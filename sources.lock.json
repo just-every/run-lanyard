@@ -4882,7 +4882,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e28f7f5fd338e81b72dead6c9e98f649f88cae04cf66374830b7b1998ca7acb4",
+      "sha256": "b67708f719f2d2191de47e179475e0df15be57c34dbc7427edc3ef81b162be2e",
       "executable": false
     },
     "tests/aca-fixture.mjs": {
@@ -4930,7 +4930,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "9d5066c1a248d1bf73769d9620c30e541ba139500644b9d29c9df56bc44e6a8c",
+      "sha256": "4a5bae4e667578631c5a178a1e174a917d36f494a7aec9b68ecee5f8f6497972",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -5090,7 +5090,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "d7502478fa0a12275a8cbee7e21b9bf98d0b929664e0b45000defa498ab4e4fa",
+      "sha256": "5ba108df08f452b2d942bdd1cec1f39301e2064de2fe869dea8bed0e16bf9c15",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {

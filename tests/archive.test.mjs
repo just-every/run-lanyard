@@ -148,6 +148,45 @@ test('MIGRATE-003: the public CLI archive restores the When I Work journal and o
   }
 })
 
+test('AUDIT-001: a public CLI archive round trip retains both complete audit quarters', { timeout: 600_000 }, async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'lanyard-audit-quarter-archive-'))
+  const source = join(temporary, 'source'), restored = join(temporary, 'restored'), archive = join(temporary, 'quarter.rer')
+  let h
+  try {
+    await checkout(source)
+    await checkout(restored)
+    await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'), 'd1', 'migrations', 'apply', 'foundation', '--local'], {
+      cwd: source, env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }, maxBuffer: 2e6,
+    })
+    h = await harness({ root: source })
+    const packets = await auditLargeQuarter(h)
+    const original = await h.state()
+    const identity = { auth: h.auth, owner: h.owner }
+    await h.close(); h = undefined
+
+    await command(source, ['export', '--output', archive, '--no-queue'])
+    await command(restored, ['import', '--input', archive, '--yes', '--no-queue'])
+    h = await harness({ root: restored, ...identity })
+    await h.state(identity.owner, 401)
+    const owner = await h.signIn(h.auth.OWNER_EMAIL)
+    const back = await h.state(owner)
+    for (const kind of ['staff', 'timesheets', 'auditpackets']) assert.deepEqual(back[kind], original[kind], kind)
+    assert.deepEqual(back.events.map(e => e.id), original.events.map(e => e.id))
+    for (const packet of packets) {
+      const path = '/api/lanyard/audit-packets/' + packet.id
+      const report = await h.send(path, undefined, owner)
+      const csv = await h.send(path + '.csv', undefined, owner)
+      assert.equal(report.status, 200)
+      assert.equal(csv.status, 200)
+      assert.deepEqual(report.value, packet, 'complete quarter payload survives supported archive restore')
+      assert.equal(csv.text, packet.csv)
+    }
+  } finally {
+    await h?.close()
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
+
 test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRULE-003, CLOCK-005, CLOCK-003, PRIVACY-001, LEAVE-003 and TRADEOFF-001: public CLI archive round trip carries staff, schedules, corrected payroll and import history, excludes authority, refuses damaged or populated stores, keeps activity across restart and restore, and respects erasure', { timeout: 600_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'lanyard-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased'),photoErased=join(temporary,'photo-erased'),locationErased=join(temporary,'location-erased'),noteErased=join(temporary,'note-erased')
   let h
@@ -293,7 +332,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const scopedAudit=await h.send(auditPath,undefined,archivedAuditor.cookie)
     assert.equal(scopedAudit.status,200,scopedAudit.text)
     assert.deepEqual(scopedAudit.value.rows.map(r=>r.sourceId).sort(),[kioskOut.value.result.timesheet.id,nativeOut.timesheet.id].sort())
-    const quarterPackets=await auditLargeQuarter(h)
     const homebaseFile=Buffer.from('Name,Email,Mobile Phone\nHomebase Staff,homebase@example.test,415-555-0120\n').toString('base64')
     const homebasePreview=await h.cmd('import.homebase.preview',{fileData:homebaseFile})
     const homebaseImport=await h.cmd('import.homebase.apply',{fileData:homebaseFile,fingerprint:homebasePreview.fingerprint})
@@ -393,10 +431,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.ok(restoredReview.holds.some(hold=>hold.id===separateHold.id))
     assert.deepEqual(back.auditpackets,original.auditpackets)
     assert.deepEqual((await h.send('/api/lanyard/audit-packets/'+retainedAudit.id,undefined,owner)).value,retainedAudit)
-    for(const packet of quarterPackets){
-      assert.deepEqual((await h.send('/api/lanyard/audit-packets/'+packet.id,undefined,owner)).value,packet,'complete quarter payload and authorization survive supported archive restore')
-      assert.equal((await h.send('/api/lanyard/audit-packets/'+packet.id+'.csv',undefined,owner)).text,packet.csv)
-    }
     assert.deepEqual(back.logbook,original.logbook)
     assert.deepEqual(back.clockrules,original.clockrules)
     const restoredLog=await h.send(logExportPath,undefined,owner)
