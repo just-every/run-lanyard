@@ -7,6 +7,8 @@ import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, de
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 import { createBusinessSettings } from './modules/business-settings/index.ts'
+import { payrollPasskeys } from './payroll-passkey.server'
+import { need } from './lanyard/domain/model'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
@@ -56,6 +58,20 @@ export function businessSettings(env: Bindings) {
 }
 export function operatorAuth(env: Bindings) {
  return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), businessSettings: businessSettings(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+}
+
+export async function nativePayrollPasskeys(request: Request, env: Bindings, actorId: string, staffId: string, enrolling = false) {
+ const auth = operatorAuth(env)
+ const session = enrolling
+  ? await auth.requireStepUp(request, 'credentials:mint').catch((error: unknown) => {
+    if ((error as { code?: string })?.code !== 'step_up_required') throw error
+    return null
+   })
+  : await auth.getSession(request)
+ need(session?.operator.id === actorId, enrolling
+  ? 'Sign out and sign in again before registering a payroll passkey.'
+  : 'Sign in to verify this payroll batch.', 403)
+ return payrollPasskeys(env.DB, env.AUTH_ORIGIN, session, staffId, branding.name)
 }
 
 async function handleAuthResponse(request: Request, original: Bindings): Promise<Response | null> {

@@ -10,7 +10,7 @@ import { unstable_splitSqlQuery } from 'wrangler'
 
 let defaultBundle
 async function buildWorker(brandName) {
-  return build({ entryPoints: ['tests/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], external: ['node:*'], target: 'es2023', plugins: brandName === undefined ? [] : [{
+  return build({ entryPoints: ['tests/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], conditions: ['workerd', 'worker', 'browser'], external: ['node:*'], target: 'es2023', plugins: brandName === undefined ? [] : [{
     name: 'setup-brand',
     setup(plugin) {
       plugin.onLoad({ filter: /\/src\/branding\.json$/ }, async ({path}) => {
@@ -24,7 +24,7 @@ async function buildWorker(brandName) {
 export async function harness(options = {}) {
   const bundle = options.brandName === undefined ? (defaultBundle ??= await buildWorker()) : await buildWorker(options.brandName)
   const socket = createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r)); const port = socket.address().port; await new Promise(r => socket.close(r))
-  const dir = options.root ? join(options.root, '.wrangler/state/v3') : await mkdtemp(join(tmpdir(), 'lanyard-test-')), origin = `${options.secure ? "https" : "http"}://127.0.0.1:${port}`, setup = randomBytes(32).toString('hex')
+  const dir = options.root ? join(options.root, '.wrangler/state/v3') : await mkdtemp(join(tmpdir(), 'lanyard-test-')), origin = `${options.secure ? "https" : "http"}://${options.hostname ?? '127.0.0.1'}:${port}`, setup = randomBytes(32).toString('hex')
   const auth = { AUTH_LOCAL: 'true', OWNER_EMAIL: 'owner@venue.example', SESSION_SECRET: randomBytes(32).toString('hex'), SETUP_TOKEN: setup, MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'synthetic-test-network-edge', MAIL_FROM: 'auth@venue.example', ...options.auth, AUTH_ORIGIN: origin }
   const mailbox = []
   // Fake only the paid mail provider; native invitation and session routes stay real.
@@ -46,8 +46,9 @@ export async function harness(options = {}) {
   try {
     let db = await mf.getD1Database('DB')
     if (!options.root) for (const file of (await readdir('migrations/core')).filter(f => f.endsWith('.sql')).sort()) await db.batch(unstable_splitSqlQuery(await readFile('migrations/core/' + file, 'utf8')).map(sql => db.prepare(sql)))
+    const dispatch = options.hostname ? fetch : mf.dispatchFetch
     const send = async (path, body, cookie = '', headers = {}) => {
-      const response = await mf.dispatchFetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: { host: new URL(origin).host, origin, 'content-type': 'application/json', cookie, ...(options.now?{'x-test-now':String(Date.parse(options.now))}:{}), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual' })
+      const response = await dispatch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: { host: new URL(origin).host, origin, 'content-type': 'application/json', cookie, ...(options.now?{'x-test-now':String(Date.parse(options.now))}:{}), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual' })
       const text = await response.text(); let value
       try { value = JSON.parse(text) } catch { value = text }
       return { status: response.status, value, text, headers: response.headers, cookie: response.headers.get('set-cookie')?.split(';')[0] }
@@ -56,14 +57,14 @@ export async function harness(options = {}) {
     if (bootstrap) assert.equal(bootstrap.status, 303, bootstrap.text)
     const owner = options.owner ?? bootstrap?.cookie
     const finishSetup = async () => {
-      const response = await mf.dispatchFetch(origin + '/setup', { method: 'POST', headers: { origin, cookie: owner, 'content-type': 'application/x-www-form-urlencoded', ...(options.now ? { 'x-test-now': String(Date.parse(options.now)) } : {}) }, body: 'confirm=yes', redirect: 'manual' })
+      const response = await dispatch(origin + '/setup', { method: 'POST', headers: { origin, cookie: owner, 'content-type': 'application/x-www-form-urlencoded', ...(options.now ? { 'x-test-now': String(Date.parse(options.now)) } : {}) }, body: 'confirm=yes', redirect: 'manual' })
       assert.equal(response.status, 303, await response.text())
       assert.equal(response.headers.get('location'), '/app')
     }
     if (bootstrap && !auth.RER_OWNER_CLAIM_PUBLIC_KEYS) {
       // The fixture owner explicitly chooses autonomous preparation. Native
       // human approval requirements remain in the application services.
-      const policy = await mf.dispatchFetch(origin + '/agents/api/policy', {method:'PUT', headers:{origin,cookie:owner,'content-type':'application/json',...(options.now?{'x-test-now':String(Date.parse(options.now))}:{})}, body:JSON.stringify({document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'preparation',class:'*',do:'autonomous'}],spend:{none:true}}})})
+      const policy = await dispatch(origin + '/agents/api/policy', {method:'PUT', headers:{origin,cookie:owner,'content-type':'application/json',...(options.now?{'x-test-now':String(Date.parse(options.now))}:{})}, body:JSON.stringify({document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'preparation',class:'*',do:'autonomous'}],spend:{none:true}}})})
       assert.equal(policy.status,200,await policy.text())
     }
     const cmd = async (name, input, cookie = owner, status = 200, headers = {}) => {

@@ -1,4 +1,4 @@
-import {type Context,keys,text,need,fail} from './model'
+import {type Context,type State,keys,text,need,fail,put} from './model'
 
 export function timezone(value:unknown):string {
  const name=text(value,'timezone',80)
@@ -26,7 +26,14 @@ export function instantAt(day:string,time:string,tz:string) {
  for(let i=0;i<3;i++){const w=wall(guess,tz);guess+=target-Date.parse(`${w.date}T${w.time}:00Z`)}
  return new Date(guess).toISOString()
 }
+export const payrollPasskeyRequired = (s: State) => s.payrollsecurity[0]?.required === true
+
 export function settings(c:Context,name:string,p:Record<string,any>) {
+ if(name==='settings.payrollPasskey') {
+  need(c.a.role==='owner','Owner required',403)
+  keys(p,['required']);need(typeof p.required==='boolean','Choose whether payroll passkeys are required')
+  return put(c,'payrollsecurity',{required:p.required},c.s.payrollsecurity[0])
+ }
  if(name!=='settings.save')return undefined
  need(c.a.role==='owner','Owner required',403);keys(p,['timezone'])
  const next=timezone(p.timezone)

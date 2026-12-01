@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "e2a182e5b0cc5c54a8e6cb08aef701fc082b729f24ee76f02ff2ac0f2613fc95",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "53e20a219dd55fc4e54286e4835a906e941bac23ad0418840fdac543e531c16e",
       "executable": false
     },
     "DEMO.md": {
@@ -434,7 +434,7 @@
       "executable": false
     },
     "docs/PAYROLL.md": {
-      "sha256": "2124594f6c6d70a74da6c5e0444cb183b193186d4b91089997bc7bd2ec6fadd8",
+      "sha256": "be9281dfbfc0e7f59eba6ce7a2e9e52ed1d6bed3317c8fa36b2ce7d58c2dd704",
       "executable": false
     },
     "docs/PRIVACY.md": {
@@ -482,7 +482,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e61d75da5bbcdf439765f3ab6ccf89f9b043232a2244edf8ff133e534e36a7fc",
+      "sha256": "e7a2b96176fa96058a227a003280f146f0153d826468c78730bd9e98498a5ca2",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -633,6 +633,10 @@
       "sha256": "fb9e276013234f2f3afbd10dc654e93edc361b2165fd4cb2c0273ce44ab70a7a",
       "executable": false
     },
+    "migrations/core/0038_lanyard_payroll_passkeys.sql": {
+      "sha256": "64aafd482cd198947fe09470941dde1638e48f6bcfe380ba61455f6cbecdfc6d",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -646,7 +650,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "cba856ebe426ce5ec9a26671e00631c6ec98df0e99caa4a15899656f8e56bb34",
+      "sha256": "d617ff6be9c4e28d0bd2d8e60178fb45b88cef2d69ed51dd562552539d627d8e",
       "executable": false
     },
     "packaging.json": {
@@ -654,7 +658,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "ba15eb605273595b2041c4b5a76a41a44b3284a76fe185ff9bc7ae689ae398aa",
+      "sha256": "1458519a3e32cd0643925c6fe1ad0ce8849293a55bc4424d6df75a86d2b78321",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -803,6 +807,10 @@
     },
     "public/mobile-workflows.js": {
       "sha256": "1678390b0e0909862a8930edeb088992793363b5d5d76c6fe9acfaa08e895255",
+      "executable": false
+    },
+    "public/payroll-passkey.js": {
+      "sha256": "9dded74b67a61232948b3fc439d9758b54b0f28c9834e48bff723b033a1f82e0",
       "executable": false
     },
     "public/punch-location.js": {
@@ -1210,7 +1218,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "fd8d891778a87138821b29be2ea74829bc07410cc7ed80c68625e3d915c46f39",
+      "sha256": "a7fa7940281c5bc463c64ecfc8126387f61e66e17f0eb88dee5499b720170bc9",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1402,7 +1410,7 @@
       "executable": false
     },
     "src/lanyard/archive-policy.mjs": {
-      "sha256": "89d07cb27bc9801c917266b7eaf7b4ff921a0622e47974e24064929dc6aefcf5",
+      "sha256": "97c6e9b429c44b86780a9ba4369a2df6f916b2602d645cc454e99e17869e8ab9",
       "executable": false
     },
     "src/lanyard/calendar-events.ts": {
@@ -1438,7 +1446,7 @@
       "executable": false
     },
     "src/lanyard/domain/access.ts": {
-      "sha256": "d2e9bbbb2fe80f935544df4bee3e46d576bec88f93efdf2a408132955aaaf712",
+      "sha256": "eda79be1aab5376f7b4ff05f6c42e1d648fe7ebc0218a49a1cd283872b54062b",
       "executable": false
     },
     "src/lanyard/domain/activity.ts": {
@@ -1614,7 +1622,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "72ec3427fd188cff4c613af02185e1025c81b21ff6ecc55327d82fafc5567e4f",
+      "sha256": "0b494b941889ef2b2efb50f49583a86cf783357193aa5c8f30cdb50947b6436c",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -1682,7 +1690,7 @@
       "executable": false
     },
     "src/lanyard/domain/model.ts": {
-      "sha256": "0d156f5770f44e119513708b9a341f235eeadb84160105172418579644335935",
+      "sha256": "9beb410bc1b6cb553fc65c9f6d23455067c4b2b6ad6a453c8a8cb2fa70e3e9bf",
       "executable": false
     },
     "src/lanyard/domain/notice-subjects.ts": {
@@ -1738,7 +1746,7 @@
       "executable": false
     },
     "src/lanyard/domain/payroll.ts": {
-      "sha256": "d979fea0a262f53b8f1273bea287af95f99de714899927a68eb39b7f30df481b",
+      "sha256": "9b780aadb77dc7da5f517083e9996306d3abe55ecc2671ede2a23ff3a3f36e72",
       "executable": false
     },
     "src/lanyard/domain/payschedules.ts": {
@@ -1898,7 +1906,7 @@
       "executable": false
     },
     "src/lanyard/domain/settings.ts": {
-      "sha256": "c329401d93f52dd24614e67d2d726a71d6d262367db4eb459e48ed5f576696c5",
+      "sha256": "67ea481e3cadfda92791dc920a30812a325347836d3281d5e3ac69c5104bcd56",
       "executable": false
     },
     "src/lanyard/domain/shiftwork.ts": {
@@ -1982,7 +1990,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "051728715ad559aa55cb854cff54961dc321fe5631d1e25dacb19d46174e888a",
+      "sha256": "9fc788b5e475c6299131a1af5199a722b7d215db77e4310b328b5a68ad9dee8d",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -2050,7 +2058,7 @@
       "executable": false
     },
     "src/lanyard/ui/access.ts": {
-      "sha256": "b4354018a2c31f6a079746820f887d68375b9ff8ca620929f85f8125297210f5",
+      "sha256": "6f179f57fc5b013c45fbb2104f9a3d10356855ee6e706256b55ad336eb50da81",
       "executable": false
     },
     "src/lanyard/ui/admin.ts": {
@@ -2182,7 +2190,7 @@
       "executable": false
     },
     "src/lanyard/ui/index.ts": {
-      "sha256": "ae059c0835767d7ff95a8a8023a54c442b6e7bf0835522510b024d9a9868b032",
+      "sha256": "c0c690ab220e499a0d6b4fd948ff4a605a04461622cdbc3dd8b7d4f2158947fe",
       "executable": false
     },
     "src/lanyard/ui/intervals.ts": {
@@ -2257,8 +2265,12 @@
       "sha256": "acc660b717968829d01e973636244a5bed683170ebfb0cfb580b02cf78c6c4d6",
       "executable": false
     },
+    "src/lanyard/ui/payroll-passkey.ts": {
+      "sha256": "c6204e377d1fe50c4e237063ef0c24c46119511c261c5bfe01914d2e68071425",
+      "executable": false
+    },
     "src/lanyard/ui/payroll.ts": {
-      "sha256": "b6d4d29b65b0a36e4803abd954b149bf07d822bce65dbff8b8b8c735d60b468c",
+      "sha256": "dba78542778ac62fd0f45873f928929f516f263b72196017a8a1b19eef549fe4",
       "executable": false
     },
     "src/lanyard/ui/payschedules.ts": {
@@ -4629,6 +4641,10 @@
       "sha256": "a1cc5094a30415c60f739b67ad2eda40750e8d963d199fad45bdd562f7d0248b",
       "executable": false
     },
+    "src/payroll-passkey.server.ts": {
+      "sha256": "b543d143c40c9e150d38e8592094bf9b7e19614becdae385ade43ed03720b0f5",
+      "executable": false
+    },
     "src/router.tsx": {
       "sha256": "8e28d274af3e0490efcc0de2537d6808583814cc1f18298f2d9516f30cdc1af4",
       "executable": false
@@ -4874,7 +4890,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "f62c8f148cc1490a3d62e24bc0cd222d2bd62bead3b1ed096c3999cb4f7505ec",
+      "sha256": "bf10cdb0d0b0a1244ed6df18b8c6a279309858a63e24c47117dc18bec4e11452",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4914,7 +4930,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "0bc16b9e6f9531f27b6925443d8d32a8930df29f63abd8116c51514ac0e14a8f",
+      "sha256": "106851640540dccd9474857a49e410925faf6ef124fb14af252069dafe79d2ea",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -4967,6 +4983,10 @@
     },
     "tests/payiif-journey.mjs": {
       "sha256": "657931d93566a77c8f031871d9689d5850eb100c4721cf31af2cf6d816c9cf64",
+      "executable": false
+    },
+    "tests/payroll-passkey-journey.mjs": {
+      "sha256": "ae209d4e6955a06785e1878da6646d27efc4a58c22afa4ece197a7d23345aa15",
       "executable": false
     },
     "tests/payschedules-journey.mjs": {

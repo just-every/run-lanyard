@@ -4,6 +4,11 @@ import { readFile } from 'node:fs/promises'
 import { run, harness } from './harness.mjs'
 import {acaPeople,acaYear,acaTrending,pin as acaPin} from './aca-fixture.mjs'
 
+test('ACCESS-002: owner-required passkeys verify the exact payroll export in the active session',async()=>{
+ const {payrollPasskeyJourney}=await import('./payroll-passkey-journey.mjs')
+ await payrollPasskeyJourney()
+})
+
 test('ACA-001: a year of approved service for three variable-hour people, monthly and look-back status, paid leave, scoped projections and a traced filer export',()=>run(async h=>{
  const people=await acaPeople(h),{alex,ben,cy,priya,omar}=people,{year,plan,days,entries,overnight}=await acaYear(h,people)
  const read=async(cookie=h.owner,id=plan.id,query='')=>{const r=await h.send(`/api/lanyard/aca/${id}${query}`,undefined,cookie);assert.equal(r.status,200,r.text);return r.value}

@@ -102,7 +102,7 @@ function sitesFor(s:State,name:string,p:Record<string,any>):string[]{
  const row=s.timesheets.find(x=>x.id===p.id)??s.leave.find(x=>x.id===p.id)??s.patterns.find(x=>x.id===p.id)??{staffId:p.staffId};return [...new Set([siteOf(s,row),...(p.site?[String(p.site)]:[]),...(p.corrects?[siteOf(s,s.timesheets.find(t=>t.id===p.corrects)??{})]:[])])]
 }
 /** Native managers review their home cafe; delegates enter only doors their current grants allow. */
-export function authorizeCommand(c:Context,name:string,p:Record<string,any>){
+export function authorizeCommand(c:Pick<Context,'a'|'s'>,name:string,p:Record<string,any>){
  if(c.a.role==='manager'&&!restricted(c.s,c.a)&&['time.prepare','time.approve','time.edit','time.return','time.resolve','leave.decide','pattern.decide'].includes(name)){
   const sites=sitesFor(c.s,name,p),home=c.s.staff.find(person=>person.id===c.a.staffId)?.site??''
   need(sites.length&&sites.every(site=>site===home),'Only a manager of this cafe can review this record',403)

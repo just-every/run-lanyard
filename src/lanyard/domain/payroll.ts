@@ -7,7 +7,8 @@ import {sickLines} from './sick'
 import {differentialLines} from './differentials'
 // Willow payroll's reviewed file + immutable SHA + unique source claims.
 // Each correction exports only the signed difference from prior claimed time.
-import {type Context,type Row,keys,text,need,prepare,manager,staff,get,exact,put,sha,canonical} from './model'
+import {type Context,type Row,type State,keys,text,need,prepare,manager,staff,get,exact,put,sha,canonical} from './model'
+import {payrollPasskeyRequired} from './settings'
 import {premiumLines,arrivalLines} from './premiums'
 import {holidayLines,nonWorkLines} from './holiday-pay'
 import {priced} from './workforce'
@@ -34,6 +35,13 @@ function breakPremiumLines(c:Context,t:Row,base:Record<string,any>) {
  const codes=['meal premium','rest premium']
  return codes.map(code=>({...base,payCode:code,minutes:(t.premiums??[]).filter((p:any)=>p.code===code).reduce((n:number,p:any)=>n+p.minutes,0)-exportedPremium(c,t.rootId,code)})).filter(l=>l.minutes!==0)
 }
+export function payrollExportDraft(s:State,p:Record<string,unknown>) {
+ keys(p,['id','revision'])
+ const batch=get(s,'batches',p.id)
+ exact(batch,p);need(batch.status==='draft','Batch already exported',409)
+ return batch
+}
+
 export async function payroll(c:Context,name:string,p:Record<string,any>) {
  const inputResult=payrollInputCommand(c,name,p);if(inputResult!==undefined)return inputResult
  const templateResult=templateCommand(c,name,p);if(templateResult!==undefined)return templateResult
@@ -58,8 +66,12 @@ export async function payroll(c:Context,name:string,p:Record<string,any>) {
   return {...r,approvalRequired:'payroll.export',approval:{id:r.id,revision:r.revision}}
  }
  if(name==='payroll.export') {
-  manager(c.a);keys(p,['id','revision']);const b=get(c.s,'batches',p.id);exact(b,p);need(b.status==='draft','Batch already exported',409)
+  manager(c.a);const b=payrollExportDraft(c.s,p)
   need(c.a.role==='owner'||!b.lines.some((l:any)=>l.sickLine),'Only the owner exports private paid-leave payroll',403)
+  if(c.a.role!=='owner'&&payrollPasskeyRequired(c.s)) {
+   need(c.verifyPayrollPasskey,'Verify this payroll batch with your registered passkey before exporting.',403)
+   await c.verifyPayrollPasskey(b.id,b.revision)
+  }
   const checked=new Set<string>(),adjustments=await overtimeInputs(c)
   for(const line of b.lines) {
    if(line.payInputId){need(c.a.role==='owner'&&payrollInputLines(c).some(l=>canonical(l)===canonical(line)),'Employer-approved payroll input changed; prepare again',409);continue}

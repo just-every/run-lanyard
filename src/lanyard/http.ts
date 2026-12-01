@@ -14,12 +14,15 @@ import {aiSource} from './domain/ai-schedules'
 import {type AiConfiguration} from './domain/ai-provider'
 import {policyForm} from './policy-form'
 import {sickCsv,sickReports} from './domain/sick'
-import {localDate} from './domain/settings'
+import {localDate,payrollPasskeyRequired} from './domain/settings'
+import {accessView,authorizeCommand,restricted} from './domain/access'
+import {keys,manager,need} from './domain/model'
+import {payrollExportDraft} from './domain/payroll'
 import {kioskResponse,kioskAdmin,kioskPin,revokedKioskSessions} from './kiosk'
 import {chatRead,chatFile,chatMembershipAudit} from './domain/chat'
 import {load} from './domain/storage'
 import {customAccessRead} from './domain'
-import { runtimeBindings, type Bindings } from '../auth.server'
+import { nativePayrollPasskeys, runtimeBindings, type Bindings } from '../auth.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
 import { importCommand } from './movein'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
@@ -51,7 +54,31 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  const payrollPasskeyRegistered=who.staffId&&who.role!=='owner'&&(snap as any).settings.payrollPasskeyRequired
+    ? await (await nativePayrollPasskeys(request,env,who.id,who.staffId)).registered() : undefined
+  return { ...snap, payrollPasskeyRegistered, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+}
+
+async function passkeyCommand(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
+  const s=await load(env.DB)
+  need(who.staffId&&who.role!=='owner'&&payrollPasskeyRequired(s),'Payroll passkeys are unavailable for this account.',403)
+  if(name==='payroll.passkey.export-options') {
+    const context={a:who,s}
+    authorizeCommand(context,'payroll.export',input)
+    manager(context.a)
+    const batch=payrollExportDraft(s,input)
+    need(!batch.lines.some((line: any)=>line.sickLine),'Only the owner exports private paid-leave payroll',403)
+    return (await nativePayrollPasskeys(request,env,who.id,who.staffId)).exportOptions(batch.id,batch.revision)
+  }
+  const held=accessView(s,who).heldPermissions
+  need(who.role==='manager'&&!restricted(s,who)||held.includes('payroll.export')&&held.includes('wages.view'),'Payroll export permission required',403)
+  const auth=await nativePayrollPasskeys(request,env,who.id,who.staffId,true)
+  if(name==='payroll.passkey.register-options') {
+    keys(input,[])
+    return auth.registrationOptions()
+  }
+  keys(input,['credential'])
+  return auth.register(input.credential)
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
@@ -62,6 +89,15 @@ async function execute(request: Request, env: Bindings, who: Actor, name: string
   if (name.startsWith('agent.') || name === 'staff.invite') return credentialCommand(request, env, who, name, input)
   if (name.startsWith('import.')) return importCommand(env.DB, who, name, input)
   if (name.startsWith('clockbrowser.')) return clockBrowserCommand(env, who, name, input)
+  if (['payroll.passkey.register-options','payroll.passkey.register','payroll.passkey.export-options'].includes(name)) return passkeyCommand(request,env,who,name,input)
+  if (name==='payroll.export') {
+    const {passkey,...review}=input
+    return command(env.DB,who,name,review,env.SESSION_SECRET,undefined,env.FILES,undefined,undefined,undefined,async (id,revision)=>{
+      need(who.staffId,'Payroll export permission required',403)
+      const auth=await nativePayrollPasskeys(request,env,who.id,who.staffId)
+      await auth.verifyExport(id,revision,passkey)
+    })
+  }
   // CLOCK-007: a punch carries its network identity (edge client IP and enrolled-browser cookie).
   return command(env.DB, who, name, input, env.SESSION_SECRET, ['clock.in','clock.out','clock.breakStart','clock.breakEnd'].includes(name) ? await networkOf(request, env) : undefined, env.FILES,undefined,env as Bindings&AiConfiguration)
 }
@@ -302,6 +338,10 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       if (path === '/api/lanyard/schedule/review') return json(await previewSchedule(env.DB, who, await inputBody(request)))
       if (path === '/app/action') {
         const input = await inputBody(request), name = url.searchParams.get('name') ?? ''
+        if (name==='settings.payrollPasskey'&&typeof input.required==='string'&&['true','false'].includes(input.required)) input.required=input.required==='true'
+        if (name==='payroll.export'&&typeof input.passkey==='string'&&input.passkey) {
+          try { input.passkey=JSON.parse(input.passkey) } catch { fail('Invalid payroll passkey response') }
+        }
         if (['policy.worker.preview','policy.worker.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') workerInput = input
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
@@ -349,9 +389,11 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         }catch{/* A refused current read keeps the original error without forecast data. */}
       }
       const errorView:any=await state(request,env,who,back.startsWith('/app/chat'))
-      if(url.searchParams.get('name')?.startsWith('calendar.')&&who.staffId)errorView.calendar=await calendarStatus(env,who)
+      const name=url.searchParams.get('name')??''
+      if(name.startsWith('calendar.')&&who.staffId)errorView.calendar=await calendarStatus(env,who)
+      if(name==='payroll.export'&&new URL(back,url.origin).pathname==='/app/access') errorView.access=await customAccessRead(env.DB,who)
       const page=await renderApp(errorView, back, { error: message, ...((demandResult||policyInput||workerInput)?{result:demandResult??{policyInput,workerInput}}:{}) })
-      return url.searchParams.get('name')?.startsWith('report.')?new Response(page.body,{status,headers:page.headers}):page
+      return name.startsWith('report.')||name==='payroll.export'?new Response(page.body,{status,headers:page.headers}):page
     }
     if (pages.has(path) && status === 401) return new Response(null, { status: 303, headers: { ...headers, location: '/signin?returnTo=' + encodeURIComponent(path) } })
     return json({ code: status === 401 ? 'unauthenticated' : status === 403 ? 'native_authority_required' : status === 404 ? 'resource_unavailable' : status === 409 ? 'native_conflict' : status < 500 ? 'invalid_arguments' : 'native_unavailable', error: message }, status)
