@@ -67,7 +67,7 @@ export function grid(s:any,w:Week,now:number,back:string,q:URLSearchParams) {
   parts.push(html(s)`<div class="wk-row band" role="row"><div class="wk-cell" role="cell"><strong>${h(g.name)}</strong>${g.rate!==null&&manager(s)?html(s)`<span class="rate">${h(money(g.rate))}/hr</span>`:''}</div></div>`)
   for(const r of g.rows) {
    // The first uncovered call-out a manager can decide opens its shortlist in place.
-   const open=!shown&&manager(s)&&q.get('cover')!=='wait'?r.cells.flat().find(x=>x.callout&&(!x.callout.coveredBy||coverageFor(s,x)?.status==='reopened')&&x.end>new Date(now).toISOString()&&!x.ghost):undefined
+   const open=!shown&&manager(s)&&q.get('cover')!=='wait'?r.cells.flat().find(x=>!x.ghost&&x.end>new Date(now).toISOString()&&coverageFor(s,x)?.actionable):undefined
    if(open)shown=true
    parts.push(personRow(s,w,r,now,back,open?{shift:open,html:coverPopover(s,w,open,back,link(w,{cover:'wait'}))}:undefined))
   }

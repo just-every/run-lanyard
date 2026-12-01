@@ -25,7 +25,7 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
   const shift = (await h.state()).shifts.find(x => x.rosterId === draft.id && x.status === 'published')
   const input = { calloutShiftId: shift.id, policyId: policy.id, purpose: 'illness' }
   await h.cmd('sick.request', input, alex.cookie, 404)
-  const { offers } = await h.cmd('shift.callout', pin(shift), alex.cookie)
+  await h.cmd('shift.callout', pin(shift), alex.cookie)
   await h.cmd('sick.request', input, ben.cookie, 404)
   await h.cmd('sick.request', { ...input, minutes: 480 }, alex.cookie, 400)
   const anotherCafe = await h.cmd('sickpolicy.save', { site: 'Mission', from: '2025-01-01', preset: 'CA', code: 'MISSION-SICK' })
@@ -72,7 +72,9 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
   const decision = { ...pin(use), decision: 'approved', reference: 'Reviewed call-out paid leave' }
   await h.cmd('sick.decide', decision, morgan.cookie, 403)
 
-  const accepted = await h.cmd('cover.respond', { ...pin(offers.find(o => o.staffId === ben.id)), decision: 'accepted' }, ben.cookie)
+  const firstOffer = (await h.state(ben.cookie)).offers.find(o => o.shiftId === shift.id)
+  assert.ok(firstOffer)
+  const accepted = await h.cmd('cover.respond', { ...pin(firstOffer), decision: 'accepted' }, ben.cookie)
   const assigned = await h.cmd('cover.approve', pin(accepted), morgan.cookie)
   assert.equal(assigned.staffId, ben.id)
   assert.equal((await h.state()).sickuses[0].status, 'pending', 'cover approval leaves the request pending')
@@ -116,12 +118,13 @@ test('COVERAGE-001: a private call-out request deducts 7.5 hours and joins the r
   assert.match(nightRequest.error, /one venue date/)
   assert.ok(!(await h.state(alex.cookie)).sickCallouts.some(x => x.shiftId === nightShift.id))
   const nextShift = shifts.find(x => x.start === nextStart)
-  const waiting = await h.cmd('shift.callout', pin(nextShift), alex.cookie)
+  await h.cmd('shift.callout', pin(nextShift), alex.cookie)
   const nextUse = await h.cmd('sick.request', { ...input, calloutShiftId: nextShift.id }, alex.cookie)
   const nextApproved = await h.cmd('sick.decide', { ...pin(nextUse), decision: 'approved', reference: 'Reviewed second call-out' })
   const uncovered = await h.state()
   assert.equal(uncovered.shifts.find(x => x.id === nextShift.id).staffId, alex.id, 'leave approval leaves the coverage assignment alone')
-  const offer = waiting.offers.find(o => o.staffId === ben.id)
+  const offer = (await h.state(ben.cookie)).offers.find(o => o.shiftId === nextShift.id)
+  assert.ok(offer)
   const acceptedAfterLeave = await h.cmd('cover.respond', { ...pin(offer), decision: 'accepted' }, ben.cookie)
   const coveredAfterLeave = await h.cmd('cover.approve', pin(acceptedAfterLeave), morgan.cookie)
   assert.equal(coveredAfterLeave.staffId, ben.id, 'the original offer stays valid after leave approval')
@@ -160,10 +163,17 @@ test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals 
     return response.value.rows
   }
   const future = await publish([0, 1].map(day => ({ staffId: ana.id, start: iso(nextMonday + day * 86400000), end: iso(nextMonday + day * 86400000 + 3 * 3600000), breakMinutes: 0 })))
-  const called = await h.cmd('shift.callout', { ...pin(future[0]), note: 'Cannot make this shift' }, ana.cookie)
+  const callout = { ...pin(future[0]), note: 'Cannot make this shift' }
+  const receipt = await h.cmd('shift.callout', callout, ana.cookie)
+  assert.deepEqual(receipt.offers, [])
+  assert.deepEqual(receipt.shift.callout, { staffId: ana.id, note: callout.note, at: receipt.shift.callout.at, covered: false })
+  const called = {
+    shift: (await h.state(priya.cookie)).shifts.find(x => x.id === receipt.shift.id),
+    offers: (await read()).find(c => c.shiftId === receipt.shift.id).offers,
+  }
   assert.ok(Date.parse(called.shift.start) > Date.now(), 'absence was reported before the shift')
   assert.deepEqual(called.shift.callout.qualified.map(f => f.staffId), [zoe.id, ben.id])
-  assert.deepEqual(called.offers.map(o => o.staffId), [zoe.id, ben.id])
+  assert.deepEqual(called.offers.map(o => o.staffId).sort(), [zoe.id, ben.id].sort())
   assert.ok(called.shift.callout.leftOut.some(f => f.staffId === cy.id && f.reason === 'unavailable'))
   assert.ok(called.offers.every(o => o.shiftRevision === called.shift.revision && o.expiresAt === called.shift.end))
   const offered = called.offers.find(o => o.staffId === zoe.id)
@@ -180,14 +190,25 @@ test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals 
   assert.ok(expired.offers.every(o => o.status === 'expired'), 'both unanswered and accepted but unapproved offers expire')
   await read(undefined, ana.cookie, 403)
   assert.deepEqual(await read(undefined, omar.cookie), [])
+  const foreign = await h.state(omar.cookie)
+  assert.ok(foreign.offers.every(o => o.shiftId !== called.shift.id))
+  for (const shift of foreign.shifts.filter(x => x.id === called.shift.id)) {
+    for (const field of ['note', 'qualified', 'leftOut']) assert.equal(shift.callout[field], undefined)
+  }
+  const foreignSchedule = await h.send(`/app/schedule?week=${weekOf(nextMonday)}&site=Ocean%20Beach`, undefined, omar.cookie)
+  assert.doesNotMatch(foreignSchedule.text, /Replacement offers|Cannot make this shift/)
   assert.deepEqual(await read(undefined, priya.cookie, 200, 'Mission'), [])
   assert.ok((await read(undefined, h.owner, 200, 'Ocean Beach')).some(c => c.shiftId === called.shift.id))
 
-  const second = await h.cmd('shift.callout', { ...pin(future[1]) }, ana.cookie)
-  const secondYes = await h.cmd('cover.respond', { ...pin(second.offers.find(o => o.staffId === zoe.id)), decision: 'accepted' }, zoe.cookie)
+  const second = await h.cmd('shift.callout', pin(future[1]), priya.cookie)
+  assert.deepEqual(second.offers.map(o => o.staffId), [zoe.id, ben.id])
+  const secondOffer = second.offers[0]
+  const secondYes = await h.cmd('cover.respond', { ...pin(secondOffer), decision: 'accepted' }, zoe.cookie)
   await h.cmd('cover.approve', pin(secondYes), omar.cookie, 403)
   const assigned = await h.cmd('cover.approve', pin(secondYes), priya.cookie)
   assert.equal(assigned.staffId, zoe.id)
+  const confirmation = await h.cmd('shift.confirm', pin(assigned), zoe.cookie)
+  assert.deepEqual(confirmation.callout, { at: second.shift.callout.at, covered: true })
   assert.equal((await read()).find(c => c.shiftId === assigned.id).status, 'assigned')
 
   // An already-running service exercises the actual configured no-show point;
@@ -196,7 +217,8 @@ test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals 
   const [running] = await publish([{ staffId: ana.id, start: iso(start), end: iso(start + 4 * 3600000), breakMinutes: 0 }])
   await h.cmd('attendrule.save', { site: 'Ocean Beach', graceMinutes: 1, noShowMinutes: 5 })
   const absence = await h.cmd('shift.callout', { ...pin(running) }, ana.cookie)
-  const firstYes = await h.cmd('cover.respond', { ...pin(absence.offers.find(o => o.staffId === zoe.id)), decision: 'accepted' }, zoe.cookie)
+  const firstOffer = (await h.state(zoe.cookie)).offers.find(o => o.shiftId === absence.shift.id)
+  const firstYes = await h.cmd('cover.respond', { ...pin(firstOffer), decision: 'accepted' }, zoe.cookie)
   const firstAssignment = await h.cmd('cover.approve', pin(firstYes), priya.cookie)
   const reopened = (await read()).find(c => c.shiftId === running.id)
   assert.deepEqual([reopened.status, reopened.actionable, reopened.staffId, reopened.clock], ['reopened', true, zoe.id, null])
@@ -235,14 +257,123 @@ test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals 
 
   // This short real shift ends while the test waits. Command time stays native,
   // so expiry refusal exercises the same production door as an employee would.
+  await h.cmd('availability.save', { staffId: cy.id, start: iso(now - 3600000), end: iso(now + 86400000) })
   const expiryNow = Date.now(), end = iso(expiryNow + 5000)
   const [short] = await publish([{ staffId: ana.id, start: iso(expiryNow - 55000), end, breakMinutes: 0 }])
-  const expiring = await h.cmd('shift.callout', pin(short), ana.cookie)
+  const expiring = await h.cmd('shift.callout', pin(short), priya.cookie)
   const acceptedBeforeEnd = await h.cmd('cover.respond', { ...pin(expiring.offers.find(o => o.staffId === zoe.id)), decision: 'accepted' }, zoe.cookie)
   await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(end) - Date.now() + 25)))
-  await h.cmd('cover.respond', { ...pin(expiring.offers.find(o => o.staffId === ben.id)), decision: 'accepted' }, ben.cookie, 409)
+  await h.cmd('cover.respond', { ...pin(expiring.offers.find(o => o.staffId === cy.id)), decision: 'accepted' }, cy.cookie, 409)
   await h.cmd('cover.approve', pin(acceptedBeforeEnd), priya.cookie, 409)
   const ended = (await read()).find(c => c.shiftId === short.id)
   assert.deepEqual([ended.status, ended.actionable, ended.clock], ['expired', false, null])
   assert.ok(ended.offers.every(o => o.status === 'expired'))
 }))
+
+test('COVER-003: work recorded at another cafe excludes candidates and invalidates an accepted offer before approval', () => run(async h => {
+  const week = '2026-12-07', east = 'Ocean Beach', west = 'North Park'
+  const caller = await h.person('Caller'), andrea = await h.person('Andrea'), zoe = await h.person('Zoe')
+  const ben = await h.person('Ben'), kai = await h.person('Kai'), mia = await h.person('Mia'), ren = await h.person('Ren')
+  const priya = await h.person('Priya', 'manager')
+  const at = (day, time) => `2026-12-${String(day).padStart(2, '0')}T${time}:00.000Z`
+  await h.cmd('settings.save', { timezone: 'UTC' })
+  for (const p of [caller, andrea, zoe, ben, kai, mia, ren, priya]) {
+    await h.cmd('staff.save', { ...pin(p), name: p.name, email: p.email, payrollId: p.payrollId, role: p.role, active: true,
+      position: p === priya ? 'Manager' : 'Barista', site: p === ren ? west : east, hourlyRate: '20.00' })
+    if (p !== priya) await h.cmd('availability.save', { staffId: p.id, start: at(7, '00:00'), end: at(14, '00:00') })
+  }
+  for (const [site, minimumRestMinutes] of [[east, 0], [west, 600]]) {
+    await h.cmd('policy.save', { site, preset: 'federal', from: week, minimumRestMinutes, reviewReason: 'Reviewed cafe hours and minimum rest' })
+  }
+  const location = async (name, site) => {
+    const business = await h.cmd('organization.business.save', { name })
+    return h.cmd('organization.location.save', { name: site, site, timezone: 'UTC', businessId: business.id })
+  }
+  await location('East business', east)
+  const westLocation = await location('West business', west)
+  await h.cmd('organization.member.save', { staffId: ren.id, locationIds: [westLocation.id], departmentIds: [] })
+  const shift = (p, site, day, start, end) => ({ staffId: p.id, site, start: at(day, start), end: at(day, end), breakMinutes: 0 })
+  const record = (p, day, start, end) => h.cmd('time.prepare', { ...shift(p, west, day, start, end), reason: 'Recorded work at North Park' })
+  const draft = await h.cmd('roster.prepare', { week, shifts: [
+    shift(caller, east, 11, '19:00', '23:00'), shift(andrea, west, 13, '08:00', '13:00'), shift(zoe, west, 13, '08:00', '15:00'),
+  ] })
+  assert.deepEqual(draft.conflicts, [])
+  await h.cmd('roster.publish', pin(draft))
+  for (const day of [7, 8, 9, 10]) {
+    await h.cmd('time.approve', pin(await record(andrea, day, '08:00', '16:00')))
+    await h.cmd('time.approve', pin(await record(zoe, day, '08:00', '15:00')))
+    await record(mia, day, '08:00', '16:00')
+  }
+  await h.cmd('time.approve', pin(await record(ben, 9, '08:00', '17:00')))
+  await record(kai, 11, '15:00', '17:00')
+  await h.cmd('clock.in', { commandId: 'net-work-start', capturedAt: at(11, '13:30') }, mia.cookie)
+  await h.cmd('clock.breakStart', { commandId: 'net-work-meal-start', kind: 'meal', capturedAt: at(11, '16:00') }, mia.cookie)
+  await h.cmd('clock.breakEnd', { commandId: 'net-work-meal-end', capturedAt: at(11, '16:30') }, mia.cookie)
+
+  const target = (await h.state()).shifts.find(x => x.staffId === caller.id && x.status === 'published')
+  const called = await h.cmd('shift.callout', pin(target), priya.cookie)
+  assert.deepEqual(called.offers.map(o => [o.staffId, o.before, o.after]), [
+    [ben.id, 9 * 60, 13 * 60], [zoe.id, 35 * 60, 39 * 60], [mia.id, 36 * 60, 40 * 60],
+  ])
+  assert.deepEqual(called.shift.callout.leftOut.map(f => [f.staffId, f.reason, f.before, f.after]), [
+    [andrea.id, 'overtime', 37 * 60, 41 * 60], [kai.id, 'minimum rest', 2 * 60, 6 * 60],
+  ])
+  assert.equal((await h.state(andrea.cookie)).offers.length, 0)
+  assert.equal((await h.state(ren.cookie)).offers.length, 0)
+  const schedule = cookie => h.send(`/app/schedule?week=${week}&site=Ocean%20Beach`, undefined, cookie)
+  const employeePage = await schedule(zoe.cookie)
+  assert.equal(employeePage.status, 200)
+  assert.match(employeePage.text, /Projected weekly hours at offer: 35\.0 → 39\.0/)
+  const accepted = await h.cmd('cover.respond', { ...pin(called.offers[1]), decision: 'accepted' }, zoe.cookie)
+  const initialPage = await schedule(priya.cookie)
+  assert.equal(initialPage.status, 200)
+  assert.match(initialPage.text, /Andrea<\/strong> · overtime · 41\.0 projected hrs/)
+  assert.match(initialPage.text, /Kai<\/strong> · minimum rest/)
+  assert.match(initialPage.text, /Approve Zoe/)
+
+  const later = await record(zoe, 11, '07:00', '09:00')
+  assert.equal(later.status, 'submitted', 'newly submitted work already counts in the projection')
+  const before = await h.state()
+  const refusal = await h.cmd('cover.approve', pin(accepted), priya.cookie, 409)
+  assert.match(refusal.error, /No longer qualified: overtime/)
+  const after = await h.state()
+  for (const key of ['version', 'shifts', 'offers', 'events']) assert.deepEqual(after[key], before[key])
+  const coverage = await h.send('/api/lanyard/coverage', undefined, priya.cookie)
+  assert.equal(coverage.status, 200)
+  const review = coverage.value.rows.find(c => c.shiftId === target.id).offers.find(o => o.id === accepted.id)
+  assert.equal(review.status, 'accepted')
+  assert.deepEqual([review.eligibility.before, review.eligibility.after, review.eligibility.reason, review.cost.overtimeMinutes], [37 * 60, 41 * 60, 'overtime', 60])
+  const changedPage = await schedule(priya.cookie)
+  assert.equal(changedPage.status, 200)
+  assert.match(changedPage.text, /37\.0 → 41\.0/)
+  assert.match(changedPage.text, /No longer qualified: overtime/)
+  assert.doesNotMatch(changedPage.text, /Approve Zoe/)
+
+  const other = await h.cmd('cover.respond', { ...pin(called.offers[0]), decision: 'accepted' }, ben.cookie)
+  assert.equal((await h.cmd('cover.approve', pin(other), priya.cookie)).staffId, ben.id)
+  const level = await h.cmd('access.level.save', { name: 'Draft editor', permissions: ['draft.edit'], site: east })
+  await h.cmd('access.grant', { staffId: priya.id, levelId: level.id, site: east })
+  assert.equal((await h.send('/api/lanyard/coverage', undefined, priya.cookie)).status, 403)
+  assert.deepEqual((await h.state(priya.cookie)).coverageCases, [])
+}, { now: '2026-12-11T18:00:00.000Z' }))
+
+test('COVER-003: a Sunday replacement cannot create a seventh workday at another cafe on Monday', () => run(async h => {
+  const caller = await h.person('Caller'), replacement = await h.person('Replacement')
+  const east = 'East cafe', west = 'West cafe'
+  const at = (day, hour) => `2026-12-${String(day).padStart(2, '0')}T${hour}:00:00.000Z`
+  await h.cmd('settings.save', { timezone: 'UTC' })
+  for (const p of [caller, replacement]) await h.cmd('availability.save', { staffId: p.id, start: at(7, '00'), end: at(15, '00') })
+  await h.cmd('policy.save', { site: west, preset: 'IL', from: '2026-12-07', reviewReason: 'Reviewed weekly day of rest at West cafe' })
+  const shift = (p, site, day) => ({ staffId: p.id, site, start: at(day, '16'), end: at(day, '17'), breakMinutes: 0 })
+  const publish = async (week, shifts) => {
+    const draft = await h.cmd('roster.prepare', { week, shifts })
+    assert.deepEqual(draft.conflicts, [])
+    await h.cmd('roster.publish', pin(draft))
+  }
+  await publish('2026-12-07', [...[8, 9, 10, 11, 12].map(day => shift(replacement, west, day)), shift(caller, east, 13)])
+  await publish('2026-12-14', [shift(replacement, west, 14)])
+  const target = (await h.state()).shifts.find(x => x.staffId === caller.id && x.status === 'published')
+  const called = await h.cmd('shift.callout', pin(target))
+  assert.deepEqual(called.shift.callout.leftOut.map(f => [f.staffId, f.reason, f.after]), [[replacement.id, 'minimum rest', 360]])
+  assert.deepEqual(called.offers, [])
+}, { now: '2026-12-07T12:00:00.000Z' }))

@@ -40,7 +40,7 @@ Generated from [CONTRACT.md](../CONTRACT.md). Each status carries the evidence a
 | SCHEDULE-006 | Schedule change history and revision compare | done |
 | COVER-001 | Employee shift swaps with final approval | done |
 | COVER-002 | Open shifts offers and pickup | done |
-| COVER-003 | Call-out replacement and verified coverage | done |
+| COVER-003 | Call-out replacement and verified coverage | partial |
 | COVER-004 | Offer order and access-to-hours priority | done |
 | ROSTER-004 | Team schedule visibility for staff | done |
 | NOTICE-001 | Delivered schedule notices and acknowledgment | partial |

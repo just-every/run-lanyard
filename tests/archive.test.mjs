@@ -69,6 +69,46 @@ test('PEOPLE-002: public CLI archive retains certificate revisions and private r
     assert.equal(withdrawnReminder?.status,'withdrawn')
   } finally { if(h)await h.close();await rm(temporary,{recursive:true,force:true}) }
 })
+
+test('COVER-003: the public archive round trip retains a call-out shortlist and an accepted offer with its projection and exact shift pin', { timeout: 180_000 }, async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'lanyard-cover-archive-'))
+  const source = join(temporary, 'source'), destination = join(temporary, 'destination'), archive = join(temporary, 'cover.rer')
+  const now = '2026-12-11T18:00:00.000Z', week = '2026-12-07'
+  const start = '2026-12-11T19:00:00.000Z', end = '2026-12-11T23:00:00.000Z'
+  const pin = row => ({ id: row.id, revision: row.revision })
+  let h
+  try {
+    await checkout(source)
+    await checkout(destination)
+    await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'), 'd1', 'migrations', 'apply', 'foundation', '--local'], {
+      cwd: source, env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }, maxBuffer: 2e6,
+    })
+    h = await harness({ root: source, now })
+    const caller = await h.person('Caller'), replacement = await h.person('Replacement')
+    for (const person of [caller, replacement]) await h.cmd('availability.save', { staffId: person.id, start, end })
+    await h.cmd('time.prepare', {
+      staffId: replacement.id, site: 'Second cafe', start: '2026-12-10T19:00:00.000Z', end: '2026-12-10T21:00:00.000Z',
+      breakMinutes: 0, reason: 'Recorded hours at the second cafe',
+    })
+    const draft = await h.cmd('roster.prepare', { week, shifts: [{ staffId: caller.id, start, end, breakMinutes: 0 }] })
+    await h.cmd('roster.publish', pin(draft))
+    const shift = (await h.state()).shifts.find(x => x.status === 'published')
+    const called = await h.cmd('shift.callout', pin(shift))
+    const accepted = await h.cmd('cover.respond', { ...pin(called.offers[0]), decision: 'accepted', note: 'Available to cover' }, replacement.cookie)
+    assert.deepEqual([accepted.projectionWeek, accepted.before, accepted.after, accepted.shiftRevision], [week, 120, 360, called.shift.revision])
+    const original = await h.state(), auth = h.auth
+    await h.close(); h = undefined
+    await command(source, ['export', '--output', archive, '--no-queue'])
+    await command(destination, ['import', '--input', archive, '--yes', '--no-queue'])
+    h = await harness({ root: destination, auth, now, owner: 'excluded-source-session' })
+    const restored = await h.state(await h.signIn(auth.OWNER_EMAIL))
+    assert.deepEqual(restored.offers, original.offers)
+    assert.deepEqual(restored.shifts, original.shifts)
+  } finally {
+    await h?.close()
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
 // Pacific Monday Oct 12, 2026, 7:00 am – 3:00 pm PDT; the 45-minute break is a later agreed correction.
 const work = staffId => ({ staffId, start: '2026-10-12T14:00:00Z', end: '2026-10-12T22:00:00Z', breakMinutes: 30 })
 test('MIGRATE-003: the public CLI archive restores the When I Work journal and original workbook', { timeout: 300_000 }, async () => {

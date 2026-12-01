@@ -109,9 +109,28 @@ function illinoisRest(s:State,rows:Row[],week:string){
   return [{timeId:t.id,site,date,policyId:r.id,policyRevision:r.revision,version:r.breakVersion,source:breakSources.IL[0],message:'Seventh consecutive workday without 24 consecutive hours of rest',state:'exception'}]
  })
 }
-export function minimumRestIssue(s:State,staffId:string,shift:Row,skip:string[]=[],plans?:Row[]){
- const site=shift.site??s.staff.find(p=>p.id===staffId)?.site??'',r=policyOn(s,site,localDate(shift.start,s.timezone));if(!r?.minimumRestMinutes)return null
+/** A new assignment can create a seventh worked day in the following week. */
+export function addsWeeklyRestIssue(s:State,shift:Row,work:Row[]){
+ const date=(x:Row)=>localDate(x.start,s.timezone)
+ const start=date(shift),end=dayAfter(start,6),plans=[...work,shift]
+ const weeks=new Set(plans.filter(x=>date(x)>=start&&date(x)<=end&&policyOn(s,x.site??'',date(x))?.preset==='IL').map(x=>workweek(s,shift.staffId,date(x))))
+ for(const week of weeks){
+  const existing=new Set(illinoisRest(s,work,week).map(r=>r.timeId))
+  if(illinoisRest(s,plans,week).some(r=>!existing.has(r.timeId)))return true
+ }
+ return false
+}
+export function minimumRestIssue(s:State,staffId:string,shift:Row,skip:string[]=[],plans?:Row[],checkAdjacentSites=false){
+ const home=s.staff.find(p=>p.id===staffId)?.site??''
+ const rule=(x:Row)=>policyOn(s,x.site??home,localDate(x.start,s.timezone))
+ const own=rule(shift)
+ if(!checkAdjacentSites&&!own?.minimumRestMinutes)return null
  const other=(plans??s.shifts.filter(x=>x.status==='published')).filter(x=>x.staffId===staffId&&x.id!==shift.id&&!skip.includes(x.id))
- const short=other.some(x=>{const gap=x.end<=shift.start?(Date.parse(shift.start)-Date.parse(x.end))/60000:x.start>=shift.end?(Date.parse(x.start)-Date.parse(shift.end))/60000:Infinity;return gap<r.minimumRestMinutes})
- return short?`${r.minimumRestLabel}: ${r.minimumRestMinutes} minutes required (${r.presetVersion})`:null
+ for(const x of other){
+  const adjacent=checkAdjacentSites?rule(x):undefined
+  const r=(adjacent?.minimumRestMinutes??0)>(own?.minimumRestMinutes??0)?adjacent:own
+  const gap=x.end<=shift.start?(Date.parse(shift.start)-Date.parse(x.end))/60000:x.start>=shift.end?(Date.parse(x.start)-Date.parse(shift.end))/60000:Infinity
+  if(r?.minimumRestMinutes&&gap<r.minimumRestMinutes)return `${r.minimumRestLabel}: ${r.minimumRestMinutes} minutes required (${r.presetVersion})`
+ }
+ return null
 }

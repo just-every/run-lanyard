@@ -34,7 +34,7 @@ import {learningReport} from './learning'
 import {fairnessCommands} from './fairness-policy'
 import {compareFairness,fairnessPrepare} from './fairness-optimizer'
 import {preferenceReport} from './fairness'
-import {type Actor,type Context,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
+import {type Actor,type Context,type Row,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
 import {actor,live,load,saved,commit} from './storage'
 import {offline,issuesFor} from './offline'
 import {people} from './people'
@@ -47,7 +47,7 @@ import {time} from './time'
 import {transfers} from './transfers'
 import {payroll} from './payroll'
 import {settings} from './settings'
-import {cover} from './cover'
+import {cover,personalCallout} from './cover'
 import {coverageCases} from './coverage'
 import {forecast} from './forecast'
 import {laborOverrunReview} from './labor-cost'
@@ -219,6 +219,7 @@ export async function command(db:D1Database,identity:Actor,name:string,input:unk
   const {csvPreview,csv,lines,...safe}=result as Record<string,any>
   result={...safe,lines:lines.map(({payrollId,rateBasis,...line}:any)=>withoutRates(line))}
  }
+ if(!['owner','manager'].includes(c.a.role)&&result.callout)result={...result,callout:personalCallout(result.callout,c.a.staffId)}
  if(!['owner','manager'].includes(a.role))result=hideRates(result)
  if(restricted(s,a)&&!commandTargets(s,name,p).every(x=>allowed(s,a,'wages.view',siteOf(s,x),x.staffId)))result=wageRedact(result)
  if(a.partner)result=partnerDraft(result)
@@ -324,7 +325,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
   // Staff see their own published shifts, the ones they called out of and the ones offered to them, never others' hours.
   // COVER-004: a tiered replacement offer reaches the person at its opening time.
   {const now=new Date().toISOString();result.offers=s.offers.filter(o=>o.staffId===a.staffId&&(!o.opensAt||o.opensAt<=now))};const offered=new Set(result.offers.map((o:any)=>o.shiftId))
-  result.shifts=s.shifts.filter(r=>r.status==='published'&&(r.staffId===a.staffId||r.callout?.staffId===a.staffId||offered.has(r.id))).map(({callout,...r})=>callout?{...r,callout:{staffId:callout.staffId===a.staffId?callout.staffId:undefined,note:callout.staffId===a.staffId?callout.note:undefined,at:callout.at,covered:Boolean(callout.coveredBy)}}:r)
+  result.shifts=s.shifts.filter(r=>r.status==='published'&&(r.staffId===a.staffId||r.callout?.staffId===a.staffId||offered.has(r.id))).map(({callout,...r})=>callout?{...r,callout:personalCallout(callout,a.staffId)}:r)
   const ids=new Set(result.shifts.map((r:any)=>r.rosterId));result.rosters=s.rosters.filter(r=>ids.has(r.id));result.batches=[];result.forecasts=[];result.postings=[];result.templates=[];result.recurrences=[]
   // ROSTER-004: coworkers' published shifts at their cafe, as name, position and start/end only; who is hidden stays private.
   result.team=teamFor(s,a.staffId!);result.teamviews=[]
@@ -379,11 +380,17 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  // MOBILE-002 uses the same retained work-cafe boundary for desktop and phone review.
  if(a.role==='manager'){
   const home=s.staff.find(p=>p.id===a.staffId)?.site??''
+  result.offers=result.offers.filter((o:any)=>o.staffId===a.staffId||s.shifts.some(x=>x.id===o.shiftId&&siteOf(s,x)===home))
+  result.shifts=result.shifts.map((r:Row)=>r.callout&&siteOf(s,r)!==home?{...r,callout:{staffId:r.callout.staffId,at:r.callout.at,coveredBy:r.callout.coveredBy}}:r)
   for(const k of ['timesheets','leave','patterns','availability'] as const)result[k]=result[k].filter((r:any)=>siteOf(s,r)===home)
   result.swaps=result.swaps.filter((r:any)=>r.give.site===home&&(!r.take||r.take.site===home))
   result.openshifts=result.openshifts.filter((r:any)=>r.site===home)
   result.pickups=result.pickups.filter((r:any)=>s.openshifts.some(o=>o.id===r.openShiftId&&o.site===home))
   result.clocks=result.clocks.filter((r:any)=>siteOf(s,s.shifts.find(x=>x.id===r.shiftId)??r)===home)
+ }
+ if(agent){
+  result.offers=[]
+  result.shifts=result.shifts.map((r:Row)=>r.callout?{...r,callout:{staffId:r.callout.staffId,at:r.callout.at,coveredBy:r.callout.coveredBy}}:r)
  }
  // TIME-009: managers see each waiting timesheet's approval review.
  if(manages)result.timesheets=result.timesheets.map((t:any)=>t.status==='submitted'?{...t,review:review(s,t)}:t)
@@ -530,6 +537,7 @@ export async function autoRulePreview(db:D1Database,identity:Actor,id:string) {
 /** COVER-003: the manager's coverage cases at an explicit reporting instant. */
 export async function coverageRead(db:D1Database,identity:Actor,asOf:string,site:string) {
  const a=await live(db,identity);manager(a);const s=await load(db),f=fresh(a,s);manager(f)
+ need(!restricted(s,f),'Coverage review requires native cafe manager access',403)
  return coverageCases(s,f,instant(asOf,'asOf'),site)
 }
 
