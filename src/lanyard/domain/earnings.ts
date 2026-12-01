@@ -52,7 +52,8 @@ export function earningsOf(staffId:string,week:string,tz:string,shifts:any[],tim
  // retained rate references, policy revisions or another person's records.
  const poolReviewRequired=approvedTipPools(state).some(p=>inside(p.date)&&p.participants.includes(staffId)&&!tipPoolCurrent(state,p))
  const tips={reviewRequired:poolReviewRequired,costCents:settings.estimates&&!poolReviewRequired?state.payinputs.filter(r=>r.staffId===staffId&&r.kind==='tips'&&r.tipPoolId&&inside(r.date)).reduce((n,r)=>n+r.amountCents,0):null}
- const paidLeave={minutes:uses.reduce((n,u)=>n+u.minutes,0),costCents:priced?uses.reduce((n,u)=>n+(u.costCents??0),0):null}
+ const leaveTotals=(rows:typeof uses)=>({minutes:rows.reduce((n,u)=>n+u.minutes,0),costCents:priced?rows.reduce((n,u)=>n+(u.costCents??0),0):null})
+ const paidLeave=leaveTotals(uses),vacation=leaveTotals(uses.filter(u=>u.bank==='vacation'))
  const differential={minutes:diff.minutes,costCents:priced?diff.costCents:null}
  const jurisdiction={minutes:extra.minutes,costCents:priced?extra.costCents:null}
  const premium={minutes:holiday.minutes,nonWorkMinutes:holiday.nonWorkMinutes,costCents:priced?holiday.costCents:null,workedCostCents:priced?holiday.workedCostCents:null,nonWorkCostCents:priced?holiday.nonWorkCostCents:null}
@@ -60,7 +61,7 @@ export function earningsOf(staffId:string,week:string,tz:string,shifts:any[],tim
   requestedWeek:week,week:range.start,end:range.end,payDate:range.payDate,statementUrl:settings.statementUrl,
   scheduledMinutes:minutes(shifts.filter(t=>eligible(t)&&t.status==='published')),regularMinutes,overtimeMinutes,doubleMinutes,pendingMinutes:minutes(pending),
   policyReviewRequired:reports.some(r=>r.classificationIncomplete),approvedIds:approved.map(t=>t.id),pendingIds:pending.map(t=>t.id),estimates:settings.estimates,rateCents:priced?rateCents:null,
-  regularCostCents,overtimeCostCents,doubleCostCents,paidLeave,tips,differential,jurisdiction,holiday:premium,
+  regularCostCents,overtimeCostCents,doubleCostCents,paidLeave,vacation,tips,differential,jurisdiction,holiday:premium,
   estimateCents:workedCostCents===null||premium.costCents===null||diff.costCents===null||tips.costCents===null?null:workedCostCents+premium.costCents+extra.costCents+diff.costCents+paidLeave.costCents!+tips.costCents!,
  }
 }

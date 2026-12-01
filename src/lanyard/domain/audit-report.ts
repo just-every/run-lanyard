@@ -47,7 +47,7 @@ export function auditReport(s:State,a:Actor,site:string,from:string,through:stri
  }
  if(a.role==='owner'){
   for(const r of s.fairworkreviews.filter(r=>r.site===site))add('policy-preview','fairworkreviews',r,localDate(r.before.start,s.timezone),{status:r.status,shiftId:r.shiftId,shiftRevision:r.shiftRevision,policyId:r.policyId,policyRevision:r.policyRevision,action:r.action,noticeMinutes:r.noticeMinutes,consentRequired:r.consentRequired,premiumInputs:r.premiumInputs,reason:r.reason,boundary:r.boundary},r.policy?.preset==='San-Jose'?'CA':r.policy?.preset??'unassigned','/app/settings')
-  const scoped={...s,sickpolicies:s.sickpolicies.filter(p=>p.site===site)}
+  const scoped={...s,sickpolicies:s.sickpolicies.filter(p=>p.site===site&&p.bank!=='vacation')}
   for(const balance of sickReports(scoped,through)){
    const policy=s.sickpolicies.find(p=>p.id===balance.policyId)!
    for(const e of balance.sources.filter(e=>inside(e.date)&&(e.kind!=='carry'||e.balanceMinutes!==0)))add('sick-leave',e.kind==='work'?'timesheets':e.kind==='use'?'sickuses':e.kind.startsWith('donation')?'sicktransfers':'sickpolicies',{id:e.id??policy.id,revision:e.revision??policy.revision,staffId:balance.staffId},e.date,{kind:e.kind,policyId:policy.id,policyRevision:e.policyRevision??policy.revision,presetVersion:e.presetVersion??null,minutes:e.minutes??null,creditedMinutes:e.creditedMinutes??null,balanceMinutes:e.balanceMinutes??null,...(e.kind==='use'?{status:e.status,decidedAt:e.decidedAt,decidedBy:e.decidedBy}:{} )},balance.preset??'unassigned','/app/payroll')

@@ -502,6 +502,11 @@ test('TIME-006 and TIME-008: an early clock-in is refused with its opening time 
   assert.deepEqual([s.timesheets.find(t => t.id === unscheduled.id).status, s.timesheets.find(t => t.id === unscheduled.id).end], ['superseded', '2026-10-13T19:00:00.000Z'])
 }))
 
+test('LEAVE-001: separate vacation PTO warns before approval, deducts two hours and exports exactly one reviewed line',()=>run(async h=>{
+ const {vacationJourney}=await import('./vacation-journey.mjs')
+ await vacationJourney(h)
+},{now:'2026-10-16T19:00:00Z'}))
+
 test('LEAVE-002: a holiday blackout refuses requests, a two-server limit routes the third approval to an override with a reason, and the team leave calendar and allowed dates show it to managers and staff', () => run(async h => {
   const place = (p, position) => h.cmd('staff.save', { id: p.id, revision: p.revision, name: p.name, email: p.email, payrollId: p.payrollId, role: p.role, active: true, position, site: 'Ocean Beach' })
   const priya = await h.person('Priya', 'manager'), servers = [], eve = await h.person('Eve')

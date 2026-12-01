@@ -16,6 +16,12 @@ Availability must cover the whole shift. Back-to-back availability windows can c
 
 Managers set **Time-off rules** under the week: **Add blackout dates** (such as a holiday weekend) and **Add a limit** on how many people may be off at once, for a cafe, a position or everyone. Each rule either refuses requests that hit it or sends them to a manager flagged. Approving a request that breaks a rule asks for an **Override reason**, kept with the decision. Staff see the closed and already-full dates above **Request time off**, never who is off. The **Team leave calendar** shows each day's approved and pending time off for the week on screen.
 
+### Vacation PTO
+
+The owner adds a vacation policy for a cafe under **Payroll → Vacation PTO policies**. Set its effective date, accrual rate, payroll code and any caps or waiting period. Approved hours worked at that cafe earn vacation PTO separately from sick and safe leave.
+
+Staff open **Schedule → My vacation PTO** to see their available and pending hours. To request two hours, enter the start and end of the absence in venue time and enter 120 in **PTO minutes**. Staff see the decision under **Time off**. Managers review staffing warnings there, record an override reason when required and resolve any overlapping published shift before approval. Approved minutes come out of the vacation bank and appear under the configured code when the owner prepares payroll.
+
 ## Build the week
 
 1. Check the venue time zone. New installations start on the zone given at setup (US Pacific unless you chose another); the owner can change it in **People** before the first schedule is published.

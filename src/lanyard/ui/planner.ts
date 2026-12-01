@@ -1,3 +1,4 @@
+import {vacationOwnCard} from './vacation'
 // Under the week: how a manager builds and publishes it (shift rows, the forecast and
 // budget), and the availability and time off the schedule is checked against.
 import {build} from './schedule-editor'
@@ -5,7 +6,7 @@ import {salesCard} from './sales'
 import {contactsForm} from './contacts'
 import {h,rows,manager,self,form,field,hidden,utc,exact,staffSelect,disclosure,card,status,empty,person,venue} from './shared'
 import {type Week} from './week'
-import {day,dollars,wallInput,when,weekday,zoneTime} from './format'
+import {hours,day,dollars,wallInput,when,weekday,zoneTime} from './format'
 import {whoIsWorking} from './team'
 import {allowedNote,approveLeave,leaveRulesCard,teamLeave} from './leave'
 import {printCard} from './print'
@@ -29,7 +30,7 @@ function availability(s:any,back:string) {
 function timeOff(s:any,back:string) {
  const tz=venue(s),list=rows(s,'leave')
  const decide=(r:any)=>manager(s)&&r.status==='pending'&&r.staffId!==s.actor.staffId&&r.requestedBy!==s.actor.id?`<div class="row-actions">${approveLeave(s,r,back)}${form('leave.decide',back,exact(r)+hidden('decision','rejected'),'Decline','','secondary small')}</div>`:''
- const table=list.length?`<table class="list"><thead><tr><th>Person</th><th>Status</th><th>Off</th><th>Reason</th><th><span class="sr-only">Decide</span></th></tr></thead><tbody>${list.map(r=>`<tr><td>${h(person(s,r.staffId))}</td><td>${status(r.status,r.status==='rejected'?'declined':r.status)}</td><td>${range(r,tz)}</td><td>${h(r.reason)}${r.status==='pending'&&r.flags?.length?`<small>Needs an override: ${h(r.flags.join('; '))}</small>`:''}${r.override?`<small>Override: ${h(r.override.reason)}</small>`:''}</td><td>${decide(r)}</td></tr>`).join('')}</tbody></table>`:empty('No time off requested.','calendar')
+ const table=list.length?`<table class="list"><thead><tr><th>Person</th><th>Status</th><th>Off</th><th>Reason</th><th><span class="sr-only">Decide</span></th></tr></thead><tbody>${list.map(r=>`<tr><td>${h(person(s,r.staffId))}</td><td>${status(r.status,r.status==='rejected'?'declined':r.status)}</td><td>${range(r,tz)}</td><td>${h(r.reason)}${r.vacationMinutes!==undefined?` · ${h(hours(r.vacationMinutes))} hrs`:''}${r.status==='pending'&&r.vacationMinutes===undefined&&r.flags?.length?`<small>Needs an override: ${h(r.flags.join('; '))}</small>`:''}${r.override?`<small>Override: ${h(r.override.reason)}</small>`:''}</td><td>${decide(r)}</td></tr>`).join('')}</tbody></table>`:empty('No time off requested.','calendar')
  return card('Time off',table,`<p class="card-note">${h(list.filter(r=>r.status==='pending').length)} waiting</p>`,'time-off')
 }
 function mine(s:any,back:string) {
@@ -37,5 +38,5 @@ function mine(s:any,back:string) {
  return card('My availability and time off',body)
 }
 export function planner(s:any,w:Week,back:string,extras:any={}) {
- return [collisionNote(s,extras),manager(s)?'':whoIsWorking(s,w),self(s)?mine(s,back)+contactsForm(s,back):'',manager(s)?build(s,w,back)+repeatCard(s,w,back)+printCard(s,w,back,extras)+forecastCard(s,w,back)+salesCard(s,w,back,extras)+teamLeave(s,w):'',timeOff(s,back),manager(s)?leaveRulesCard(s,back):'',availability(s,back)].join('')
+ return [collisionNote(s,extras),manager(s)?'':whoIsWorking(s,w),self(s)?mine(s,back)+vacationOwnCard(s,back)+contactsForm(s,back):'',manager(s)?build(s,w,back)+repeatCard(s,w,back)+printCard(s,w,back,extras)+forecastCard(s,w,back)+salesCard(s,w,back,extras)+teamLeave(s,w):'',timeOff(s,back),manager(s)?leaveRulesCard(s,back):'',availability(s,back)].join('')
 }
