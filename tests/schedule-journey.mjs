@@ -27,9 +27,10 @@ export async function leaveCoverageJourney() {
   const closing={staffId:alex.id,start:sunday+'T18:00:00Z',end:sunday+'T22:00:00Z',breakMinutes:0,site:'Harbor',label:'Closing counter'}
   const opening={...closing,start:nextWeek+'T05:00:00Z',end:nextWeek+'T07:00:00Z',label:'Opening counter'}
   const boundary={...opening,start:opening.end,end:nextWeek+'T10:00:00Z',label:'Morning counter'}
-  for(const [key,shifts] of [[week,[closing]],[nextWeek,[opening,boundary]]]){
-   const draft=await h.cmd('roster.prepare',{week:key,shifts},priya.cookie)
-   await h.cmd('roster.publish',pin(draft),priya.cookie)
+  const guest={...opening,start:nextWeek+'T00:00:00Z',end:nextWeek+'T02:00:00Z',site:'Market',label:'Market stockroom'}
+  for(const [key,shifts] of [[week,[closing]],[nextWeek,[guest,opening,boundary]]]){
+   const draft=await h.cmd('roster.prepare',{week:key,shifts})
+   await h.cmd('roster.publish',pin(draft))
   }
 
   const pageFor=async(person,width)=>{
@@ -67,7 +68,14 @@ export async function leaveCoverageJourney() {
   assert.deepEqual(await affected.evaluateAll(links=>links.map(link=>new URL(link.href).searchParams.get('week'))),[week,nextWeek])
   assert.match(await row.innerText(),/Harbor · Closing counter/)
   assert.match(await row.innerText(),/Harbor · Opening counter/)
-  assert.doesNotMatch(await row.innerText(),/Morning counter/)
+  assert.match(await row.innerText(),/Ask the owner to arrange coverage outside your cafe/)
+  assert.doesNotMatch(await row.innerText(),/Morning counter|Market/)
+  const managerCoverage=(await h.state(priya.cookie)).leaveCoverage[pending.id]
+  assert.deepEqual(managerCoverage.shifts.map(x=>x.label),[closing.label,opening.label])
+  assert.equal(managerCoverage.otherSites,true)
+  const ownerCoverage=(await h.state()).leaveCoverage[pending.id]
+  assert.deepEqual(ownerCoverage.shifts.map(x=>[x.label,x.site]),[[closing.label,'Harbor'],[guest.label,'Market'],[opening.label,'Harbor']])
+  assert.equal(ownerCoverage.otherSites,false)
   assert.equal(await row.getByRole('button',{name:'Approve',exact:true}).count(),0)
   const returnLink=page.getByRole('link',{name:'Return to time-off request'})
   const otherCafe=await h.send(`${path}&leaveReview=${pending.id}`,undefined,morgan.cookie)
@@ -77,11 +85,21 @@ export async function leaveCoverageJourney() {
   assert.equal(await staffPage.getByText('Published shifts needing coverage').count(),0)
   assert.equal(await staffPage.getByRole('link',{name:'Return to time-off request'}).count(),0)
 
+  const phone=await pageFor(priya,390)
+  await phone.goto(h.origin+path)
+  await phone.locator(`#leave-${pending.id}`).getByRole('link',{name:/^Week of /}).first().click()
+  assert.equal(new URL(phone.url()).searchParams.get('day'),sunday)
+  assert.ok(await phone.getByRole('table',{name:/^Week of /}).getByText(closing.label,{exact:true}).isVisible())
+  assert.ok(await phone.getByRole('link',{name:'Return to time-off request'}).isVisible())
+  await phone.context().close()
+
   for(const [index,key] of [week,nextWeek].entries()){
    await affected.first().click()
    assert.equal(new URL(page.url()).searchParams.get('week'),key)
    const editor=page.locator('[data-roster-form]')
-   await editor.locator('.shift-input').first().locator('[data-shift=staffId]').selectOption(ben.id)
+   const label=index===0?closing.label:opening.label
+   const line=editor.locator('.shift-input').filter({has:page.locator(`[data-shift=label][value="${label}"]`)})
+   await line.locator('[data-shift=staffId]').selectOption(ben.id)
    await submit(page,editor.getByRole('button',{name:'Prepare draft'}),'roster.prepare')
    assert.equal(await affected.count(),2-index,'a draft leaves the previous publication in force')
    await page.getByRole('link',{name:/Review draft revision/}).click()
@@ -93,9 +111,16 @@ export async function leaveCoverageJourney() {
    assert.equal(await affected.count(),1-index)
   }
 
+  assert.match(await row.innerText(),/Ask the owner to arrange coverage outside your cafe/)
+  assert.equal(await row.getByRole('button',{name:'Approve',exact:true}).count(),0)
+  await h.cmd('leave.decide',{...pin(pending),decision:'approved'},priya.cookie,409)
+  await h.cmd('availability.save',{staffId:morgan.id,start:guest.start,end:guest.end})
+  const crossSite=await h.cmd('roster.prepare',{week:nextWeek,shifts:[{...guest,staffId:morgan.id},{...opening,staffId:ben.id},boundary]})
+  await h.cmd('roster.publish',pin(crossSite))
+  await page.reload()
   const beforeApproval=(await h.state()).shifts
   assert.deepEqual(beforeApproval.filter(x=>x.status==='published').map(x=>[x.label,x.staffId]).sort(),
-   [[closing.label,ben.id],[opening.label,ben.id],[boundary.label,alex.id]].sort())
+   [[closing.label,ben.id],[opening.label,ben.id],[boundary.label,alex.id],[guest.label,morgan.id]].sort())
   assert.match(await row.innerText(),/No published shifts need coverage/)
   await h.cmd('leave.decide',{id:pending.id,revision:pending.revision+1,decision:'approved'},priya.cookie,409)
   const approval=await submit(page,row.getByRole('button',{name:'Approve',exact:true}),'leave.decide')

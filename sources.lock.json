@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7cf05bfe62599c32397b6621cdac4d7af037b612766173de369294d485208cf2",
+      "sha256": "832ba07f1d26ca26617f80cb74416dbed7b4f3c24dae0aa6fdbee99d9c8766e4",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6432060f13284a22ec30758a3642638fe8b4f8bb95876807f52209ab21491914",
+      "sha256": "e777c151767f1db35186716796534ea45702d94e19a0a6bb1b32553b5d4a48b0",
       "executable": false
     },
     "DEMO.md": {
@@ -450,7 +450,7 @@
       "executable": false
     },
     "docs/SCHEDULE.md": {
-      "sha256": "72d9353d48f5bdf003479d2988b76bc7d982d5ac4e495a62654ade5cf8b6820a",
+      "sha256": "c0f418676055959083f563b28c7a370449fdb386c940a3049144226fd6ea3777",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -1754,7 +1754,7 @@
       "executable": false
     },
     "src/lanyard/domain/people.ts": {
-      "sha256": "4dbbb747445f247b622a8319ea9747b08e9d67b772b4b6ad9cc5ca71b36da2ff",
+      "sha256": "3bab77b25e1a2e65a9d360dffcd7d83ae4abf3136e9740940ee16c8b5903bc8e",
       "executable": false
     },
     "src/lanyard/domain/periods.ts": {
@@ -2166,7 +2166,7 @@
       "executable": false
     },
     "src/lanyard/ui/grid.ts": {
-      "sha256": "a4d47a0a609e38304d086682a02801707aa00d363122db0ae329b652325cd162",
+      "sha256": "87e1e48a6f3c0af4a39bccc4755694f140c0a5d836d9e800a2a083a405067023",
       "executable": false
     },
     "src/lanyard/ui/history.ts": {
@@ -2210,7 +2210,7 @@
       "executable": false
     },
     "src/lanyard/ui/leave.ts": {
-      "sha256": "a7511793ca3bdb0bd91755b57257864a0d87729ae004b89cac683fc35b61b8ae",
+      "sha256": "481dcdebf3f8452c38fa8090e1516ab55cde1260866e991fb39d52b1e759857d",
       "executable": false
     },
     "src/lanyard/ui/logbook.ts": {
@@ -5090,7 +5090,7 @@
       "executable": false
     },
     "tests/schedule-journey.mjs": {
-      "sha256": "d5588ca5f37a24619de71a0ad74bece231953e467569ddee0c778b8931a81917",
+      "sha256": "788b8713a01ca56a18d085c746f00b2dfd4facfb10b3137f999e00e42a831413",
       "executable": false
     },
     "tests/shiftwork-api.mjs": {

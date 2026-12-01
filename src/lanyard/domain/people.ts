@@ -19,14 +19,23 @@ function shiftsNeedingLeaveCoverage(s:State,r:Row) {
  return s.shifts.filter(x=>x.staffId===r.staffId&&x.status==='published'&&overlap(x,r))
 }
 
+export type LeaveCoverage={shifts:{start:string;end:string;label:string;site:string;week:string}[];otherSites:boolean}
+
 /** Project coverage for requests already scoped to the native reviewer's leave list. */
-export function leaveCoverage(s:State,a:Actor,requests:Row[]) {
+export function leaveCoverage(s:State,a:Actor,requests:Row[]):Record<string,LeaveCoverage> {
  const privateLeave=new Set(s.sickuses.map(u=>u.leaveId))
  const weeks=new Map(s.rosters.map(r=>[r.id,r.week]))
+ const home=s.staff.find(p=>p.id===a.staffId)?.site??''
  const pending=requests.filter(r=>r.status==='pending'&&r.staffId!==a.staffId&&r.requestedBy!==a.id&&!privateLeave.has(r.id))
- return Object.fromEntries(pending.map(r=>[r.id,shiftsNeedingLeaveCoverage(s,r)
-  .sort((a,b)=>a.start.localeCompare(b.start))
-  .map(x=>({start:x.start,end:x.end,label:x.label,site:siteOf(s,x),week:weeks.get(x.rosterId)??weekOf(s,x.start)}))]))
+ return Object.fromEntries(pending.map(r=>{
+  const overlaps=shiftsNeedingLeaveCoverage(s,r).sort((a,b)=>a.start.localeCompare(b.start))
+  const shifts=overlaps.flatMap(x=>{
+   const site=siteOf(s,x)
+   if(a.role!=='owner'&&site!==home)return []
+   return [{start:x.start,end:x.end,label:x.label,site,week:weeks.get(x.rosterId)??weekOf(s,x.start)}]
+  })
+  return [r.id,{shifts,otherSites:shifts.length<overlaps.length}]
+ }))
 }
 
 // Pending requests and a manager's explicit decision are distinct.
