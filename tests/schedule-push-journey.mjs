@@ -69,8 +69,11 @@ export async function schedulePushJourney(){
   const crossSite=await h.send('/api/lanyard/command',{name:'schedule.push.subscribe',input:phone.input},alex.cookie,{origin:'https://example.invalid'})
   assert.equal(crossSite.status,403)
 
-  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
-  const context=await browser.newContext({permissions:['notifications'],extraHTTPHeaders:{'x-test-now':String(Date.parse(now))}})
+  // Chromium's standalone headless shell denies Notification.permission even
+  // with a browser permission grant. Use full Chromium in headless mode.
+  browser=await chromium.launch({headless:true,channel:'chromium',...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
+  const context=await browser.newContext({extraHTTPHeaders:{'x-test-now':String(Date.parse(now))}})
+  await context.grantPermissions(['notifications'],{origin:h.origin})
   const [name,...value]=alex.cookie.split('=')
   await context.addCookies([{name,value:value.join('='),url:h.origin}])
   // The browser's subscription service is the only browser edge replaced.
@@ -91,6 +94,7 @@ export async function schedulePushJourney(){
   }))
   await cdp.send('ServiceWorker.enable')
   await page.goto(h.origin+inbox)
+  assert.equal(await page.evaluate(()=>Notification.permission),'granted')
   await page.getByRole('button',{name:'Turn on browser notifications'}).click()
   await page.getByText('Browser notifications are on for this device.').waitFor()
   assert.deepEqual(await status(phone,alex),{active:true})

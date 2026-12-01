@@ -1186,7 +1186,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "019b3f9838888e63972fab2f68cb56afea31c83a6fd45e8c8333548e56a4ded3",
+      "sha256": "bc6b993f92f1c1366f226e7884e170e72874a1f4e6bbf00b08a8e2366b304fe5",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -5122,7 +5122,7 @@
       "executable": false
     },
     "tests/schedule-push-journey.mjs": {
-      "sha256": "8854e8c63eda59a221555dbad6823f18fa4725d8b1bee65014a4d85ad9fece48",
+      "sha256": "46fdd57620e8c3e8426cfa65b3548757bf33f03596da2aab95b710c622276138",
       "executable": false
     },
     "tests/shiftwork-api.mjs": {
