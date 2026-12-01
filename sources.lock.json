@@ -402,7 +402,7 @@
       "executable": false
     },
     "docs/ADAPT.md": {
-      "sha256": "d0e35134b6766cda0dcef46b9a7365a3aa36f1168e562e8386f4ddc5882d30c7",
+      "sha256": "e1393ff4ff749e8851172ab33b7f6f300bfafd5a40bd042bd32ee263b91acd03",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -4798,7 +4798,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "198c09510b378edf15e0fcf1d032d835cd0bfd70b44cce4cd6a4a2631fc89b31",
+      "sha256": "7875f78866c67ad23cca78a1e9ad14c754c48eff1c17a6867c104dafee35211f",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4966,7 +4966,7 @@
       "executable": false
     },
     "tests/logbook.test.mjs": {
-      "sha256": "499c95fa55791eb2678561aed85def038ed891c69de4695442245e31db0c4a25",
+      "sha256": "07b6053a36b6555b724759777f49dfa273b269a3ffab6298e329b944af7e635d",
       "executable": false
     },
     "tests/minors-journey.mjs": {
@@ -5138,7 +5138,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "c3aa20d5c4df2c9f8023f79437cc6b47bb0fbe1078b01c3203d2a8d2361a062c",
+      "sha256": "76ac27834d137a31672d3835d3bc96f5d97434f5e18af89b450d8ef76e080405",
       "executable": false
     },
     "tests/tipcredit-journey.mjs": {

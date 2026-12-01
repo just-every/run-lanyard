@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {run} from './harness.mjs'
 import setup from '../examples/fernleaf-field-services/setup-answers.json' with {type:'json'}
 import lanyard from '../examples/fernleaf-field-services/customization.json' with {type:'json'}
+import customization from '../src/lanyard/customization.json' with {type:'json'}
 
 test('LOG-001: a cafe manager writes a closing entry and an incident with five 10 MB attachments, enforcing bounds and reader access, mentioning the opening manager and linking the shift and person; the opening manager reads and acknowledges it; a search by category and month finds the incident and it exports; another cafe’s manager and staff see nothing; a correction keeps the original', () => run(async h => {
   const first = new Date();first.setUTCDate(1);first.setUTCMonth(first.getUTCMonth()-1)
@@ -66,7 +67,7 @@ test('LOG-001: a cafe manager writes a closing entry and an incident with five 1
   assert.deepEqual((await h.send('/api/lanyard/logbook?category=incident&month=1900-01', undefined, priya.cookie)).value, [])
   assert.deepEqual(found[0].versions[0].attachments,incident.attachments)
   const exported = await h.send(`/api/lanyard/logbook/${incident.id}/export`, undefined, omar.cookie)
-  for (const line of ['Cafe: Ocean Beach', 'Person: Alex', 'Attachment: floor.jpg', 'Read by Omar', 'Earlier version', 'not sent anywhere']) assert.ok(exported.text.includes(line), line)
+  for (const line of [`${customization.workplace?.singular ?? 'Cafe'}: Ocean Beach`, 'Person: Alex', 'Attachment: floor.jpg', 'Read by Omar', 'Earlier version', 'not sent anywhere']) assert.ok(exported.text.includes(line), line)
   const replaced = await h.cmd('log.save',{id:found[0].id,revision:found[0].revision,date:logDate,category:'incident',text:found[0].text,attachments:[small]},priya.cookie)
   assert.equal(replaced.attachments.length,1);assert.equal(replaced.versions.length,2)
   const replacedExport = await h.send(`/api/lanyard/logbook/${incident.id}/export`, undefined, omar.cookie)

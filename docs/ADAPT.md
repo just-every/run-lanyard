@@ -73,3 +73,8 @@ Stop dev before checks. From the checkout root, run the focused Logbook test
 with `node --test tests/logbook.test.mjs` and the clock-rule journey with
 `node --test --test-name-pattern=TIME-006 tests/lanyard.test.mjs`. Then run
 `rer verify` for the seed's full checks.
+
+If you commit your adaptation, stage its source changes, run
+`node scripts/edition-authoring/cli.mjs lock` and
+`node scripts/edition-authoring/cli.mjs check`, and include the updated
+`sources.lock.json` in the commit.

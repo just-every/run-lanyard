@@ -301,7 +301,7 @@ test('ARCHIVE-001 LOG-001: custom logbook entries retain their category, version
 
     await command(source, ['export', '--output', archive, '--no-queue'])
     await command(restored, ['import', '--input', archive, '--yes', '--no-queue'])
-    h = await harness({root:restored, ...identity})
+    h = await harness({root:restored, ...identity, customization:{lanyard:{}}})
     const owner = await h.signIn(h.auth.OWNER_EMAIL)
     const search = '/api/lanyard/logbook?category=site-access'
     assert.deepEqual((await h.send(search, undefined, owner)).value, before)
