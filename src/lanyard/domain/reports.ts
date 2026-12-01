@@ -1,6 +1,6 @@
 import {approvedTipPools,tipPoolCurrent} from './tip-pools'
 // Operational reads use current source revisions and never imply provider settlement.
-import {type Actor,type State,manager,need,instant} from './model'
+import {type Actor,type Row,type State,manager,need,instant} from './model'
 import {date,dayAfter,mayReadPerson} from './aca'
 import {localDate} from './settings'
 import {siteOf} from './team'
@@ -28,9 +28,9 @@ function payrollReconciliation(s:State,{from,through,site,job,person}:{from:stri
  }
  const update=(r:Reconciliation,rootId:string,delta:number)=>r.balances.set(rootId,(r.balances.get(rootId)??0)+delta)
  const inScope=(t:{site?:string;job?:string})=>(site===null||(t.site??'')===site)&&(!job||(t.job??'')===job)
- const inPeriod=(t:{start:string;staffId:string})=>{
-  const on=localDate(t.start,s.timezone)
-  return on>=from&&on<=through&&(!person||t.staffId===person)
+ const inPeriod=({start,staffId}:Row)=>{
+  const on=localDate(start,s.timezone)
+  return on>=from&&on<=through&&(!person||staffId===person)
  }
  const times=new Map(s.timesheets.map(t=>[t.id,t]))
  const batches=new Map(s.batches.filter(b=>b.status==='exported'||b.status==='acknowledged').map(b=>[b.id,b]))
