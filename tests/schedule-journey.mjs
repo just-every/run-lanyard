@@ -43,7 +43,8 @@ export async function scheduleJourney(){
     await route.continue()
    })
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('SCHEDULE-001 page error:',e.message)})
-   const open=()=>page.goto(h.origin+`/app/schedule?week=${week}&site=all&view=draft`,{waitUntil:'networkidle'})
+   const scheduleUrl=h.origin+`/app/schedule?week=${week}&site=all&view=draft`
+   const open=()=>page.goto(scheduleUrl,{waitUntil:'load'})
    await open();const form=()=>page.locator('[data-roster-form]'),rows=()=>form().locator('.shift-input')
    const submit=async(button,command)=>{
     const [response]=await Promise.all([
@@ -67,7 +68,25 @@ export async function scheduleJourney(){
    await submit(form().getByRole('button',{name:'Prepare draft',exact:true}),'roster.prepare')
    let state=await h.state(),draft=state.rosters.find(r=>r.week===week&&r.status==='draft');assert.ok(draft);const privateDraftIds=state.shifts.filter(x=>x.rosterId===draft.id&&x.status==='draft').map(x=>x.id)
    assert.equal((await h.state(people[0].cookie)).shifts.filter(x=>x.rosterId===draft.id).length,0,'draft never reaches employees')
-   await open();assert.ok(await page.locator('[data-saved-review]').isVisible());const initialReview=(await h.state()).scheduleReviews.find(r=>r.week===week),warnings=initialReview.warnings.filter(w=>w.kind==='budget');assert.ok(warnings.length);for(const warning of warnings)assert.ok((await page.locator('[data-saved-review]').innerText()).includes(warning.message))
+   // Reopening a saved draft must load its review even while the live preview is waiting.
+   const previewUrl=h.origin+'/api/lanyard/schedule/review'
+   const {promise:previewMayContinue,resolve:releasePreview}=Promise.withResolvers()
+   const holdPreview=async route=>{
+    if(route.request().frame().url()===scheduleUrl)await previewMayContinue
+    await route.continue()
+   }
+   await page.route(previewUrl,holdPreview)
+   try{
+    const [preview]=await Promise.all([
+     page.waitForRequest(request=>request.url()===previewUrl&&request.frame().url()===scheduleUrl),
+     open(),
+    ])
+    assert.equal(inFlight.get(preview)?.status,'pending','the reopened draft has a pending live preview')
+    assert.ok(await page.locator('[data-saved-review]').isVisible())
+   }finally{releasePreview()}
+   await page.getByRole('heading',{name:'Unsaved schedule review',exact:true}).waitFor()
+   await page.unroute(previewUrl,holdPreview)
+   const initialReview=(await h.state()).scheduleReviews.find(r=>r.week===week),warnings=initialReview.warnings.filter(w=>w.kind==='budget');assert.ok(warnings.length);for(const warning of warnings)assert.ok((await page.locator('[data-saved-review]').innerText()).includes(warning.message))
    // A real drag changes one day while preserving the span. Keyboard duration resizing is also available on mobile.
    const movedIndex=await rows().evaluateAll((rs,{id,week})=>rs.findIndex(r=>r.querySelector('[data-shift=staffId]').value===id&&r.querySelector('[data-shift=start]').value.slice(0,10)===week),{id:people[0].id,week});const movedRow=rows().nth(movedIndex),before=await movedRow.locator('[data-shift=start]').inputValue()
    await form().locator('[data-editor-view]').selectOption('week')

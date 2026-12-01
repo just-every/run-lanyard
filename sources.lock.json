@@ -5090,7 +5090,7 @@
       "executable": false
     },
     "tests/schedule-journey.mjs": {
-      "sha256": "92de260ac3ff50c895f3dcfd5e9d71f082b7b2d4de6e1bd11e20945d06e94774",
+      "sha256": "b7a714077cec5e470765a0e2eae0094ea706354f2002c10aa4e23c4daa6627b9",
       "executable": false
     },
     "tests/shiftwork-api.mjs": {
