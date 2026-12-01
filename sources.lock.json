@@ -1986,7 +1986,7 @@
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
-      "sha256": "bdab6bc192ae12b9dac4ca43ce2042f2e2bc65ef2b1fa9d31765ca03edb5fa2a",
+      "sha256": "d86ce6609bad29b5ade80c5795a4ce083bc318340de41d23992441ff80f815de",
       "executable": false
     },
     "src/lanyard/localization.ts": {
@@ -2042,7 +2042,7 @@
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
-      "sha256": "d68b4161e0820042095243a0ac1f2083b507453336196a92ba39f92e6b76e8cb",
+      "sha256": "3eb303bf5e4ba24c2e121b11dcd0735f2a84a09c952a13374af635564ce51cfa",
       "executable": false
     },
     "src/lanyard/ui/aca.ts": {

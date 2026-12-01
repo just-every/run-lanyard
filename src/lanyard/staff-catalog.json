@@ -387,6 +387,7 @@
   "Unable to verify employee. Repeated failures lock this kiosk.": "No se pudo verificar a la persona. Los fallos repetidos bloquean este reloj.",
   "Kiosk employee session expired or revoked": "La sesión del reloj compartido venció o fue revocada",
   "Kiosk is unavailable; ask the owner to enroll this device": "El reloj no está disponible; pide al propietario que inscriba este dispositivo",
+  "Kiosk is unavailable. Ask the owner or an authorized manager to enroll this device.": "El reloj no está disponible. Pide al propietario o a un encargado autorizado que registre este dispositivo.",
   "Access levels": "Niveles de acceso",
   "I confirm these times and breaks are accurate.": "Confirmo que estas horas y descansos son correctos.",
   "Entered for you: {0} · {1}{2}": "Registrado para ti: {0} · {1}{2}",
