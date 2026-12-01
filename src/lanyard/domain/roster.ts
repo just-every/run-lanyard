@@ -6,6 +6,7 @@ import {localDate} from './settings'
 import {patternFit,weeklyMaximumConflicts} from './patterns'
 import {link,actorName,confirmations} from './history'
 import {offerLog,draftOpenShift} from './openshifts'
+import {siteOf} from './team'
 // Glove's prepare/approve split and Dial's occurrence fences: publication acts
 // on the exact draft and all conflicts are checked inside its state version.
 /** An AVAIL-001 unavailable block wins; else the effective pattern's blocks or dated windows cover the whole time (adjacent ones chain). */
@@ -18,16 +19,44 @@ export function available(s:State,staffId:string,w:Record<string,any>) {
  return through>=w.end
 }
 export const onLeave=(s:State,staffId:string,w:Record<string,any>)=>s.leave.some(l=>l.staffId===staffId&&l.status==='approved'&&overlap(l,w))
+
+function insufficientTravel(s:State,shift:Row,others:Row[]){
+ const site=siteOf(s,shift),location=s.locations.find(l=>l.site===site)
+ if(!location)return false
+ const rules=s.travelrules.filter(r=>r.minimumMinutes>0&&(r.firstLocationId===location.id||r.secondLocationId===location.id))
+ if(!rules.length)return false
+ // Compare the actual transitions on either side of this shift. An intervening
+ // shift at any site changes the route even when its location has no rule.
+ let previous:Row|undefined,next:Row|undefined
+ for(const other of others){
+  if(other.end<=shift.start&&(!previous||other.end>previous.end))previous=other
+  if(other.start>=shift.end&&(!next||other.start<next.start))next=other
+ }
+ return [previous,next].some(neighbor=>{
+  if(!neighbor)return false
+  const neighborSite=siteOf(s,neighbor)
+  if(neighborSite===site)return false
+  const otherLocation=s.locations.find(l=>l.site===neighborSite)
+  const rule=rules.find(r=>r.firstLocationId===otherLocation?.id||r.secondLocationId===otherLocation?.id)
+  if(!rule)return false
+  const [first,second]=neighbor===previous?[neighbor,shift]:[shift,neighbor]
+  return (Date.parse(second.start)-Date.parse(first.end))/60000<rule.minimumMinutes
+ })
+}
+
 export function conflicts(c:Context,shifts:Row[],week:string) {
  const errors:{shiftId:string;staffId:string;reason:string}[]=[]
+ const published=c.s.shifts.filter(x=>x.status==='published'&&c.s.rosters.find(r=>r.id===x.rosterId)?.week!==week)
+ const scheduled=[...shifts,...published]
  for(const s of shifts) {
   const person=c.s.staff.find(p=>p.id===s.staffId)
   const reason=!person?.active||person.erased_at?'Staff inactive':patternFit(c.s,s.staffId,s)?.unavailable?'Marked unavailable':!available(c.s,s.staffId,s)?'Outside availability':onLeave(c.s,s.staffId,s)?'Approved leave':null
-  for(const reason of minorIssues(c.s,s.staffId,s,[...shifts,...c.s.shifts.filter(x=>x.status==='published'&&c.s.rosters.find(r=>r.id===x.rosterId)?.week!==week)]))errors.push({shiftId:s.id,staffId:s.staffId,reason})
+  for(const reason of minorIssues(c.s,s.staffId,s,scheduled))errors.push({shiftId:s.id,staffId:s.staffId,reason})
   const unqualified=qualification(c.s,s.staffId,s);if(unqualified)errors.push({shiftId:s.id,staffId:s.staffId,reason:unqualified})
   if(reason)errors.push({shiftId:s.id,staffId:s.staffId,reason})
-  const others=[...shifts.filter(x=>x.id!==s.id),...c.s.shifts.filter(x=>x.status==='published'&&c.s.rosters.find(r=>r.id===x.rosterId)?.week!==week)]
-  if(others.some(x=>x.staffId===s.staffId&&overlap(x,s)))errors.push({shiftId:s.id,staffId:s.staffId,reason:'Overlapping shift'})
+  const others=scheduled.filter(x=>x.id!==s.id&&x.staffId===s.staffId)
+  if(others.some(x=>overlap(x,s)))errors.push({shiftId:s.id,staffId:s.staffId,reason:'Overlapping shift'})
+  if(c.s.travelrules.length&&insufficientTravel(c.s,s,others))errors.push({shiftId:s.id,staffId:s.staffId,reason:'Insufficient travel time between locations'})
  }
  // AVAIL-001: publication and saved/approved pattern review share the weekly-limit check.
  errors.push(...weeklyMaximumConflicts(c.s,shifts,week))

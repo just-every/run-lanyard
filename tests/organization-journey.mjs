@@ -5,6 +5,74 @@ import {readFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 const pin=r=>({id:r.id,revision:r.revision})
 
+export async function travelTimeApi(h){
+ await h.finishSetup()
+ await h.cmd('settings.save',{timezone:'UTC'})
+ const alex=await h.person('synthetic-lanyard-1'),manager=await h.person('synthetic-lanyard-2','manager')
+ const business=await h.cmd('organization.business.save',{name:'Service group'})
+ const ocean=await h.cmd('organization.location.save',{businessId:business.id,name:'Ocean Beach',site:'Ocean Beach',timezone:'UTC'})
+ const mission=await h.cmd('organization.location.save',{businessId:business.id,name:'Mission',site:'Mission',timezone:'America/Los_Angeles'})
+ await h.cmd('organization.member.save',{staffId:alex.id,locationIds:[ocean.id,mission.id],departmentIds:[]})
+
+ const week='2027-01-04',nextWeek='2027-01-11'
+ await h.cmd('availability.save',{staffId:alex.id,start:week+'T00:00:00Z',end:'2027-01-12T00:00:00Z'})
+ const row=(site,start,end)=>({staffId:alex.id,site,start,end,breakMinutes:0})
+ const first=row(ocean.site,week+'T09:00:00Z',week+'T12:00:00Z')
+ const second=row(mission.site,week+'T12:15:00Z',week+'T15:00:00Z')
+ const overnight=row(mission.site,'2027-01-10T22:00:00Z','2027-01-10T23:45:00Z')
+ const prepare=(date,...shifts)=>h.cmd('roster.prepare',{week:date,shifts},manager.cookie)
+ const draft=await prepare(week,first,second,overnight)
+ assert.deepEqual(draft.conflicts,[],'without a configured pair the gap is allowed')
+
+ const settings=await h.send('/app/settings',undefined,h.owner)
+ assert.equal(settings.status,200)
+ assert.match(settings.text,/Travel times[\s\S]*name=organization\.travel\.save[\s\S]*Minimum travel time \(minutes\)/)
+ const pair={firstLocationId:ocean.id,secondLocationId:mission.id,minimumMinutes:30}
+ await h.cmd('organization.travel.save',pair,manager.cookie,403)
+ await h.cmd('organization.travel.save',{...pair,secondLocationId:ocean.id},h.owner,400)
+ await h.cmd('organization.travel.save',{...pair,minimumMinutes:-1},h.owner,400)
+ const formResponse=await h.mf.dispatchFetch(h.origin+'/app/action?name=organization.travel.save&returnTo=%2Fapp%2Fsettings',{
+  method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+  body:new URLSearchParams(pair)
+ })
+ assert.equal(formResponse.status,200)
+ const savedSettings=await formResponse.text()
+ assert.match(savedSettings,/(Ocean Beach ↔ Mission|Mission ↔ Ocean Beach) · 30 min/)
+ const [rule]=(await h.state()).travelrules
+ assert.equal(rule.minimumMinutes,30)
+ await h.cmd('organization.travel.save',{...pair,firstLocationId:mission.id,secondLocationId:ocean.id},h.owner,409)
+ assert.deepEqual((await h.state(manager.cookie)).travelrules,[])
+ await h.restart()
+ assert.deepEqual((await h.state()).travelrules,[rule])
+
+ const reason='Insufficient travel time between locations'
+ const publish=(r,status=200)=>h.cmd('roster.publish',pin(r),manager.cookie,status)
+ const version=(await h.state()).version
+ assert.match((await publish(draft,409)).error,new RegExp(reason))
+ assert.equal((await h.state()).version,version,'a settings change is enforced at publication and a refusal writes nothing')
+ const invalid=await prepare(week,first,second,overnight)
+ assert.deepEqual(invalid.conflicts,invalid.shifts.slice(0,2).map(x=>({shiftId:x.id,staffId:alex.id,reason})))
+ const review=await h.send('/app/schedule?week='+week+'&view=draft&site=all',undefined,manager.cookie)
+ assert.equal(review.status,200)
+ assert.match(review.text,new RegExp(alex.name+': '+reason))
+ const valid=await prepare(week,first,{...second,start:week+'T12:30:00Z'},overnight)
+ assert.deepEqual(valid.conflicts,[])
+ assert.equal((await publish(valid)).status,'published')
+
+ const arrival=row(ocean.site,nextWeek+'T00:00:00Z',nextWeek+'T02:00:00Z')
+ const reverse=await prepare(nextWeek,arrival)
+ assert.deepEqual(reverse.conflicts,[{shiftId:reverse.shifts[0].id,staffId:alex.id,reason}])
+ assert.match((await publish(reverse,409)).error,new RegExp(reason))
+ const onTime=await prepare(nextWeek,{...arrival,start:nextWeek+'T00:15:00Z'})
+ assert.deepEqual(onTime.conflicts,[])
+ assert.equal((await publish(onTime)).status,'published')
+
+ const disabled=await h.cmd('organization.travel.save',{...pair,...pin(rule),minimumMinutes:0})
+ assert.equal(disabled.versions[0].minimumMinutes,30)
+ await h.cmd('organization.travel.save',{...pair,...pin(rule)},h.owner,409)
+ assert.deepEqual((await prepare(nextWeek,arrival)).conflicts,[])
+}
+
 export async function organizationApi(h){
  const alex=await h.person('synthetic-lanyard-1'),manager=await h.person('synthetic-lanyard-2','manager')
  let business=await h.cmd('organization.business.save',{name:'Service group'})

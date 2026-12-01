@@ -2431,6 +2431,7 @@ test('AI-001: owner corrects extracted fields inspects sources and approves a dr
 test('POLICY-002: attributable source-versioned coverage and retained consequence previews refuse unauthorized and stale decisions atomically',async()=>{const {fairworkApi}=await import('./fairwork-journey.mjs');await fairworkApi()})
 test('POLICY-002: owner reviews coverage and change consequences in Settings',async()=>{const {fairworkBrowser}=await import('./fairwork-journey.mjs');await fairworkBrowser()})
 
+test('SCHEDULE-003: owner travel minimums name cross-site conflicts, refuse a 15-minute gap and accept 30 minutes in either direction',()=>run(async h=>{const {travelTimeApi}=await import('./organization-journey.mjs');await travelTimeApi(h)}))
 test('TEAM-001: owner organization records retain hierarchy and eligible locations without granting authority',()=>run(async h=>{const {organizationApi}=await import('./organization-journey.mjs');await organizationApi(h)}))
 test('TEAM-001: organization Settings creates two locations and a shared employee through native forms',async()=>{const {organizationBrowser}=await import('./organization-journey.mjs');await organizationBrowser()})
 test('ACCESS-003: organization scopes and editable role defaults separate scheduling time approval and payroll authority',()=>run(async h=>{const {organizationAccessApi}=await import('./organization-journey.mjs');await organizationAccessApi(h)}))

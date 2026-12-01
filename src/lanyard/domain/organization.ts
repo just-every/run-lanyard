@@ -1,4 +1,4 @@
-import {type Context,type State,type Row,keys,text,need,get,exact,put,staff} from './model'
+import {type Context,type State,type Row,keys,text,integer,need,get,exact,put,staff} from './model'
 import {timezone} from './settings'
 
 const history=(old:Row|undefined)=>old?[...(old.versions??[]),Object.fromEntries(Object.entries(old).filter(([k])=>k!=='versions'))]:[]
@@ -17,6 +17,20 @@ export function eligibleLocation(s:State,staffId:string,site:string){
 export function organization(c:Context,name:string,p:Record<string,any>){
  if(!name.startsWith('organization.'))return undefined
  need(c.a.role==='owner','Only the owner maintains the organization',403)
+ if(name==='organization.travel.save'){
+  keys(p,['id','revision','firstLocationId','secondLocationId','minimumMinutes'])
+  const [firstLocationId,secondLocationId]=[get(c.s,'locations',p.firstLocationId).id,get(c.s,'locations',p.secondLocationId).id].sort()
+  need(firstLocationId!==secondLocationId,'Choose two different locations')
+  const minimumMinutes=integer(p.minimumMinutes,'minimum travel minutes',0,Number.MAX_SAFE_INTEGER)
+  const old=p.id?get(c.s,'travelrules',p.id):undefined
+  if(old){
+   exact(old,p)
+   need(old.firstLocationId===firstLocationId&&old.secondLocationId===secondLocationId,'The location pair cannot change',409)
+  }else{
+   need(!c.s.travelrules.some(r=>r.firstLocationId===firstLocationId&&r.secondLocationId===secondLocationId),'A travel minimum already exists for this pair',409)
+  }
+  return put(c,'travelrules',{firstLocationId,secondLocationId,minimumMinutes,by:c.a.id,at:c.now,versions:history(old)},old)
+ }
  if(name==='organization.member.save'){
   keys(p,['id','revision','staffId','locationIds','departmentIds'])
   const person=staff(c,p.staffId),old=membership(c.s,person.id)
