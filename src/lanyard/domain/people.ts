@@ -5,7 +5,9 @@ import archivePolicy from '../archive-policy.mjs'
 import {freezeRates} from './workforce'
 import {requestFlags,overrideOf} from './leaverules'
 import {employment,employmentOf} from './offerorder'
-import {type Context,keys,text,integer,need,manager,self,staff,window,get,exact,put,sha,overlap} from './model'
+import {siteOf} from './team'
+import {weekOf} from './openshifts'
+import {type Actor,type Context,type Row,type State,keys,text,integer,need,manager,self,staff,window,get,exact,put,sha,overlap} from './model'
 /** An hourly rate in dollars ("19.00", 19 or empty) stored as whole cents. */
 export function cents(value:unknown):number|null {
  if(value===undefined||value===null||value==='')return null
@@ -13,7 +15,21 @@ export function cents(value:unknown):number|null {
  need(/^\d{1,4}(?:\.\d{1,2})?$/.test(raw),'Invalid hourly rate: use dollars, such as 19.00')
  return Math.round(Number(raw)*100)
 }
-// Willow leave: pending requests and a manager's explicit decision are distinct.
+function shiftsNeedingLeaveCoverage(s:State,r:Row) {
+ return s.shifts.filter(x=>x.staffId===r.staffId&&x.status==='published'&&overlap(x,r))
+}
+
+/** Project coverage for requests already scoped to the native reviewer's leave list. */
+export function leaveCoverage(s:State,a:Actor,requests:Row[]) {
+ const privateLeave=new Set(s.sickuses.map(u=>u.leaveId))
+ const weeks=new Map(s.rosters.map(r=>[r.id,r.week]))
+ const pending=requests.filter(r=>r.status==='pending'&&r.staffId!==a.staffId&&r.requestedBy!==a.id&&!privateLeave.has(r.id))
+ return Object.fromEntries(pending.map(r=>[r.id,shiftsNeedingLeaveCoverage(s,r)
+  .sort((a,b)=>a.start.localeCompare(b.start))
+  .map(x=>({start:x.start,end:x.end,label:x.label,site:siteOf(s,x),week:weeks.get(x.rosterId)??weekOf(s,x.start)}))]))
+}
+
+// Pending requests and a manager's explicit decision are distinct.
 export async function people(c:Context,name:string,p:Record<string,any>) {
  if(name==='staff.save') {
   need(c.a.role==='owner','Owner required',403);keys(p,['id','revision','name','email','payrollId','role','active','position','hourlyRate','site','employmentType','startDate'])
@@ -64,7 +80,7 @@ export async function people(c:Context,name:string,p:Record<string,any>) {
  }
  if(name==='leave.decide') {
   manager(c.a);keys(p,['id','revision','decision','override']);const r=get(c.s,'leave',p.id);need(!c.s.sickuses.some(u=>u.leaveId===r.id),'Use the private paid-leave review door',403);exact(r,p);need(r.status==='pending','Request already decided',409);need(['approved','rejected'].includes(p.decision),'Invalid decision');need(r.staffId!==c.a.staffId&&r.requestedBy!==c.a.id,'You cannot decide your own leave',403)
-  if(p.decision==='approved')need(!c.s.shifts.some(s=>s.staffId===r.staffId&&s.status==='published'&&overlap(s,r)),'Approved leave would conflict with a published shift',409)
+  if(p.decision==='approved')need(!shiftsNeedingLeaveCoverage(c.s,r).length,'Approved leave would conflict with a published shift',409)
   return put(c,'leave',{...r,status:p.decision,decidedBy:c.a.id,decidedAt:c.now,...(p.decision==='approved'?overrideOf(c,r,p):{})},r)
  }
  return undefined

@@ -1,9 +1,9 @@
 // LEAVE-002 under the week: the team leave calendar (approved and pending apart), the
 // manager's blackout dates and absence limits, the dates staff may not request, and
 // the override reason a conflicting approval needs.
-import {h,rows,form,field,hidden,exact,card,disclosure,empty,status,person,venue} from './shared'
+import {h,rows,form,field,hidden,exact,card,disclosure,empty,status,person,venue,manager} from './shared'
 import {type Week} from './week'
-import {day} from './format'
+import {day,when} from './format'
 import {leaveConflicts,datesOf,dayLabel} from '../domain/leaverules'
 
 const MODES:[string,string][]=[['refuse','Refuse requests'],['override','Send to a manager for an override']]
@@ -33,9 +33,38 @@ export function allowedNote(s:any) {
  const full=v.full.length?[`Already full: ${v.full.map((d:string)=>h(dayLabel(d))).join(', ')} (needs a manager’s override)`]:[]
  return `<div class="note"><p>Time off is limited on these dates:</p><ul>${[...closed,...full].map(x=>`<li>${x}</li>`).join('')}</ul></div>`
 }
-/** The approve control for a pending request: plain, or with the conflicts and an override reason. */
-export function approveLeave(s:any,r:any,back:string) {
+const requestAnchor=(id:string)=>`leave-${id}`
+const range=(r:{start:string;end:string},tz:string)=>`${h(when(r.start,tz))} – ${h(when(r.end,tz))}`
+
+function coverageReview(s:any,r:any) {
+ const shifts=s.leaveCoverage?.[r.id]
+ if(!shifts)return ''
+ if(!shifts.length)return '<p class="note">No published shifts need coverage.</p>'
+ const affected=shifts.map((x:{week:string;site:string;label?:string;start:string;end:string})=>{
+  const q=new URLSearchParams({week:x.week,site:x.site||'all',leaveReview:r.id})
+  const detail=[x.site,x.label].filter(Boolean).join(' · ')
+  return `<li><a class="text-link" href="/app/schedule?${h(q)}">Week of ${h(day(x.week))}</a> · ${range(x,venue(s))}${detail?` · ${h(detail)}`:''}</li>`
+ }).join('')
+ return `<p><strong>Published shifts needing coverage</strong></p><ul class="conflicts">${affected}</ul><p class="note">Publish coverage for these shifts before approving.</p>`
+}
+
+export function returnToLeave(w:Week) {
+ if(!w.leaveReview)return ''
+ const q=new URLSearchParams({week:w.week,site:w.site||'all'})
+ return `<p><a class="text-link" href="/app/schedule?${h(q)}#${h(requestAnchor(w.leaveReview))}">Return to time-off request</a></p>`
+}
+
+/** The approve control for a pending request, with any policy override it requires. */
+function approveLeave(s:any,r:any,back:string) {
+ if(s.leaveCoverage?.[r.id]?.length)return ''
  const found=leaveConflicts(rows(s,'staff'),rows(s,'leave'),rows(s,'leaverules'),venue(s),r)
  if(!found.length)return form('leave.decide',back,exact(r)+hidden('decision','approved'),'Approve','','primary small')
  return disclosure('Approve with override',`<ul class="conflicts">${found.map(x=>`<li>${h(x.text)}</li>`).join('')}</ul>${form('leave.decide',back,exact(r)+hidden('decision','approved')+field('override','Override reason','','text','required maxlength="500"'),'Approve with override','','primary small')}`,false,'inline-menu')
+}
+
+export function timeOff(s:any,back:string) {
+ const tz=venue(s),list=rows(s,'leave')
+ const decide=(r:any)=>manager(s)&&r.status==='pending'&&r.staffId!==s.actor.staffId&&r.requestedBy!==s.actor.id?`${coverageReview(s,r)}<div class="row-actions">${approveLeave(s,r,back)}${form('leave.decide',back,exact(r)+hidden('decision','rejected'),'Decline','','secondary small')}</div>`:''
+ const table=list.length?`<table class="list"><thead><tr><th>Person</th><th>Status</th><th>Off</th><th>Reason</th><th><span class="sr-only">Decide</span></th></tr></thead><tbody>${list.map(r=>`<tr id="${h(requestAnchor(r.id))}"><td>${h(person(s,r.staffId))}</td><td>${status(r.status,r.status==='rejected'?'declined':r.status)}</td><td>${range(r,tz)}</td><td>${h(r.reason)}${r.status==='pending'&&r.flags?.length?`<small>Needs an override: ${h(r.flags.join('; '))}</small>`:''}${r.override?`<small>Override: ${h(r.override.reason)}</small>`:''}</td><td>${decide(r)}</td></tr>`).join('')}</tbody></table>`:empty('No time off requested.','calendar')
+ return card('Time off',table,`<p class="card-note">${h(list.filter(r=>r.status==='pending').length)} waiting</p>`,'time-off')
 }

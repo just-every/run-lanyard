@@ -4,6 +4,121 @@ import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {harness} from './harness.mjs'
+
+export async function leaveCoverageJourney() {
+ const h=await harness()
+ let browser
+ try {
+  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
+  const people=[]
+  for(const [name,role,site] of [['Alex','staff','Harbor'],['Ben','staff','Harbor'],['Priya','manager','Harbor'],['Morgan','manager','Market']]){
+   const person=await h.person(name,role)
+   await h.cmd('staff.save',{id:person.id,revision:person.revision,name:person.name,email:person.email,payrollId:person.payrollId,role,site,active:true})
+   people.push(person)
+  }
+  const [alex,ben,priya,morgan]=people
+  await h.finishSetup()
+  await h.cmd('settings.save',{timezone:'UTC'})
+  const monday=new Date();monday.setUTCDate(monday.getUTCDate()+14-((monday.getUTCDay()+6)%7))
+  const date=offset=>new Date(monday.getTime()+offset*86400000).toISOString().slice(0,10)
+  const [week,sunday,nextWeek]=[date(0),date(6),date(7)]
+  const pin=({id,revision})=>({id,revision})
+  for(const staffId of [alex.id,ben.id])await h.cmd('availability.save',{staffId,start:sunday+'T17:00:00Z',end:nextWeek+'T12:00:00Z'})
+  const closing={staffId:alex.id,start:sunday+'T18:00:00Z',end:sunday+'T22:00:00Z',breakMinutes:0,site:'Harbor',label:'Closing counter'}
+  const opening={...closing,start:nextWeek+'T05:00:00Z',end:nextWeek+'T07:00:00Z',label:'Opening counter'}
+  const boundary={...opening,start:opening.end,end:nextWeek+'T10:00:00Z',label:'Morning counter'}
+  for(const [key,shifts] of [[week,[closing]],[nextWeek,[opening,boundary]]]){
+   const draft=await h.cmd('roster.prepare',{week:key,shifts},priya.cookie)
+   await h.cmd('roster.publish',pin(draft),priya.cookie)
+  }
+
+  const pageFor=async(person,width)=>{
+   const context=await browser.newContext({viewport:{width,height:900}})
+   const [name,...value]=person.cookie.split('=')
+   await context.addCookies([{name,value:value.join('='),url:h.origin}])
+   await scheduleAssets(context)
+   return context.newPage()
+  }
+  const submit=async(page,button,command)=>{
+   const [response]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).searchParams.get('name')===command),button.click()])
+   assert.equal(response.status(),200)
+   const result=page.locator('.notice[role="status"], .notice.error, [data-save-feedback]:has(a)').first()
+   assert.equal(await result.innerText({timeout:10000}),'Saved.')
+   return new URLSearchParams(response.request().postData())
+  }
+  const path=`/app/schedule?week=${week}&site=Harbor`
+  const staffPage=await pageFor(alex,390)
+  await staffPage.goto(h.origin+path)
+  const request=staffPage.locator('form[action*="name=leave.request"]')
+  await staffPage.getByText('Request time off',{exact:true}).filter({visible:true}).click()
+  await request.getByLabel('Time off starts').fill(sunday+'T21:00')
+  await request.getByLabel('Time off ends').fill(nextWeek+'T07:00')
+  await request.getByLabel('Reason').fill('Overnight family appointment')
+  await submit(staffPage,request.getByRole('button',{name:'Request time off'}),'leave.request')
+  const pending=(await h.state(alex.cookie)).leave[0]
+  assert.equal(pending.start,sunday+'T21:00:00.000Z')
+  assert.equal(pending.end,nextWeek+'T07:00:00.000Z')
+  assert.equal(pending.status,'pending')
+
+  const page=await pageFor(priya,1440),row=page.locator(`#leave-${pending.id}`)
+  await page.goto(h.origin+path)
+  assert.match(await row.innerText(),/Published shifts needing coverage/)
+  const affected=row.getByRole('link',{name:/^Week of /})
+  assert.deepEqual(await affected.evaluateAll(links=>links.map(link=>new URL(link.href).searchParams.get('week'))),[week,nextWeek])
+  assert.match(await row.innerText(),/Harbor · Closing counter/)
+  assert.match(await row.innerText(),/Harbor · Opening counter/)
+  assert.doesNotMatch(await row.innerText(),/Morning counter/)
+  assert.equal(await row.getByRole('button',{name:'Approve',exact:true}).count(),0)
+  const returnLink=page.getByRole('link',{name:'Return to time-off request'})
+  const otherCafe=await h.send(`${path}&leaveReview=${pending.id}`,undefined,morgan.cookie)
+  assert.equal(otherCafe.status,200)
+  assert.doesNotMatch(otherCafe.text,/Overnight family appointment|Return to time-off request/)
+  await staffPage.goto(h.origin+`${path}&leaveReview=${pending.id}`)
+  assert.equal(await staffPage.getByText('Published shifts needing coverage').count(),0)
+  assert.equal(await staffPage.getByRole('link',{name:'Return to time-off request'}).count(),0)
+
+  for(const [index,key] of [week,nextWeek].entries()){
+   await affected.first().click()
+   assert.equal(new URL(page.url()).searchParams.get('week'),key)
+   const editor=page.locator('[data-roster-form]')
+   await editor.locator('.shift-input').first().locator('[data-shift=staffId]').selectOption(ben.id)
+   await submit(page,editor.getByRole('button',{name:'Prepare draft'}),'roster.prepare')
+   assert.equal(await affected.count(),2-index,'a draft leaves the previous publication in force')
+   await page.getByRole('link',{name:/Review draft revision/}).click()
+   assert.ok(await returnLink.isVisible(),'draft review retains the request link')
+   await submit(page,page.getByRole('button',{name:'Publish this revision'}),'roster.publish')
+   assert.deepEqual((await h.state(alex.cookie)).leave[0],pending,'publication keeps the request pending')
+   await returnLink.click()
+   await page.waitForURL(url=>url.hash===`#leave-${pending.id}`)
+   assert.equal(await affected.count(),1-index)
+  }
+
+  const beforeApproval=(await h.state()).shifts
+  assert.deepEqual(beforeApproval.filter(x=>x.status==='published').map(x=>[x.label,x.staffId]).sort(),
+   [[closing.label,ben.id],[opening.label,ben.id],[boundary.label,alex.id]].sort())
+  assert.match(await row.innerText(),/No published shifts need coverage/)
+  await h.cmd('leave.decide',{id:pending.id,revision:pending.revision+1,decision:'approved'},priya.cookie,409)
+  const approval=await submit(page,row.getByRole('button',{name:'Approve',exact:true}),'leave.decide')
+  assert.equal(approval.get('id'),pending.id)
+  assert.equal(Number(approval.get('revision')),pending.revision)
+  assert.match(await row.innerText(),/approved/i)
+  const approved=(await h.state(alex.cookie)).leave[0]
+  assert.equal(approved.status,'approved')
+  assert.equal(approved.revision,pending.revision+1)
+  assert.equal(approved.decidedBy,(await h.state(priya.cookie)).actor.id)
+  assert.deepEqual((await h.state()).shifts,beforeApproval)
+ } finally {
+  try { await browser?.close() } finally { await h.close() }
+ }
+}
+
+async function scheduleAssets(context) {
+ await context.route('**/*',async route=>{const path=new URL(route.request().url()).pathname
+  if(path.startsWith('/fonts/')||path.startsWith('/brand/')||path.endsWith('.css')||path.endsWith('.js'))try{return await route.fulfill({body:await readFile(join(process.cwd(),'public',path.slice(1))),contentType:path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':path.endsWith('.svg')?'image/svg+xml':'font/woff2'})}catch{}
+  await route.continue()
+ })
+}
+
 export async function scheduleJourney(){
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
  try{
@@ -22,10 +137,7 @@ export async function scheduleJourney(){
    for(const site of ['Harbor','Market'])await h.cmd('forecast.save',{week,site,days:[100,100,100,100,100,100,100],budgetPercent:10})
    const context=await browser.newContext({viewport:{width,height:1000}});context.setDefaultTimeout(20000)
    const [name,...value]=priya.cookie.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
-   await context.route('**/*',async route=>{const path=new URL(route.request().url()).pathname
-    if(path.startsWith('/fonts/')||path.startsWith('/brand/')||path.endsWith('.css')||path.endsWith('.js'))try{return await route.fulfill({body:await readFile(join(process.cwd(),'public',path.slice(1))),contentType:path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':path.endsWith('.svg')?'image/svg+xml':'font/woff2'})}catch{}
-    await route.continue()
-   })
+   await scheduleAssets(context)
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('SCHEDULE-001 page error:',e.message)})
    const open=()=>page.goto(h.origin+`/app/schedule?week=${week}&site=all&view=draft`,{waitUntil:'networkidle'})
    await open();const form=()=>page.locator('[data-roster-form]'),rows=()=>form().locator('.shift-input')

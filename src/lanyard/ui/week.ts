@@ -32,6 +32,8 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const week=isMonday(q.get('week'))?q.get('week')!:focus&&manager(s)&&!waiting(thisWeek)&&waiting(addDays(thisWeek,7))?addDays(thisWeek,7):thisWeek
  const days=[0,1,2,3,4,5,6].map(i=>addDays(week,i)),sites=sitesOf(s)
  const site=siteOf(s,q,sites)
+ const requestedLeave=q.get('leaveReview')
+ const leaveReview=requestedLeave&&Object.hasOwn(s.leaveCoverage??{},requestedLeave)?requestedLeave:null
  const rosters=rows(s,'rosters').filter(r=>r.week===week),published=rosters.find(r=>r.status==='published'),draft=rosters.find(r=>r.status==='draft')
  const view:'published'|'draft'|null=q.get('view')==='draft'&&draft?'draft':published?'published':draft?'draft':null
  const roster=view==='draft'?draft:view==='published'?published:null
@@ -72,6 +74,6 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const unrated=new Set(atSite.filter(x=>basis(x)?basis(x).costCents===null:typeof staffOf(s,x.staffId)?.hourlyRateCents!=='number').map(x=>x.staffId)).size
  const people=new Set(shifts.map(x=>x.staffId)),confirmed=[...people].filter(id=>shifts.filter(x=>x.staffId===id).every(x=>x.confirmedAt)).length
  const headcount=rows(s,'staff').filter(p=>p.active&&(!site||p.site===site)).length
- return {tz,today,week,days,sites,site,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
+ return {tz,today,week,days,sites,site,leaveReview,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
 }
 export type Week=ReturnType<typeof weekModel>

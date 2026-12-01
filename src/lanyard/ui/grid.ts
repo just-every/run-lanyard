@@ -10,6 +10,7 @@ import {contactLink} from './contacts'
 const keyOf=(date:string)=>weekday(date).toLowerCase()
 export const link=(w:Week,extra:Record<string,string|null>={})=>{
  const q=new URLSearchParams();q.set('week',w.week);if(w.site)q.set('site',w.site);if(w.view==='draft'&&w.published)q.set('view','draft')
+ if(w.leaveReview)q.set('leaveReview',w.leaveReview)
  for(const [k,v] of Object.entries(extra)){if(v===null)q.delete(k);else q.set(k,v)}
  return '/app/schedule?'+q.toString()
 }

@@ -2157,6 +2157,7 @@ test('SCHEDULE-001: live review is read-only, persists conflicts and budgets, co
 }))
 
 test('SCHEDULE-001: visual service-week editing, resize, copy, bulk assignment, undo and reviewed publish work at 1440 and 390',async()=>{const {scheduleJourney}=await import('./schedule-journey.mjs');await scheduleJourney()})
+test('LEAVE-001: review affected weeks, publish replacements and approve the exact partial-day request',async()=>{const {leaveCoverageJourney}=await import('./schedule-journey.mjs');await leaveCoverageJourney()})
 
 
 test('PEOPLE-002: qualifications, expiring certificates, preferences, effective job rates, retained costs and inherited template/swap/pickup checks through HTTP',()=>run(async h=>{const {workforceApi}=await import('./workforce-journey.mjs');await workforceApi(h)}))

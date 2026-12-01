@@ -37,7 +37,7 @@ import {preferenceReport} from './fairness'
 import {type Actor,type Context,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
 import {actor,live,load,saved,commit} from './storage'
 import {offline,issuesFor} from './offline'
-import {people} from './people'
+import {leaveCoverage,people} from './people'
 import {shiftWork,workFor,answersFor} from './shiftwork'
 import {checkSegmentAssignments} from './worksegments'
 import {handoverFile} from './shiftworkfiles'
@@ -360,6 +360,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
   result.pickups=result.pickups.filter((r:any)=>s.openshifts.some(o=>o.id===r.openShiftId&&o.site===home))
   result.clocks=result.clocks.filter((r:any)=>siteOf(s,s.shifts.find(x=>x.id===r.shiftId)??r)===home)
  }
+ if(manages)result.leaveCoverage=leaveCoverage(s,a,result.leave)
  // TIME-009: managers see each waiting timesheet's approval review.
  if(manages)result.timesheets=result.timesheets.map((t:any)=>t.status==='submitted'?{...t,review:review(s,t)}:t)
  if(a.role==='owner')result.timesheets=result.timesheets.map((t:any)=>({...t,photoReview:photosForTime(s,t)}))
