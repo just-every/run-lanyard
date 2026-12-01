@@ -946,7 +946,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f147c3ad27a7492baa215a29603c0151ec128f2498f160d29ddb814ef9b4f55a",
+      "sha256": "228e42c76dc8aed3682ba7240dbe58c796939ac6ce6c25a5c1b19f85609ffa64",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -982,7 +982,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "165055d8ff65fb96da342003e43bcd5cf6da24b7a2ac4e47e979be7c69e10a27",
+      "sha256": "ae5aacb6960ffb7f65b43b6c6deb1668d52e4df98a302f640e7bcbe0f31e9edc",
       "executable": false
     },
     "scripts/build-agent-history.mjs": {

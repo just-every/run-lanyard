@@ -43,6 +43,22 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover pinned downloads
+
+On a container that reaches the npm registry but cannot download pnpm or Node
+through rer's automatic fetch, install the exact tools declared in
+`package.json` from npm. From the checkout root, with the launcher installed:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+npm exec --yes --package=node@22.20.0 -- rer dev
+```
+
+If only one download failed, use the corresponding recovery. Keep the tools on
+PATH for subsequent project commands in that shell. The npm execution wrapper
+applies the Node version to the launcher and its child processes together.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -55,9 +71,8 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Update the installed launcher with `rer update --version 0.2.80`. This keeps the
-launcher aligned with this edition's package pin. Then run `rer install` in the
-checkout. Backup and restore commands below preserve the original owner.
+The installed launcher dispatches project work to the exact package pin in
+`package.json`. Backup and restore commands below preserve the original owner.
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
