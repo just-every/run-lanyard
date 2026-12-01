@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7f11d02e13455920a71d1b29b23db5b46112677df20dc05fe43030fcd7a152d3",
+      "sha256": "a4a649f2688f4f390832a8e810d3e6d89805eb8925171a04fa4d8a84c77fdaa7",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5d378fac3eaa97abe636d9923c5768662c98ef0e5d56e999a9860f0ecbaffc4e",
+      "sha256": "0a0292f391ec1b990571a0419ab75e603240d15bdfb3cdeb65dba5bf1f92324d",
       "executable": false
     },
     "DEMO.md": {
@@ -1462,7 +1462,7 @@
       "executable": false
     },
     "src/lanyard/domain/attendance.ts": {
-      "sha256": "d3c05c4f054a48d3a96316f0938f34a9f510ef27e6c225517c9b33311835de9d",
+      "sha256": "733259e2414be770ab70a48134ca28ece19a7b290acdc89dace32131cf42fd7c",
       "executable": false
     },
     "src/lanyard/domain/audit-access.ts": {
@@ -1510,7 +1510,7 @@
       "executable": false
     },
     "src/lanyard/domain/coverage.ts": {
-      "sha256": "b4d3159201e271ba6fb43d9de62bc5061e70c753a8109f53f23baa94e93de83c",
+      "sha256": "3c4bef1e486f413b9c04e65f928ce1d5ae65dc5aa461e81e63a382726e26581d",
       "executable": false
     },
     "src/lanyard/domain/cutoff.ts": {
@@ -1686,7 +1686,7 @@
       "executable": false
     },
     "src/lanyard/domain/notice-subjects.ts": {
-      "sha256": "a40e954e10b7018846cb31e3473f41a9bff4384bcfa44f0e7beb12656159ca71",
+      "sha256": "855dccee9a241ecf15a7c024805cc4f9a15e3370e9188047d7b8e22324f87b0f",
       "executable": false
     },
     "src/lanyard/domain/notices.ts": {
@@ -1982,7 +1982,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "051728715ad559aa55cb854cff54961dc321fe5631d1e25dacb19d46174e888a",
+      "sha256": "2d4b371d66c55e619ca1141925454df2a2368db3cd70f0f4264be13d6d805941",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "042301833d84af7c6c597a2a5a50146f2f5cdcdc45faa870a8ac36a348c7706f",
+      "sha256": "387de12fb2259e0e2fc828203b0419bbf7d422826ea4e1397568b47c2cb592cc",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {

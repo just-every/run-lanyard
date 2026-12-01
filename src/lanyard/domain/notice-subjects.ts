@@ -1,6 +1,7 @@
 // NOTICE-002: current purposes only. Persistence, recipients and escalation belong
 // to notices.ts; these subjects contain no copied reasons, rates or private notes.
 import {type Row,type State,canonical} from './model'
+import {uncoveredShiftMinutes} from './attendance'
 import {confirmations,swapHistory} from './history'
 import {siteOf} from './team'
 import {instantAt} from './settings'
@@ -43,10 +44,9 @@ function confirmed(s:State,x:Row,since:string) {
  if(swap&&swap.to===x.staffId&&swap.at===since&&s.swaps.some(w=>w.id===swap.id&&w.status==='approved'))return true
  return x.callout?.coveredBy===x.staffId&&x.callout.approvedAt===since&&stamp(x.confirmedAt)
 }
-function received(s:State,x:Row,now:string) {
+function receivedPunch(s:State,x:Row,now:string) {
  const known=s.clocks.filter(k=>k.staffId===x.staffId&&k.start<=now&&(!k.receivedAt||k.receivedAt<=now))
- return known.some(k=>k.shiftId===x.id||!k.shiftId&&Math.abs(Date.parse(k.start)-Date.parse(x.start))<=7200000)||
-  s.timesheets.some(t=>t.staffId===x.staffId&&t.status==='approved'&&(!t.approvedAt||t.approvedAt<=now)&&t.start<x.end&&t.end>x.start)
+ return known.some(k=>k.shiftId===x.id||!k.shiftId&&Math.abs(Date.parse(k.start)-Date.parse(x.start))<=7200000)
 }
 function timeSite(s:State,t:Row) {
  const clock=s.clocks.find(k=>k.id===t.clockId),shift=s.shifts.find(x=>x.id===clock?.shiftId)
@@ -70,7 +70,7 @@ function shiftSubjects(s:State,now:string,out:NoticeSubject[]) {
   }
   // CLOCK-004 keeps its own enabled rules and closes only on received facts.
   const attendance=s.attendrules.find(r=>r.site===site)
-  if(attendance&&minutes(attendance.graceMinutes)&&minutes(attendance.noShowMinutes)&&!received(s,x,now)) {
+  if(attendance&&minutes(attendance.graceMinutes)&&minutes(attendance.noShowMinutes)&&!receivedPunch(s,x,now)&&uncoveredShiftMinutes(s,x,site,now)>0) {
    out.push({...base,kind:'late',due:after(x.start,attendance.graceMinutes),label:'Missing clock-in: late alert',employee:false})
    out.push({...base,kind:'no-show',due:after(x.start,attendance.noShowMinutes),label:'Missing clock-in: no-show alert',employee:false})
   }

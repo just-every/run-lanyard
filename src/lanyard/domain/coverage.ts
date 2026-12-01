@@ -2,6 +2,7 @@ import {priced} from './workforce'
 // COVER-003: a coverage case follows the published assignment. An accepted offer
 // is the in-app acknowledgment; only a recorded replacement punch verifies cover.
 import {type Actor,type Row,type State,instant,manager} from './model'
+import {uncoveredShiftMinutes} from './attendance'
 import {siteOf} from './team'
 import {cost,project} from './overtime'
 import {weekOf} from './openshifts'
@@ -26,9 +27,8 @@ export function coverageCase(s:State,x:Row,asOf:string) {
  const known=s.clocks.filter(k=>k.staffId===x.staffId&&k.start<=asOf)
  const punch=known.find(k=>k.shiftId===x.id)??known.find(k=>!k.shiftId&&Math.abs(Date.parse(k.start)-Date.parse(x.start))<=7200000)
  const clock=c.coveredBy&&punch?{clockId:punch.id,start:punch.start,receivedAt:punch.receivedAt,receivedAfter:punch.receivedAt>asOf}:null
- const approvedTime=s.timesheets.some(t=>t.staffId===x.staffId&&t.status==='approved'&&t.start<x.end&&t.end>x.start)
  const noShowAt=rule?new Date(Date.parse(x.start)+rule.noShowMinutes*60000).toISOString():null
- const missed=Boolean(c.coveredBy&&!clock&&!approvedTime&&noShowAt&&asOf>=noShowAt)
+ const missed=Boolean(c.coveredBy&&!clock&&noShowAt&&asOf>=noShowAt&&uncoveredShiftMinutes(s,x,cafe,asOf)>0)
  const status=clock?'verified':asOf>=x.end?'expired':missed?'reopened':c.coveredBy?'assigned':'waiting'
  const shiftCents=(id:string)=>priced(s,id,x).costCents
  const originalShiftCents=shiftCents(c.staffId)

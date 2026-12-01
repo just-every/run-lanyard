@@ -15,10 +15,16 @@ function punchFor(s:State,x:Row,asOf:string) {
  const known=s.clocks.filter(k=>k.staffId===x.staffId&&k.start<=asOf)
  return known.find(k=>k.shiftId===x.id)??known.find(k=>!k.shiftId&&Math.abs(at(k.start)-at(x.start))<=2*3600000)
 }
-/** Count gaps in the scheduled span after combining same-cafe approved intervals. */
-function uncoveredShiftMinutes(s:State,x:Row,cafe:string) {
- const start=at(x.start),end=at(x.end)
- const intervals=s.timesheets.filter(t=>t.staffId===x.staffId&&t.status==='approved'&&overlap(t,x)&&siteOf(s,t)===cafe)
+/** Count gaps in the scheduled span using same-cafe intervals approved at the read instant. */
+export function uncoveredShiftMinutes(s:State,x:Row,cafe:string,asOf:string) {
+ const start=at(x.start),end=at(x.end),readAt=at(asOf)
+ const intervals=s.timesheets.filter(t=>{
+  if(t.staffId!==x.staffId||!overlap(t,x)||siteOf(s,t)!==cafe||t.approvedAt&&at(t.approvedAt)>readAt)return false
+  if(t.status==='approved')return true
+  if(t.status!=='superseded')return false
+  const replacement=s.timesheets.find(next=>next.id===t.supersededBy)
+  return Boolean(replacement?.approvedAt&&at(replacement.approvedAt)>readAt)
+ })
   .map(t=>({start:Math.max(start,at(t.start)),end:Math.min(end,at(t.end))}))
   .sort((a,b)=>a.start-b.start)
  let coveredThrough=start,uncovered=0
@@ -38,7 +44,7 @@ export function attendanceFact(s:State,x:Row,asOf:string) {
   const cafe=siteOf(s,x),rule=s.attendrules.find(r=>r.site===cafe),grace=(rule?.graceMinutes??0)*60000,k=punchFor(s,x,asOf)
   const closed=k?.end&&k.end<=asOf,onBreak=k&&!closed&&(k.breaks??[]).some((b:any)=>b.start<=asOf&&(!b.end||b.end>asOf))
   const lateMinutes=k?Math.max(0,Math.round((at(k.start)-at(x.start))/60000)):null
-  const uncoveredMinutes=k?null:uncoveredShiftMinutes(s,x,cafe)
+  const uncoveredMinutes=k?null:uncoveredShiftMinutes(s,x,cafe,asOf)
   const status=k?(closed?'done':onBreak?'on break':'present'):uncoveredMinutes===0?'approved time':at(asOf)<at(x.start)?'scheduled':at(asOf)<at(x.start)+grace?'due':rule&&at(asOf)>=at(x.start)+rule.noShowMinutes*60000?'no-show':'missing'
   const conflicts=[...(k?.exceptions??[]),...(x.callout&&!x.callout.coveredBy?['called out, waiting for cover']:[])]
   const alert=rule&&(status==='missing'||status==='no-show')?{kind:status==='no-show'?'no-show':'late',since:new Date(at(x.start)+(status==='no-show'?rule.noShowMinutes*60000:grace)).toISOString(),acknowledged:s.attendacks.filter(r=>r.shiftId===x.id&&r.staffId===x.staffId).map(({by,byName,at,note})=>({by,byName,at,note}))}:null

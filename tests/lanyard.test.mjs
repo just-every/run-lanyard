@@ -856,11 +856,11 @@ test('CLOCK-006: an owner’s break, injury, cash-tip and fit-for-duty questions
   assert.deepEqual([first.answers[1].text, first.answers[1].version], ['Did you take all your breaks?', 1])
 }))
 
-const attendanceNow = '2026-10-12T16:00:00Z'
+const attendanceNow = '2026-10-12T16:00:00.500Z'
 test('CLOCK-004: live punch and no-show states, coverage by a replacement punch, and partial and full approved time', () => run(async h => {
   const [ana, ben, cy, dee, eve, fay] = [await h.person('Ana'), await h.person('Ben'), await h.person('Cy'), await h.person('Dee'), await h.person('Eve'), await h.person('Fay')], priya = await h.person('Priya', 'manager'), omar = await h.person('Omar', 'manager')
   for (const p of [ana, ben, cy, dee, eve, fay, priya, omar]) await h.cmd('staff.save', { id: p.id, revision: p.revision, name: p.name, email: p.email, payrollId: p.payrollId, role: p.role, active: true, position: 'Barista', site: p === omar ? 'Mission' : 'Ocean Beach' })
-  const start = Date.parse(attendanceNow) - 3600000, iso = ms => new Date(ms).toISOString().replace('.000Z', 'Z'), min = m => iso(start + m * 60000)
+  const start = Math.floor(Date.parse(attendanceNow) / 60000) * 60000 - 3600000, iso = ms => new Date(ms).toISOString().replace('.000Z', 'Z'), min = m => iso(start + m * 60000)
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(start)), d = new Date(local + 'T00:00:00Z')
   const week = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10)
   for (const p of [ana, ben, cy, dee, eve, fay]) await h.cmd('availability.save', { staffId: p.id, start: iso(start - 86400000), end: iso(start + 2 * 86400000) })
@@ -904,6 +904,10 @@ test('CLOCK-004: live punch and no-show states, coverage by a replacement punch,
   await h.cmd('cover.approve', { id: yes.id, revision: yes.revision }, priya.cookie)
   const covered = row(await read(), eve)
   assert.deepEqual([covered.shiftId, covered.status, covered.alert.kind, covered.alert.acknowledged], [cyShift.shiftId, 'no-show', 'no-show', []])
+  const eveTime = await h.cmd('time.prepare', { staffId: eve.id, start: min(0), end: min(10), breakMinutes: 0, reason: 'Verified opening duties' })
+  await h.cmd('time.approve', { id: eveTime.id, revision: eveTime.revision })
+  const replacement = (await h.state(priya.cookie)).coverageCases.find(c => c.shiftId === cyShift.shiftId)
+  assert.deepEqual([replacement.status, replacement.exception?.kind, replacement.clock], ['reopened', 'replacement no-show', null])
   await h.cmd('clock.in', { commandId: 'eve', capturedAt: iso(Date.parse(attendanceNow) - 1000) }, eve.cookie)
   const closed = row(await read(), eve)
   assert.deepEqual([closed.status, closed.alert, closed.lateMinutes >= 60], ['present', null, true])
@@ -911,11 +915,15 @@ test('CLOCK-004: live punch and no-show states, coverage by a replacement punch,
   // Fay has no punch. Only approved intervals at the shift's cafe count toward its coverage.
   const prepare = (from, to, site = 'Ocean Beach', corrects) => h.cmd('time.prepare', { staffId: fay.id, start: min(from), end: min(to), breakMinutes: 0, reason: 'Verified missed punch', site, corrects })
   const approve = entry => h.cmd('time.approve', { id: entry.id, revision: entry.revision })
-  const coverage = async () => { const r = row(await read(), fay); return [r.status, r.uncoveredMinutes, r.alert?.kind ?? null, r.punch] }
+  const coverage = async asOf => { const r = row(await read(asOf), fay); return [r.status, r.uncoveredMinutes, r.alert?.kind ?? null, r.punch] }
+  const fayShiftId = row(now, fay).shiftId
+  const hasReminder = async () => (await h.state(priya.cookie)).notices.some(n => n.subject === fayShiftId && n.kind === 'no-show')
   const first = await prepare(-10, 15)
   assert.deepEqual(await coverage(), ['no-show', 50, 'no-show', null])
+  assert.equal(await hasReminder(), true)
   await approve(first)
   assert.deepEqual(await coverage(), ['no-show', 35, 'no-show', null])
+  assert.equal(await hasReminder(), true)
   assert.deepEqual(await read(undefined, omar.cookie), [])
   const partialPage = (await h.send('/app/time', undefined, priya.cookie)).text
   assert.match(partialPage, /<li><strong>Fay<\/strong>[^<]*No-show · 35 min uncovered/)
@@ -923,11 +931,17 @@ test('CLOCK-004: live punch and no-show states, coverage by a replacement punch,
   assert.deepEqual(await coverage(), ['no-show', 5, 'no-show', null])
   const otherCafe = await approve(await prepare(15, 20, 'Mission'))
   assert.deepEqual(await coverage(), ['no-show', 5, 'no-show', null])
-  await approve(await prepare(15, 20, 'Ocean Beach', otherCafe.id))
+  const gap = await approve(await prepare(15, 20, 'Ocean Beach', otherCafe.id))
   assert.deepEqual(await coverage(), ['approved time', 0, null, null])
+  assert.equal(await hasReminder(), false)
+  assert.deepEqual(await coverage(min(15)), ['missing', 50, 'late', null])
   const fullPage = (await h.send('/app/time', undefined, priya.cookie)).text
   assert.match(fullPage, /<li><strong>Fay<\/strong>[^<]*Approved time/)
   assert.ok(!fullPage.includes('min uncovered'))
+  const shortened = await prepare(16, 20, 'Ocean Beach', gap.id)
+  await h.cmd('time.approve', { id: shortened.id, revision: shortened.revision }, h.owner, 200, { 'x-test-now': String(Date.parse(min(61))) })
+  assert.deepEqual(await coverage(attendanceNow), ['approved time', 0, null, null])
+  assert.deepEqual(await coverage(min(61)), ['no-show', 1, 'no-show', null])
 }, { now: attendanceNow }))
 
 test('SCHEDULE-002: a saved week is applied to a holiday week at the same wall times, a recurring shift skips its exception date, conflicts name the person now on leave, one occurrence is edited and published while earlier weeks stay unchanged', () => run(async h => {
