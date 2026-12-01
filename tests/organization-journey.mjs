@@ -172,6 +172,9 @@ export async function organizationAccessApi(h){
  await h.cmd('staff.save',{...pin(contactManager),name:contactManager.name,email:contactManager.email,payrollId:contactManager.payrollId,role:'manager',active:true,site:'Ocean Beach'})
  const contactLevel=await h.cmd('access.level.save',{name:'Department contacts',departmentId:department.id,site:'',permissions:['contacts.view']})
  await h.cmd('access.grant',{levelId:contactLevel.id,staffId:contactManager.id,site:'Ocean Beach'})
+ const foreignReview=await h.send('/api/lanyard/schedule/review',{week,shifts:[{...shift,site:'Foreign',timezone:'UTC'}]},contactManager.cookie)
+ assert.equal(foreignReview.status,403,'a restricted manager cannot use full schedule review to read another business')
+ assert.equal(Object.hasOwn((await h.state(contactManager.cookie)).settings.siteTimezones,'Foreign'),false)
  assert.equal((await h.send('/api/lanyard/contacts/'+worker.id,undefined,contactManager.cookie)).status,200)
  assert.equal((await h.send('/api/lanyard/contacts/'+scheduler.id,undefined,contactManager.cookie)).status,404)
  const privateView=(await h.send('/api/lanyard/access',undefined,other.cookie)).value

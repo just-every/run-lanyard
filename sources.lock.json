@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "37338e3e65739442e135d6b58544c3551eb797d9e567d0720b7584e8862f64ef",
+      "sha256": "e70b418d75e6fdd7fd7086287f71a3ae09dc5cfbb942d568d150934e388b733c",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "755a1484236fab22542a0d6ffe34ba32382825aaef753ea3b00dac2a70a19c3e",
+      "sha256": "5b5de2b41620a9451e169b6513ea70567c94949688611baa7d70cfe72c00fa68",
       "executable": false
     },
     "DEMO.md": {
@@ -450,7 +450,7 @@
       "executable": false
     },
     "docs/SCHEDULE.md": {
-      "sha256": "3335c7e42a7b5e42bb01d0f9ba7c45754ac7cfb88766120493a8a83b75ece0c9",
+      "sha256": "6232bc9a20a0b4a07ef144cd169a6e086e15089197c03184625e7464ff6d991e",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -818,7 +818,7 @@
       "executable": false
     },
     "public/schedule-editor.js": {
-      "sha256": "09207b093b79c97c5887c5eee5ebd616b35fa23abbd3d9a9089d58d703743f3f",
+      "sha256": "ac62c5339e1621621ea1a92909205d27aac443a44c5c0c71a38b7368a0db7b02",
       "executable": false
     },
     "public/shiftwork.js": {
@@ -1614,7 +1614,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "b9257c4a1acbb6379cedaef89fcdc601713760733315fbb37b14a21c8c203fb5",
+      "sha256": "c9b1c03e2698041cb01d8c05cefe32dded403a807274a3deb8440c5bdad7a45c",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -1874,7 +1874,7 @@
       "executable": false
     },
     "src/lanyard/domain/roster.ts": {
-      "sha256": "22a814f017790bbc204e8bb1d9a366423d4adf38e0ec4cb264bca8746501488a",
+      "sha256": "56bdf9d83f57f9cf44e8a474e9d1f20e247da264d3fe253a008b627ff179a688",
       "executable": false
     },
     "src/lanyard/domain/rounding.ts": {
@@ -1898,7 +1898,7 @@
       "executable": false
     },
     "src/lanyard/domain/settings.ts": {
-      "sha256": "c5768400daf33fbf3551dbb295207d4292d9e25ecd9a2acf7861a3c639cf3f41",
+      "sha256": "00f3f1fe44da7b20827b0cf6db8f665780b27a660ea3df0d82ba5b2e46364b36",
       "executable": false
     },
     "src/lanyard/domain/shiftwork.ts": {
@@ -1942,7 +1942,7 @@
       "executable": false
     },
     "src/lanyard/domain/templates.ts": {
-      "sha256": "5b067fe1d0f24ada6f52a81fedb180395e600d4b3f25b499102605e371a835df",
+      "sha256": "8a80d295f552105adf6d65d0583087afa6715ca0ca2d3d5b9680a04c9b8cdc83",
       "executable": false
     },
     "src/lanyard/domain/time.ts": {
@@ -2334,7 +2334,7 @@
       "executable": false
     },
     "src/lanyard/ui/schedule-editor.ts": {
-      "sha256": "3a84d858a20e8e919c82c02126521de67f8694e77ad8852427899a8cf0731289",
+      "sha256": "4b14858dc957e070e77aa8dc8f141580dabc5dd4b85fdcf429a9d3d7e185eb68",
       "executable": false
     },
     "src/lanyard/ui/schedule-review.ts": {
@@ -2374,7 +2374,7 @@
       "executable": false
     },
     "src/lanyard/ui/templates.ts": {
-      "sha256": "ee59d94e8dfea583f791cd3a933827112126a2d061246854d2989ef787a8365a",
+      "sha256": "d909448448900a0aa4ecfa3c46717e4f1334e85bd90200c8d2e27e56e960d9cf",
       "executable": false
     },
     "src/lanyard/ui/time.ts": {
@@ -4774,7 +4774,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "5d01ff77de7d576752d83842779b6ef01571d4261ae2e44b10e549d18d6dfd24",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4958,7 +4958,7 @@
       "executable": false
     },
     "tests/organization-journey.mjs": {
-      "sha256": "7be71c73c56092a0701bd12fda0229fc119b854e8a410a563fe3bd5c243f81b3",
+      "sha256": "659cffa80645fefa23407b6735bd444b2dfdb3fc85ebd195e77f78e8538e6ac7",
       "executable": false
     },
     "tests/partner-api-journey.mjs": {
@@ -5114,7 +5114,7 @@
       "executable": false
     },
     "tests/site-timezone-journey.mjs": {
-      "sha256": "5314fd09e781afbbede0053cc98932410bfef10e686253c3421e7fb8b36109ff",
+      "sha256": "8199ec0f85bb019fe473ff09b7d625220ee8947eb404cc8e309ca011658b008b",
       "executable": false
     },
     "tests/site/site.test.mjs": {

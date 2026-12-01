@@ -48,9 +48,11 @@ export function draftWeek(c:Context,weekInput:unknown,inputs:any,openInputs?:Rec
   const w=work(value),person=staff(c,value.staffId)
   const job=text(value.job,'job',80,true),site=text(value.site,'site',80,true)||person.site||'',tz=siteTimezone(c.s,site)
   need(value.timezone===undefined||value.timezone===tz,'Cafe timezone changed; reload the schedule before preparing this shift',409)
-  const legacy=()=>inWeek(localDate(w.start,c.s.timezone))&&previous.some(x=>x.staffId===person.id&&(x.site||person.site||'')===site&&x.start===w.start&&x.end===w.end)
-  need(inWeek(localDate(w.start,tz))||legacy(),'Shift must start in the selected week in its cafe’s local time')
-  return {job,staffId:person.id,...w,label:text(value.label,'label',120,true),site,rateBasis:rateBasis(c.s,person.id,{...w,job,site})}
+  // UTC-only integrations and older venue-week rows retain their existing week.
+  const venueWeek=()=>inWeek(localDate(w.start,c.s.timezone))&&(value.timezone===undefined||
+   previous.some(x=>x.staffId===person.id&&(x.site||person.site||'')===site&&x.start===w.start))
+  need(inWeek(localDate(w.start,tz))||venueWeek(),'Shift must start in the selected week in its cafe’s local time')
+  return {job,staffId:person.id,...w,label:text(value.label,'label',120,true),site,scheduleTimezone:tz,rateBasis:rateBasis(c.s,person.id,{...w,job,site})}
  })
  // Replaced private draft rows remain archived, but are never published history.
  const prior=c.s.rosters.find(r=>r.week===week&&r.status==='draft');if(prior){for(const s of c.s.shifts.filter(s=>s.rosterId===prior.id&&s.status!=='replaced-draft'))put(c,'shifts',{...s,status:'replaced-draft'},s);for(const o of c.s.openshifts.filter(o=>o.rosterId===prior.id&&o.status==='draft'))put(c,'openshifts',{...o,status:'replaced-draft'},o)}
@@ -65,7 +67,10 @@ export function roster(c:Context,name:string,p:Record<string,any>) {
   prepare(c.a);keys(p,['week','shifts']);return draftWeek(c,p.week,p.shifts)
  }
  if(name==='roster.publish') {
-  manager(c.a);keys(p,['id','revision','reason']);const r=get(c.s,'rosters',p.id);exact(r,p);need(r.status==='draft','Only drafts can be published',409);need(r.timezone===c.s.timezone,'Venue timezone changed; prepare this roster again',409);const shifts=c.s.shifts.filter(s=>s.rosterId===r.id&&s.status==='draft'),issues=conflicts(c,shifts,r.week);need(shifts.length>0||c.s.openshifts.some(o=>o.rosterId===r.id&&o.status==='draft'),'Empty roster',409);need(!issues.length,issues.map(x=>x.reason).join('; '),409)
+  manager(c.a);keys(p,['id','revision','reason']);const r=get(c.s,'rosters',p.id);exact(r,p);need(r.status==='draft','Only drafts can be published',409);need(r.timezone===c.s.timezone,'Venue timezone changed; prepare this roster again',409)
+  const shifts=c.s.shifts.filter(s=>s.rosterId===r.id&&s.status==='draft')
+  need(shifts.every(x=>x.scheduleTimezone===undefined||x.scheduleTimezone===siteTimezone(c.s,x.site||c.s.staff.find(p=>p.id===x.staffId)?.site||'')),'Cafe timezone changed; prepare this roster again',409)
+  const issues=conflicts(c,shifts,r.week);need(shifts.length>0||c.s.openshifts.some(o=>o.rosterId===r.id&&o.status==='draft'),'Empty roster',409);need(!issues.length,issues.map(x=>x.reason).join('; '),409)
   // SCHEDULE-006: each row continues the shift line it repeats from the current revision.
   const lines=link(c.s,r.week,shifts)
   for(const old of c.s.rosters.filter(x=>x.week===r.week&&x.status==='published')){put(c,'rosters',{...old,status:'superseded'},old);for(const s of c.s.shifts.filter(s=>s.rosterId===old.id&&s.status==='published'))put(c,'shifts',{...s,status:'superseded'},s)}

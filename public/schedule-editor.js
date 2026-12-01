@@ -7,7 +7,8 @@ window.LanyardSchedule={start({localToUTC,wallAt}) {
  const values=r=>Object.fromEntries(fields.map(k=>[k,control(r,k).value]))
  const siteZones=new Map(Object.entries(JSON.parse(form.dataset.siteTimezones))),homeSites=new Map(Object.entries(JSON.parse(form.dataset.homeSites)))
  const siteFor=x=>x.site.trim()||homeSites.get(x.staffId)||''
- const zoneFor=x=>siteZones.get(siteFor(x))??document.body.dataset.timezone
+ const venueZone=document.body.dataset.timezone,originalWeek=form.elements.week.value
+ const zoneFor=x=>siteZones.get(siteFor(x))??venueZone
  const saved=new Map(rows().filter(r=>r.dataset.sourceShift).map(r=>[r.dataset.sourceShift,{start:r.dataset.startUtc,end:r.dataset.endUtc,zone:r.dataset.sourceZone}]))
  const snapshot=()=>rows().map(r=>({values:values(r),source:r.dataset.sourceShift,selected:r.querySelector('[data-select-shift]').checked}))
  let previous=JSON.stringify(snapshot()),request=0,timer,dragged
@@ -49,16 +50,23 @@ window.LanyardSchedule={start({localToUTC,wallAt}) {
  function draw(){
   const entries=rows().map(r=>{const v=values(r),zone=zoneFor(v);r.querySelector('[data-shift-zone]').textContent=zone;return {r,v,zone}})
   board.replaceChildren();const week=form.elements.week.value,select=form.querySelector('[data-editor-view]');if(!week)return
+  const weekEnd=addDays(week+'T00:00',7).slice(0,10)
+  const boardDay=(r,v,zone)=>{
+   const date=v.start.slice(0,10),original=saved.get(r.dataset.sourceShift)
+   if(week===originalWeek&&original?.zone===zone&&(date<week||date>=weekEnd)&&v.start===wallAt(original.start,zone).slice(0,16))return wallAt(original.start,venueZone).slice(0,10)
+   return date
+  }
   for(let i=0;i<7;i++){const date=addDays(week+'T00:00',i).slice(0,10);select.options[i+1].value=date;select.options[i+1].textContent=date}const filter=select.value
   for(let day=0;day<7;day++){
    const date=addDays(week+'T00:00',day).slice(0,10);if(filter!=='week'&&date!==filter)continue
    const col=node('section',undefined,board,'editor-day');col.dataset.date=date;node('h3',new Date(date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}),col)
    col.addEventListener('dragover',e=>{e.preventDefault();col.dataset.over='true'});col.addEventListener('dragleave',()=>delete col.dataset.over)
    col.addEventListener('drop',e=>{e.preventDefault();delete col.dataset.over;const r=rows()[dragged];if(!r)return;const v=values(r),days=Math.round((Date.parse(date)-Date.parse(v.start.slice(0,10)))/86400000);control(r,'start').value=addDays(v.start,days);control(r,'end').value=addDays(v.end,days);changed('Shift moved; prepare a draft to save it.')})
-   entries.forEach(({r,v,zone},i)=>{if(v.start.slice(0,10)!==date||!v.staffId)return
+   entries.forEach(({r,v,zone},i)=>{if(!v.staffId||boardDay(r,v,zone)!==date)return
     const card=node('div',undefined,col,'editor-shift');card.draggable=true;card.dataset.row=i;card.addEventListener('dragstart',e=>{dragged=i;card.dataset.dragging='true';status.textContent='Moving shift; drop on a day.';e.dataTransfer.setData('text/plain',String(i))});card.addEventListener('dragend',()=>{delete card.dataset.dragging;dragged=undefined})
+    const start=v.start.slice(0,10)===date?v.start.slice(11):v.start.replace('T',' ')
     const end=v.end&&v.end.slice(0,10)!==date?v.end.replace('T',' '):v.end.slice(11)
-    node('strong',control(r,'staffId').selectedOptions[0].textContent,card);node('small',`${v.start.slice(11)} – ${end} · ${v.label||'Shift'}${siteFor(v)?' · '+siteFor(v):''} · ${zone}`,card)
+    node('strong',control(r,'staffId').selectedOptions[0].textContent,card);node('small',`${start} – ${end} · ${v.label||'Shift'}${siteFor(v)?' · '+siteFor(v):''} · ${zone}`,card)
     node('small',`${v.breakMinutes} min meal`,card)
     const label=node('label','Duration in minutes',card),slider=node('input',undefined,label);slider.type='range';slider.min=Number(v.breakMinutes)+1;slider.max=2880;slider.step=1;slider.setAttribute('aria-label',`Resize ${control(r,'staffId').selectedOptions[0].textContent} shift`)
     try{

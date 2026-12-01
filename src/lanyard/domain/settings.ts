@@ -35,6 +35,21 @@ export function instantAt(day:string,time:string,tz:string) {
  for(let i=0;i<3;i++){const w=wall(guess,tz);guess+=target-Date.parse(`${w.date}T${w.time}:00Z`)}
  return new Date(guess).toISOString()
 }
+
+/** Resolve a schedule boundary only when the local minute occurs once. */
+export function scheduleInstantAt(day:string,time:string,tz:string) {
+ const target=Date.parse(`${day}T${time}:00Z`)
+ const candidates=new Set<number>()
+ for(const delta of [-86400000,0,86400000]){
+  const sample=target+delta,local=wall(sample,tz)
+  const candidate=target-(Date.parse(`${local.date}T${local.time}:00Z`)-sample)
+  const at=wall(candidate,tz)
+  if(at.date===day&&at.time===time)candidates.add(candidate)
+ }
+ need(candidates.size!==0,`${day} ${time} does not exist in ${tz}`,409)
+ need(candidates.size===1,`${day} ${time} occurs twice in ${tz}`,409)
+ return new Date([...candidates][0]).toISOString()
+}
 export function settings(c:Context,name:string,p:Record<string,any>) {
  if(name!=='settings.save')return undefined
  need(c.a.role==='owner','Owner required',403);keys(p,['timezone'])

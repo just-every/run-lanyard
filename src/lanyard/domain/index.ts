@@ -386,8 +386,12 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  {const week=weekOf(s,new Date().toISOString());result.tipChecks=manages?tipChecks(s,a,Array.from({length:35},(_,n)=>new Date(Date.parse(week+'T00:00:00Z')-n*86400000).toISOString().slice(0,10))):[]}
  const scopedRates=(r:any)=>manages&&mayReadPerson(s,a,r.staffId)?r:{...withoutRates(r),differentialBasis:!agent&&r.staffId===a.staffId&&earnSettings(s.earnings).estimates?(r.differentialBasis??[]).map((p:any)=>({date:p.date,minutes:p.minutes,costCents:p.costCents,baseCostCents:p.baseCostCents,additions:p.additions.map(()=>({}))})):[],holidayBasis:!agent&&r.staffId===a.staffId?(earnSettings(s.earnings).estimates?r.holidayBasis:hideRates(r.holidayBasis??[])):[]}
  result.shifts=result.shifts.map(scopedRates);result.timesheets=result.timesheets.map(scopedRates)
- const visibleSites=new Set([staff.find(p=>p.id===a.staffId)?.site,...result.shifts.map((x:any)=>x.site),...(result.shiftChanges??[]).map((x:any)=>x.site)])
- result.settings.siteTimezones=Object.fromEntries(s.locations.filter(l=>!agent&&(manages||visibleSites.has(l.site))).map(l=>[l.site,l.timezone]))
+ const home=staff.find(p=>p.id===a.staffId)?.site
+ const managerBusiness=a.role==='manager'?s.locations.find(l=>l.site===home)?.businessId:undefined
+ const visibleSites=new Set([...staff.map(p=>p.site),...result.shifts.map((x:any)=>x.site),...(result.shiftChanges??[]).map((x:any)=>x.site)])
+ result.settings.siteTimezones=Object.fromEntries(s.locations
+  .filter(l=>!agent&&(a.role==='owner'||visibleSites.has(l.site)||(managerBusiness&&l.businessId===managerBusiness)))
+  .map(l=>[l.site,l.timezone]))
  if(a.role==='manager')result.batches=result.batches.map((b:any)=>({...b,lines:b.lines.map(scopedRates)}))
  if(!manages)result.jobs=s.jobs.map(({versions,...r})=>r)
  // AUDIT-001: each role reads only its own slice of the activity list.
@@ -496,7 +500,10 @@ export async function coverageRead(db:D1Database,identity:Actor,asOf:string,site
 
 /** Read-only review of unsaved rows through the current native manager authority. */
 export async function previewSchedule(db:D1Database,identity:Actor,input:unknown) {
- const a=await live(db,identity),s=await load(db);manager(fresh(a,s));const p=object(input)
+ const identityNow=await live(db,identity),s=await load(db),a=fresh(identityNow,s),p=object(input)
+ manager(a)
+ // This preview includes the full week's review, including other cafes' budgets.
+ need(!restricted(s,a)&&!auditRestricted(s,a),'Full schedule review requires native manager access',403)
  const c={a,s,db,now:new Date().toISOString(),sql:[],entity:''} as import('./model').Context
  draftWeek(c,p.week,p.shifts)
  return scheduleReview(s,String(p.week),a)

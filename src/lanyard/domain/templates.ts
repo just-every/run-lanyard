@@ -4,11 +4,12 @@
 // and overlaps are rechecked and nothing is published or confirmed by copying.
 import {type Context,type Row,keys,text,integer,need,manager,put,get,exact} from './model'
 import {draftWeek} from './roster'
-import {instantAt,wall} from './settings'
+import {endOfScheduleWeek,instantAt,scheduleInstantAt,siteTimezone,wall} from './settings'
 
 // A slot with no staffId is a position-only row (COVER-002): applying it adds an open shift to the draft.
-type Slot={staffId:string;day:number;start:string;end:string;breakMinutes:number;label:string;site:string;position?:string;job?:string}
+type Slot={staffId:string;day:number;start:string;end:string;endDay?:number;siteLocal?:boolean;breakMinutes:number;label:string;site:string;position?:string;job?:string}
 const addDays=(date:string,n:number)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10)
+const daysBetween=(from:string,to:string)=>(Date.parse(to)-Date.parse(from))/86400000
 const isDate=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d
 const date=(v:unknown,label:string)=>{const d=text(v,label,10);need(isDate(d),`Invalid ${label}: use YYYY-MM-DD`);return d}
 const monday=(v:unknown)=>{const d=date(v,'week');need(new Date(d+'T00:00:00Z').getUTCDay()===1,'Week must be a Monday YYYY-MM-DD');return d}
@@ -21,12 +22,17 @@ function currentRows(c:Context,week:string) {
 }
 const input=(x:Row)=>({staffId:x.staffId,start:x.start,end:x.end,breakMinutes:x.breakMinutes,label:x.label??'',site:x.site??'',job:x.job??''})
 function slotOf(c:Context,week:string,x:Row):Slot {
- const a=wall(x.start,c.s.timezone),b=wall(x.end,c.s.timezone)
- return {staffId:x.staffId,day:Math.round((Date.parse(a.date)-Date.parse(week))/86400000),start:a.time,end:b.time,breakMinutes:x.breakMinutes,label:x.label??'',site:x.site??'',job:x.job??''}
+ const site=x.site||c.s.staff.find(p=>p.id===x.staffId)?.site||''
+ const zone=siteTimezone(c.s,site),local=wall(x.start,zone)
+ const siteLocal=Boolean(x.staffId)&&local.date>=week&&local.date<endOfScheduleWeek(week)
+ const tz=siteLocal?zone:c.s.timezone
+ const a=siteLocal?local:wall(x.start,tz),b=wall(x.end,tz)
+ return {staffId:x.staffId??'',day:daysBetween(week,a.date),start:a.time,end:b.time,endDay:daysBetween(a.date,b.date),siteLocal,breakMinutes:x.breakMinutes,label:x.label??'',site,job:x.job??''}
 }
 function rowOf(c:Context,week:string,s:Slot) {
- const day=addDays(week,s.day),start=instantAt(day,s.start,c.s.timezone),end=instantAt(s.end>s.start?day:addDays(day,1),s.end,c.s.timezone)
- return {staffId:s.staffId,start,end,breakMinutes:s.breakMinutes,label:s.label,site:s.site,job:s.job??''}
+ const day=addDays(week,s.day),endDay=addDays(day,s.endDay??(s.end>s.start?0:1))
+ const tz=s.siteLocal?siteTimezone(c.s,s.site):c.s.timezone,resolve=s.siteLocal?scheduleInstantAt:instantAt
+ return {staffId:s.staffId,start:resolve(day,s.start,tz),end:resolve(endDay,s.end,tz),...(s.siteLocal?{timezone:tz}:{}),breakMinutes:s.breakMinutes,label:s.label,site:s.site,job:s.job??''}
 }
 const dayList=(v:unknown)=>{if(v===undefined)return [0,1,2,3,4,5,6];const list=(Array.isArray(v)?v:[v]).map(d=>integer(typeof d==='string'?Number(d):d,'day',0,6));need(list.length>0,'Choose at least one day');return [...new Set(list)]}
 /** The week's posted open shifts, and those its open draft carries. */
@@ -64,11 +70,12 @@ export function templates(c:Context,name:string,p:Record<string,any>) {
   const except=(typeof p.except==='string'?p.except.split(/[\s,]+/).filter(Boolean):p.except??[]) as unknown[]
   need(Array.isArray(except)&&except.length<=100,'Invalid skipped dates')
   const breakMinutes=integer(typeof p.breakMinutes==='string'?Number(p.breakMinutes):p.breakMinutes??0,'breakMinutes',0,1440)
-  return put(c,'recurrences',{job:text(p.job,'job',80,true),staffId:person.id,days:dayList(p.days),start:clockTime(p.start,'start'),end:clockTime(p.end,'end'),breakMinutes,label:text(p.label,'label',120,true),site:text(p.site,'site',80,true),from,until,except:except.map(d=>date(d,'skipped date')),savedBy:c.a.id,savedAt:c.now},old)
+  const site=text(p.site,'site',80,true)||person.site||''
+  return put(c,'recurrences',{job:text(p.job,'job',80,true),staffId:person.id,days:dayList(p.days),start:clockTime(p.start,'start'),end:clockTime(p.end,'end'),breakMinutes,label:text(p.label,'label',120,true),site,siteLocal:true,from,until,except:except.map(d=>date(d,'skipped date')),savedBy:c.a.id,savedAt:c.now},old)
  }
  if(name==='recurrence.apply') {
   manager(c.a);keys(p,['week']);const week=monday(p.week)
-  const slots=c.s.recurrences.filter(r=>!r.removed).flatMap(r=>[0,1,2,3,4,5,6].filter(i=>{const d=addDays(week,i);return r.days.includes(i)&&d>=r.from&&d<=r.until&&!r.except.includes(d)}).map(day=>({staffId:r.staffId,day,start:r.start,end:r.end,breakMinutes:r.breakMinutes,label:r.label,site:r.site,job:r.job??''})))
+  const slots=c.s.recurrences.filter(r=>!r.removed).flatMap(r=>[0,1,2,3,4,5,6].filter(i=>{const d=addDays(week,i);return r.days.includes(i)&&d>=r.from&&d<=r.until&&!r.except.includes(d)}).map(day=>({staffId:r.staffId,day,start:r.start,end:r.end,breakMinutes:r.breakMinutes,label:r.label,site:r.site,siteLocal:r.siteLocal,job:r.job??''})))
   need(slots.length,'No recurring shifts fall in this week',409)
   return addToWeek(c,week,slots)
  }

@@ -3,7 +3,7 @@ import {h,form,field,card,staffSelect} from './shared'
 import {cafeTimezone,type Week} from './week'
 import {wallInput,zoneTime} from './format'
 export function shiftRow(s:any,w:Week,x?:any) {
- const site=x?.site??w.site,tz=x?w.shiftTimezone(x):cafeTimezone(s,site)
+ const site=x?x.site??'':w.site,tz=x?w.shiftTimezone(x):cafeTimezone(s,site)
  const at=(v:string)=>x?h(wallInput(v,tz)):''
  const original=x?` data-start-utc="${h(x.start)}" data-end-utc="${h(x.end)}" data-source-zone="${h(tz)}"`:''
  return `<div class="shift-input" data-source-shift="${h(x?.id??'')}"${original}><input type="hidden" data-shift="job" value="${h(x?.job??'')}"><label class="check"><input type="checkbox" data-select-shift> Select shift</label>${staffSelect(s,x?.staffId??'').replace('name="staffId"','data-shift="staffId"').replace(' required','')}<label>Starts<input type="datetime-local" step="60" data-shift="start" value="${at(x?.start)}"></label><label>Ends<input type="datetime-local" step="60" data-shift="end" value="${at(x?.end)}"></label><label>Meal minutes<input type="number" data-shift="breakMinutes" min="0" max="1440" value="${h(x?x.breakMinutes:30)}"></label><label>Position<input data-shift="label" maxlength="120" placeholder="Barista" value="${h(x?.label??'')}"></label><label>Cafe<input data-shift="site" list="schedule-cafes" maxlength="80" value="${h(site)}"><small data-shift-zone>${h(tz)}</small></label><button type="button" data-remove-shift class="secondary small">Remove</button></div>`
