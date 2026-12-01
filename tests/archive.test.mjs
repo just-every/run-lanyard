@@ -312,3 +312,45 @@ test('LINK-001: public CLI archive round trip preserves a partner draft and repl
   const after=await h.state(owner);assert.deepEqual(after.rosters,back.rosters);assert.deepEqual(after.shifts,back.shifts)
  }finally{if(h)await h.close();await rm(temporary,{recursive:true,force:true})}
 })
+
+test('POLICY-002: public CLI archive round trip preserves the exact employee consent decision', {timeout:300_000}, async()=>{
+  const temporary=await mkdtemp(join(tmpdir(),'lanyard-consent-archive-'))
+  const source=join(temporary,'source'),restored=join(temporary,'restored'),archive=join(temporary,'consent.rer')
+  const now='2026-10-27T12:00:00Z',week='2026-11-02',site='Archive cafe'
+  const start=week+'T14:00:00Z',end=week+'T22:00:00Z',pin=r=>({id:r.id,revision:r.revision})
+  let h
+  try {
+    for(const root of [source,restored])await checkout(root)
+    await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
+    h=await harness({root:source,now})
+    const employee=await h.person('ConsentArchive'),coworker=await h.person('ConsentCoworker')
+    await h.cmd('availability.save',{start,end},employee.cookie)
+    const roster=await h.cmd('roster.prepare',{week,shifts:[{staffId:employee.id,site,start,end,breakMinutes:30}]})
+    await h.cmd('roster.publish',pin(roster))
+    const shift=(await h.state()).shifts.find(r=>r.rosterId===roster.id)
+    await h.cmd('schedule.post',{week,site})
+    await h.cmd('fairwork.save',{site,preset:'Seattle',industry:'food-service',employees:500,locations:40,localEmployees:18,reason:'Reviewed coverage for the archive cafe'})
+    const review=await h.cmd('fairwork.preview',{shiftId:shift.id,shiftRevision:shift.revision,action:'change',start:week+'T15:00:00Z',end,reason:'Later opening for the delivery'})
+    const request=await h.cmd('fairwork.consent.request',pin(review))
+    const decision=await h.cmd('fairwork.consent.respond',{...pin(request),decision:'accepted'},employee.cookie)
+    const original=await h.state(),identity={auth:h.auth,owner:h.owner}
+    assert.deepEqual(original.fairworkconsents,[decision])
+    assert.equal(decision.status,'accepted')
+    assert.equal(decision.proposed.breakMinutes,30)
+    await h.close();h=null
+
+    await command(source,['export','--output',archive,'--no-queue'])
+    await command(restored,['import','--input',archive,'--yes','--no-queue'])
+    const exportedRows=async file=>(await readFile(file,'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(part=>part.kind==='part')
+    const reexport=join(temporary,'restored.rer')
+    await command(restored,['export','--output',reexport,'--no-queue'])
+    assert.deepEqual(await exportedRows(reexport),await exportedRows(archive))
+
+    h=await harness({root:restored,now,...identity})
+    await h.state(employee.cookie,401)
+    const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
+    for(const kind of ['fairworkpolicies','fairworkreviews','fairworkconsents','shifts','events'])assert.deepEqual(back[kind],original[kind],kind)
+    assert.deepEqual((await h.state(await h.signIn(employee.email))).fairworkconsents,[decision])
+    assert.deepEqual((await h.state(await h.signIn(coworker.email))).fairworkconsents,[])
+  }finally{if(h)await h.close();await rm(temporary,{recursive:true,force:true})}
+})

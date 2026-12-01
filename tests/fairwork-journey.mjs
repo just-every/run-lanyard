@@ -7,10 +7,10 @@ import {browserAssets} from './policy-settings-journey.mjs'
 const now='2026-10-27T12:00:00Z',site='Pike Street Cafe',week='2026-11-02'
 const pin=r=>({id:r.id,revision:r.revision})
 const coverage=(preset,more={})=>({site,preset,industry:preset==='San-Jose'?'all':'food-service',employees:preset==='San-Jose'?36:500,locations:40,localEmployees:18,subjectToBusinessTax:true,reason:'Reviewed employer headcount and cafe industry against the official source',...more})
-async function fixture(h){
+async function fixture(h,homeSite=site){
  await h.cmd('settings.save',{timezone:'UTC'})
  const maya=await h.person('MayaRivera'),manager=await h.person('RileyBrooks','manager')
- for(const [p,name,role]of [[maya,'Maya Rivera','staff'],[manager,'Riley Brooks','manager']])await h.cmd('staff.save',{...pin(p),name,email:p.email,payrollId:p.payrollId,role,active:true,site,position:'Barista',hourlyRate:'22.00'})
+ for(const [p,name,role]of [[maya,'Maya Rivera','staff'],[manager,'Riley Brooks','manager']])await h.cmd('staff.save',{...pin(p),name,email:p.email,payrollId:p.payrollId,role,active:true,site:homeSite,position:'Barista',hourlyRate:'22.00'})
  await h.cmd('availability.save',{start:week+'T00:00:00Z',end:'2026-11-08T23:59:00Z'},maya.cookie)
  const draft=await h.cmd('roster.prepare',{week,shifts:[{staffId:maya.id,site,start:week+'T20:00:00Z',end:week+'T23:00:00Z',breakMinutes:0},{staffId:maya.id,site,start:'2026-11-03T08:00:00Z',end:'2026-11-03T12:00:00Z',breakMinutes:0}]})
  await h.cmd('roster.publish',pin(draft));const state=await h.state(),shift=state.shifts.find(x=>x.start==='2026-11-03T08:00:00.000Z'&&x.status==='published')
@@ -150,7 +150,7 @@ export async function fairworkConsentApi(){
   const low=await h.cmd('fairwork.save',coverage('Seattle',{employees:499}))
   const below=await h.cmd('fairwork.preview',proposal)
   await unchanged(()=>h.cmd('fairwork.consent.request',pin(below),h.owner,409))
-  await h.cmd('fairwork.save',coverage('Seattle',{revision:low.revision}))
+  const covered=await h.cmd('fairwork.save',coverage('Seattle',{revision:low.revision}))
   const first=await h.cmd('fairwork.preview',proposal)
   assert.deepEqual((await h.state(maya.cookie)).fairworkconsents,[],'a saved review does not ask for consent')
   await unchanged(()=>h.cmd('fairwork.consent.request',pin(first),manager.cookie,403))
@@ -173,12 +173,28 @@ export async function fairworkConsentApi(){
   assert.equal(old.shiftId,shift.id);assert.equal(old.shiftRevision,shift.revision)
   assert.deepEqual(old.before,{...first.before,breakMinutes:shift.breakMinutes});assert.deepEqual(old.proposed,first.proposed)
 
+  const other=await harness({now,auth:{OWNER_EMAIL:'owner@other-venue.example'}})
+  try{
+   const otherMaya=await other.person('MayaRivera'),before=await other.state()
+   await other.state(maya.cookie,401)
+   assert.deepEqual((await other.state(otherMaya.cookie)).fairworkconsents,[])
+   await other.cmd('fairwork.consent.respond',{...pin(old),decision:'accepted'},otherMaya.cookie,403)
+   await other.cmd('fairwork.consent.request',pin(first),other.owner,404)
+   assert.deepEqual(await other.state(),before)
+  }finally{await other.close()}
+
   const revised=await h.cmd('fairwork.preview',{...proposal,start:'2026-11-03T07:30:00Z'})
   await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(old),decision:'accepted'},maya.cookie,409))
   assert.equal((await h.state(maya.cookie)).fairworkconsents.find(r=>r.id===old.id).current,false)
   const declined=await respond(await request(revised),'declined')
   assert.equal(declined.status,'declined');assert.equal(declined.decidedBy,employee.id);assert.equal(declined.decidedAt,new Date(now).toISOString())
   await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(declined),decision:'accepted'},maya.cookie,409))
+
+  const previousPolicyReview=await h.cmd('fairwork.preview',proposal)
+  const previousPolicyRequest=await request(previousPolicyReview)
+  await h.cmd('fairwork.save',coverage('Seattle',{revision:covered.revision}))
+  await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(previousPolicyRequest),decision:'accepted'},maya.cookie,409))
+  assert.equal((await h.state(maya.cookie)).fairworkconsents.find(r=>r.id===previousPolicyRequest.id).current,false)
 
   const final=await h.cmd('fairwork.preview',proposal),pending=await request(final)
   await unchanged(()=>h.cmd('fairwork.consent.respond',{...pin(pending),revision:pending.revision+1,decision:'accepted'},maya.cookie,409))
@@ -211,14 +227,24 @@ export async function fairworkBrowser({widths=[1440]}={}){
  try{for(const width of widths){
  const h=await harness({now}),context=await browser.newContext({viewport:{width,height:1000},extraHTTPHeaders:{'x-test-now':String(Date.parse(now))}})
  try{
-  const f=await fixture(h);await h.cmd('fairwork.save',coverage('Seattle'))
+  const f=await fixture(h,'Harbor Cafe')
   await h.finishSetup()
   await browserAssets(context)
   const [name,...value]=h.owner.split('=');await context.addCookies([{name,value:value.join('='),url:h.origin}])
-  const page=await context.newPage();await page.goto(h.origin+'/app/settings?site='+encodeURIComponent(site),{waitUntil:'networkidle'})
+  const page=await context.newPage();await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
+  const picker=page.locator('#policy-pick')
+  await picker.getByLabel('Cafe',{exact:true}).selectOption(site)
+  await picker.getByRole('button',{name:'Open policy',exact:true}).click();await page.waitForLoadState('networkidle')
   const account=page.getByLabel('Account',{exact:true});await account.focus();await page.getByRole('tooltip',{name:'Account menu',exact:true}).waitFor({state:'visible'})
   const panel=page.locator('#fairwork');await panel.scrollIntoViewIfNeeded()
+  const config=panel.locator('[data-fairwork-config]')
+  await config.getByLabel('Fair-workweek jurisdiction',{exact:true}).selectOption('Seattle')
+  await config.getByLabel('Employer industry',{exact:true}).selectOption('food-service')
+  await config.getByLabel('Worldwide employees',{exact:true}).fill('500')
+  await config.getByLabel('Coverage review reason',{exact:true}).fill('Reviewed coverage for published Pike Street shifts')
+  await config.getByRole('button',{name:'Save coverage review',exact:true}).click();await page.waitForLoadState('networkidle')
   assert.match(await panel.locator('[data-fairwork-coverage]').innerText(),/Covered/)
+  assert.match(await panel.innerText(),/Automated consent checks at publication.*remain incomplete/)
    const form=panel.locator('[data-fairwork-preview]');await form.getByLabel('Published shift',{exact:true}).selectOption(f.shift.id+'|'+f.shift.revision)
   await form.getByLabel('Proposed start',{exact:true}).fill('2026-11-03T07:00');await form.getByLabel('Proposed end',{exact:true}).fill('2026-11-03T12:00');await form.getByLabel('Change review reason',{exact:true}).fill('Earlier opening requested for the Pike Street market event')
   await form.getByRole('button',{name:'Record consequence preview',exact:true}).click();await page.waitForLoadState('networkidle')
@@ -248,7 +274,7 @@ export async function fairworkBrowser({widths=[1440]}={}){
   await cancelForm.getByRole('button',{name:'Record consequence preview',exact:true}).click();await page.waitForLoadState('networkidle');assert.equal(await page.locator('.notice.error').count(),0)
   const canceled=page.locator('[data-fairwork-review]').first();assert.match(await canceled.innerText(),/lost-hours · 240 minutes × 0.5/);await canceled.evaluate(el=>el.scrollIntoView({block:'start'}))
   if(process.env.FAIRWORK_SCREENS)await page.screenshot({path:join(process.env.FAIRWORK_SCREENS,`cancellation-${width}.png`)})
-  const config=panel.locator('[data-fairwork-config]');await config.getByLabel('Fair-workweek jurisdiction',{exact:true}).selectOption('custom');await config.getByLabel('Coverage review reason',{exact:true}).fill('Unlisted city requires employer-maintained review');await config.getByRole('button',{name:'Save coverage review',exact:true}).click();await page.waitForLoadState('networkidle');assert.match(await page.locator('[data-fairwork-coverage]').innerText(),/unmaintained/)
+  await config.getByLabel('Fair-workweek jurisdiction',{exact:true}).selectOption('custom');await config.getByLabel('Coverage review reason',{exact:true}).fill('Unlisted city requires employer-maintained review');await config.getByRole('button',{name:'Save coverage review',exact:true}).click();await page.waitForLoadState('networkidle');assert.match(await page.locator('[data-fairwork-coverage]').innerText(),/unmaintained/)
   if(process.env.FAIRWORK_SCREENS){await page.locator('[data-fairwork-coverage]').evaluate(el=>el.scrollIntoView({block:'start'}));await page.screenshot({path:join(process.env.FAIRWORK_SCREENS,`unmaintained-${width}.png`)})}
  }finally{await context.close();await h.close()}
  }}finally{await browser.close()}
