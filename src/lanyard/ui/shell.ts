@@ -4,12 +4,14 @@ import {localDay,localWeekday,html,t as tr} from '../localization'
 import {h,avatar,owner,manager,rows,staffOf} from './shared'
 import {addDays,dateKey,day,when} from './format'
 import {type Week} from './week'
+import branding from '../../branding.json'
+import {hasCustomWorkplace,workplace} from '../customization'
 
 export type Tab={key:string;label:string}
 function sitePicker(s:any,w:Week,path:string,q:URLSearchParams) {
  const to=(value:string)=>{const p=new URLSearchParams(q);p.set('site',value);p.delete('all');p.delete('cover');return `${path}?${p}`}
  const choices=w.hasDefaultCafe?[...w.sites,'']:w.sites,current=w.defaultCafe?'':w.site||'all'
- const title=(value:string)=>value==='all'?tr(s,'All cafes'):value||tr(s,'Default cafe')
+ const title=(value:string)=>value==='all'?(hasCustomWorkplace?workplace.all:tr(s,'All cafes')):value||(hasCustomWorkplace?workplace.unassigned:tr(s,'Default cafe'))
  const label=title(current)
  if(choices.length<2)return choices.length?html(s)`<span class="site-pick"><span>${h(label)}</span></span>`:''
  return html(s)`<details class="site-pick menu"><summary><span>${h(label)}</span><span class="chev" aria-hidden="true"></span></summary><div class="menu-list">${[...choices,'all'].map(v=>html(s)`<a href="${h(to(v))}"${v===current?' aria-current="true"':''}>${h(title(v))}</a>`).join('')}</div></details>`
@@ -29,7 +31,7 @@ function me(s:any) {
 }
 export function topbar(s:any,tabs:Tab[],tab:string,w:Week,q:URLSearchParams) {
  const path=`/app/${tab==='roster'?'schedule':tab}`,dated=['schedule','time'].includes(tab)
- return html(s)`<header class="topbar"><a class="brand" href="${s.auditOnly?h(path+'?'+q):'/app'}"><img src="/brand/mark.svg" alt="" width="50" height="38"><span>Lanyard</span></a>${['schedule','time','people'].includes(tab)?sitePicker(s,w,path,q):''}<nav class="tabs" aria-label="Lanyard">${tabs.map(tabItem=>html(s)`<a href="/app/${h(tabItem.key)}${s.auditOnly?'?'+h(q.toString()):''}"${tabItem.key===tab?' aria-current="page"':''}>${h(tr(s,tabItem.label))}${tabItem.key==='time'&&s.notices?.length?' · '+h(s.notices.length):''}</a>`).join('')}</nav>${dated?weekStepper(s,w,path,q):''}${tab==='schedule'?publishState(s,w):''}${me(s)}</header>`
+ return html(s)`<header class="topbar"><a class="brand" href="${s.auditOnly?h(path+'?'+q):'/app'}"><img src="/brand/mark.svg" alt="" width="50" height="38"><span>${h(branding.name)}</span></a>${['schedule','time','people'].includes(tab)?sitePicker(s,w,path,q):''}<nav class="tabs" aria-label="Lanyard">${tabs.map(tabItem=>html(s)`<a href="/app/${h(tabItem.key)}${s.auditOnly?'?'+h(q.toString()):''}"${tabItem.key===tab?' aria-current="page"':''}>${h(tr(s,tabItem.label))}${tabItem.key==='time'&&s.notices?.length?' · '+h(s.notices.length):''}</a>`).join('')}</nav>${dated?weekStepper(s,w,path,q):''}${tab==='schedule'?publishState(s,w):''}${me(s)}</header>`
 }
 /** Readable draft conflicts: who, when and why. */
 export function conflictList(s:any,list:any[],tz:string,shifts:any[]) {

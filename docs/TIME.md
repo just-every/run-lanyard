@@ -36,7 +36,7 @@ The employee opens the private English and Spanish prompt from the **Activity in
 
 ## Clock-in rules
 
-The owner sets **Clock-in rules** in **People**, per cafe and optionally per position (a position's rule replaces its cafe's). **Early clock-in** allows any time, refuses a clock-in before the window (the phone shows when clock-in opens) or accepts it and flags it for approval. **Clock-in without a shift** is allowed, accepted pending approval (flagged) or refused. A clock-in belongs to the shift in progress, else the next published shift starting within 12 hours; with none it is unscheduled. Flagged time keeps the captured clock times, shows **Flagged** in **To approve**, and is paid only after a manager approves it on its own.
+Without a saved rule, clock-ins are allowed with or without a published shift. The owner selects **Add a rule** under **People → Clock-in rules**, per cafe and optionally per position (a position's rule replaces its cafe's). A place appears after it is assigned to an active person in **People**. **Early clock-in** allows any time, refuses a clock-in before the window (the phone shows when clock-in opens) or accepts it and flags it for approval. **Clock-in without a shift** is allowed, accepted pending approval (flagged) or refused. A clock-in belongs to the shift in progress, else the next published shift starting within 12 hours; with none it is unscheduled. Flagged time keeps the captured clock times and shows **Flagged** in **To approve**. Bulk approval skips it. A manager must approve it individually before payroll export.
 
 ## Meal deductions
 

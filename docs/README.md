@@ -6,6 +6,7 @@ Publish the week's schedule, let staff clock in by phone, and export approved ho
 
 - [Getting started](GETTING-STARTED.md): run Lanyard, finish owner setup and invite your first people.
 - [Move in](MOVE-IN.md): bring staff details across with a reviewed CSV import.
+- [Adapt Lanyard](ADAPT.md): configure your installed branding, workplace wording, logbook and clock-in rules.
 
 ## Run the week
 

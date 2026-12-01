@@ -20,7 +20,11 @@ test('PUBLIC-001: the run site leads to installation and readable owner guides a
   const home = readFileSync(join(site, 'index.html'), 'utf8')
   assert.ok(attrs(home, 'href').includes('/run'), 'the homepage leads to installation at /run')
   assert.doesNotMatch(home, /localhost|127\.0\.0\.1|RER_[A-Z]/, 'the homepage shows no local addresses or rer output')
-  assert.ok(served('run') && served('docs'), '/run and /docs are built')
+  assert.ok(served('run') && served('docs') && served('docs/adapt'), '/run and the owner guides are built')
+  assert.match(readFileSync(join(site, 'run.html'), 'utf8'), /<title>Run Lanyard<\/title>/, 'the public run site keeps the seed identity')
+  const adoption = readFileSync(join(site, 'docs/adapt.html'), 'utf8')
+  assert.ok(attrs(adoption, 'href').includes('https://github.com/just-every/run-lanyard/blob/main/examples/fernleaf-field-services/README.md'))
+  assert.ok(attrs(adoption, 'href').includes('/docs/time#clock-in-rules'))
   assert.ok(attrs(home, 'href').includes('/docs'), 'the homepage leads to the owner guides at /docs')
   const server=createServer((request,response)=>{
     let file=resolve(site,'.'+decodeURIComponent(new URL(request.url,'http://local').pathname))
@@ -55,6 +59,9 @@ test('PUBLIC-001: the run site leads to installation and readable owner guides a
       if(width===390)await page.getByText('Browse the guide',{exact:true}).click()
       await page.getByRole('navigation',{name:'Documentation',exact:true}).filter({visible:true}).getByRole('link',{name:'Agent API',exact:true}).click()
       assert.equal(new URL(page.url()).pathname,'/docs/agents','the guide navigation exposes the contracted agent route')
+      // Measure the navigated document after its styles and fonts settle.
+      await page.waitForLoadState('networkidle')
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
       if(width===1440){
         const documentedVersions=await page.locator('#protocol-negotiation').evaluate(h=>{
           let list=h.nextElementSibling

@@ -8,6 +8,7 @@ const guides = [
   { slug: '', file: 'README.md', title: 'The Lanyard guide', group: 'Start here' },
   { slug: 'getting-started', file: 'GETTING-STARTED.md', title: 'Getting started', group: 'Start here' },
   { slug: 'move-in', file: 'MOVE-IN.md', title: 'Move in', group: 'Start here' },
+  { slug: 'adapt', file: 'ADAPT.md', title: 'Adapt Lanyard', group: 'Start here' },
   { slug: 'schedule', file: 'SCHEDULE.md', title: 'Schedule, call-outs and time off', group: 'Run the week' },
   { slug: 'time', file: 'TIME.md', title: 'Clock and timesheets', group: 'Run the week' },
   { slug: 'access-chat-kiosk', file: 'ACCESS-CHAT-KIOSK.md', title: 'Access levels, shared clocks and operational conversations', group: 'Run the week' },
@@ -28,7 +29,9 @@ function hrefFor(target: string): string | null {
   const [file, fragment] = target.split('#', 2)
   const guide = guides.find(guide => guide.file === file.replace(/^\.\//, ''))
   if (guide) return pathFor(guide.slug) + (fragment ? `#${fragment}` : '')
-  if (file === '../README.md') return `${repository}/blob/main/README.md${fragment ? `#${fragment}` : ''}`
+  if (/^\.\.\/(?:README\.md|rer-setup\.json|examples\/fernleaf-field-services\/README\.md|src\/lanyard\/customization\.json)$/.test(file)) {
+    return `${repository}/blob/main/${file.slice(3)}${fragment ? `#${fragment}` : ''}`
+  }
   if (target.startsWith('#') || /^\/(?!\/)/.test(target)) return target
   try {
     const url = new URL(target)
