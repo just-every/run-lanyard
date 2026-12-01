@@ -147,8 +147,8 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal(cron.outcome,'ok')
     const [cutoffPrompt]=(await h.state(cutoffWorker.cookie)).cutoffcases
     const cutoffReply=await h.cmd('time.cutoff.reply',{id:cutoffPrompt.id,revision:cutoffPrompt.revision,end:cutoffEnd,breakMinutes:27,attest:true},cutoffWorker.cookie)
-    const cutoffBefore=(await h.state(cutoffWorker.cookie)).cutoffcases
-    assert.equal(cutoffBefore[0].status,'awaiting_approval')
+    const cutoffBefore=await h.state(cutoffWorker.cookie)
+    assert.equal(cutoffBefore.cutoffcases[0].status,'awaiting_approval')
     const journal=await h.cmd('import.journal',{jobId:imported.job.id}),original=await h.state()
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
@@ -166,8 +166,8 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
     assert.deepEqual(back.cutoffcases,[],'the restored owner has no access to the employee inbox')
     const cutoffSession=await h.signIn(cutoffWorker.email),cutoffBack=await h.state(cutoffSession)
-    assert.deepEqual(cutoffBack.cutoffcases,cutoffBefore)
-    assert.deepEqual(cutoffBack.timesheets.find(t=>t.id===cutoffReply.timesheet.id),cutoffReply.timesheet)
+    assert.deepEqual(cutoffBack.cutoffcases,cutoffBefore.cutoffcases)
+    assert.deepEqual(cutoffBack.timesheets,cutoffBefore.timesheets)
     assert.deepEqual(back.agentKeys,[])
     assert.equal((await h.send(calendarPath)).status,404,'archived calendar credentials grant no restored authority')
     const restoredAlex=await h.signIn(alex.email),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)

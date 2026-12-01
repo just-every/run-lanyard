@@ -4782,7 +4782,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "a89ccd84f54f7492fb49385931476f541f42dfdaeb17e29520431faa83a70008",
+      "sha256": "25b0ca2c3aa4ce027cf3239ef06d43d8d2ce92cd894e144d01bad5bc343f04fb",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
