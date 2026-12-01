@@ -66,9 +66,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const historyHold=await h.cmd('privacy.hold',{staffId:alex.id,type:'history',hold:true,...privacyConsent})
     for(const type of ['notes','attachments'])await h.cmd('privacy.retention',{type,days:1,...privacyConsent})
     const csv=await readFile('tests/fixtures/staff.csv','utf8'),imported=await h.cmd('import.apply',{csv,fingerprint:(await h.cmd('import.preview',{csv})).fingerprint})
-    const homebaseFile=Buffer.from('Name,Email,Mobile Phone\nHomebase Staff,homebase@example.test,415-555-0120\n').toString('base64')
-    const homebasePreview=await h.cmd('import.homebase.preview',{fileData:homebaseFile})
-    const homebaseImport=await h.cmd('import.homebase.apply',{fileData:homebaseFile,fingerprint:homebasePreview.fingerprint})
     const logged=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Dish pit floor',attachments:[{name:'floor.txt',type:'text/plain',data:Buffer.from('floor inspection').toString('base64')},{name:'report.txt',type:'text/plain',data:Buffer.from('incident report').toString('base64')}]})
     // PAY-009: schedules and generated period dates survive the public CLI door.
     const calendarPerson=await h.person('Calendar')
@@ -136,11 +133,15 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal(scopedAudit.status,200,scopedAudit.text)
     assert.deepEqual(scopedAudit.value.rows.map(r=>r.sourceId).sort(),[kioskOut.value.result.timesheet.id,nativeOut.timesheet.id].sort())
     const quarterPackets=await auditLargeQuarter(h)
+    const homebaseFile=Buffer.from('Name,Email,Mobile Phone\nHomebase Staff,homebase@example.test,415-555-0120\n').toString('base64')
+    const homebasePreview=await h.cmd('import.homebase.preview',{fileData:homebaseFile})
+    const homebaseImport=await h.cmd('import.homebase.apply',{fileData:homebaseFile,fingerprint:homebasePreview.fingerprint})
+    assert.equal(homebaseImport.job.state,'completed')
+    const homebaseJournal=await h.cmd('import.journal',{jobId:homebaseImport.job.id})
     const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
     const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
     const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
     const journal=await h.cmd('import.journal',{jobId:imported.job.id}),original=await h.state()
-    const homebaseJournal=await h.cmd('import.journal',{jobId:homebaseImport.job.id})
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
@@ -156,6 +157,7 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal((await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${agentKey.token}`})).status,401)
     const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
     assert.deepEqual(back.agentKeys,[])
+    assert.deepEqual(await h.cmd('import.journal',{jobId:homebaseImport.job.id},owner),homebaseJournal)
     assert.equal((await h.send(calendarPath)).status,404,'archived calendar credentials grant no restored authority')
     const restoredAlex=await h.signIn(alex.email),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)
     assert.equal(restoredCalendar.status,200);assert.equal(restoredCalendar.text,calendarBefore.text,'retained event identities, instants and sequences survive restore under new authority')
@@ -208,7 +210,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal((await h.send('/api/lanyard/audit-packets/'+retainedAudit.id+'.csv',undefined,owner)).text,retainedAudit.csv)
     for(const [id,text] of Object.entries(files))assert.equal((await h.send(`/api/lanyard/batches/${id}.csv`,undefined,owner)).text,text)
     assert.deepEqual(await h.cmd('import.journal',{jobId:imported.job.id},owner),journal)
-    assert.deepEqual(await h.cmd('import.journal',{jobId:homebaseImport.job.id},owner),homebaseJournal)
     assert.equal((await h.state(await h.signIn(alex.email))).shifts[0].label,'Morning service')
     await h.close();h=null
     await command(restored,['import','--input',old,'--yes','--no-queue'],4)
