@@ -21,6 +21,8 @@ export const adapter = lifecycle;
 export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json', lifecycle),
+ // The Web Push journey needs full Chromium's Notifications API.
+ browser: { headless: false },
  mailOffSignIn: 'rer signin',
  portability: localPortability({ database: 'foundation', buckets: { FILES: 'FILES' }, policyModule: 'src/lanyard/archive-policy.mjs', transient: ['local runtime caches and logs'] }),
  setup: { manifestFile: 'rer-setup.json' }, browserModule: 'scripts/installer/ui/seed.mjs',

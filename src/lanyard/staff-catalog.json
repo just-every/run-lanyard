@@ -548,5 +548,21 @@
   "In Lanyard: employee acknowledged; external delivery not attempted": "En Lanyard: confirmado por la persona empleada; no se intentó el envío externo",
   "In Lanyard: available; not acknowledged; external delivery not attempted": "En Lanyard: disponible; sin confirmar; no se intentó el envío externo",
   "Review linked demand case": "Revisar caso de demanda vinculado",
-  "Fresh source review required": "Se requiere revisar las fuentes actuales"
+  "Fresh source review required": "Se requiere revisar las fuentes actuales",
+  "Shift published": "Turno publicado",
+  "Shift changed": "Turno modificado",
+  "Shift canceled": "Turno cancelado",
+  "Open your Lanyard schedule inbox to review.": "Abre tu bandeja de avisos de horarios de Lanyard para revisar el cambio.",
+  "Browser notifications are on for this device.": "Las notificaciones del navegador están activadas en este dispositivo.",
+  "Browser notifications are off for this device.": "Las notificaciones del navegador están desactivadas en este dispositivo.",
+  "Browser notifications are unavailable here.": "Las notificaciones del navegador no están disponibles aquí.",
+  "Allow notifications in your browser settings to turn them on.": "Permite las notificaciones en la configuración del navegador para activarlas.",
+  "Could not update browser notifications. Try again.": "No se pudieron actualizar las notificaciones del navegador. Inténtalo de nuevo.",
+  "Get a browser notification when your shift is published, changed or canceled.": "Recibe una notificación en el navegador cuando se publique, se modifique o se cancele tu turno.",
+  "Turn on browser notifications": "Activar las notificaciones del navegador",
+  "Turn off browser notifications": "Desactivar las notificaciones del navegador",
+  "Browser push queued": "Notificación del navegador pendiente de envío",
+  "Browser push accepted by provider": "El proveedor aceptó la notificación del navegador",
+  "Browser push failed": "Falló el envío de la notificación del navegador",
+  "Browser push acceptance unconfirmed": "El proveedor no confirmó la notificación del navegador"
 }

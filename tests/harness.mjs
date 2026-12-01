@@ -18,6 +18,7 @@ export async function harness(options = {}) {
   // Fake only the paid mail provider; native invitation and session routes stay real.
   const outboundService = async request => {
     options.observeOutbound?.(request)
+    if(new URL(request.url).hostname==='fcm.googleapis.com'&&options.pushOutbound)return options.pushOutbound(request)
     if(new URL(request.url).hostname==='api.openai.com'&&options.modelOutbound)return options.modelOutbound(request)
     if(request.url==='https://api.sendgrid.com/v3/mail/send'){
       const message=await request.json()
@@ -29,7 +30,7 @@ export async function harness(options = {}) {
     mailbox.push(await request.json())
     return Response.json({ id: randomBytes(16).toString('hex') })
   }
-  const mfOptions = { ...convertV4MiniflareOptions({ host: '127.0.0.1', port, https:Boolean(options.secure), modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: { DB: 'local-foundation-only' }, r2Buckets: { FILES: 'lanyard-files' }, bindings: auth, outboundService }), resourcePersistencePath: dir }
+  const mfOptions = { ...convertV4MiniflareOptions({ host: '127.0.0.1', port, https:Boolean(options.secure), modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: { DB: 'local-foundation-only' }, r2Buckets: { FILES: 'lanyard-files' }, bindings: auth, outboundService, ...(options.assets?{serviceBindings:{ASSETS:options.assets}}:{}) }), resourcePersistencePath: dir }
   const mf = new Miniflare(mfOptions)
   try {
     let db = await mf.getD1Database('DB')

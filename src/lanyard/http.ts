@@ -5,6 +5,8 @@ import {demandGenerationRead,demandComparisonRead,demandCoverageRead} from './do
 import {partnerApi} from './partner-api'
 import {partnerKeys,partnerCredentialCommand} from './partner-credentials'
 import {calendarCommand,calendarFeed,calendarStatus} from './calendar'
+import {schedulePushCommand} from './schedule-push-devices'
+import {deliverSchedulePush,schedulePushOutcomes} from './schedule-push'
 import {reportDeliveryCsv} from './report-delivery'
 import {auditRestricted} from './domain/audit-access'
 import {retainedAuditRead} from './domain/audit-retention'
@@ -54,19 +56,27 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs }
+  const path=new URL(request.url).pathname
+  const pushOutcomes=who.staffId&&['/app/schedule','/app/time','/api/lanyard/state','/app/action'].includes(path)
+    ?await schedulePushOutcomes(env.DB,who.staffId,new Date().toISOString()):undefined
+  return { ...snap, ...(pushOutcomes&&Object.keys(pushOutcomes).length?{schedulePushOutcomes:pushOutcomes}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs }
 }
 
-async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
+async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>, execution?:Pick<ExecutionContext,'waitUntil'>) {
   if(name.startsWith('partner.'))return partnerCredentialCommand(env.DB,who,name,input)
   if(name.startsWith('calendar.'))return calendarCommand(env,who,name,input)
+  if(name.startsWith('schedule.push.'))return schedulePushCommand(env,who,name,input)
   if(name==='kiosk.pin')return kioskPin(env,who,input)
   if(name==='kiosk.enroll'||name==='kiosk.revoke')return kioskAdmin(env,who,name,input)
   if (name.startsWith('agent.') || name === 'staff.invite') return credentialCommand(request, env, who, name, input)
   if (name.startsWith('import.')) return importCommand(env.DB, who, name, input)
   if (name.startsWith('clockbrowser.')) return clockBrowserCommand(env, who, name, input)
   // CLOCK-007: a punch carries its network identity (edge client IP and enrolled-browser cookie).
-  return command(env.DB, who, name, input, env.SESSION_SECRET, ['clock.in','clock.out','clock.breakStart','clock.breakEnd'].includes(name) ? await networkOf(request, env) : undefined, env.FILES,undefined,env as Bindings&AiConfiguration)
+  const network=['clock.in','clock.out','clock.breakStart','clock.breakEnd'].includes(name)?await networkOf(request,env):undefined
+  const afterScheduleNotices=execution?(at:string)=>execution.waitUntil(deliverSchedulePush(env,at).catch(()=>{
+    console.error('Schedule push dispatch failed')
+  })):undefined
+  return command(env.DB,who,name,input,env.SESSION_SECRET,network,env.FILES,undefined,env as Bindings&AiConfiguration,undefined,afterScheduleNotices)
 }
 
 /** CLOCK-007: an enrolment's token goes only into this response's HttpOnly cookie, never into the page or JSON. */
@@ -163,7 +173,7 @@ async function inputBody(request: Request): Promise<Record<string, unknown>> {
   return input
 }
 
-export async function lanyardResponse(request: Request, original: Bindings): Promise<Response | null> {
+export async function lanyardResponse(request: Request, original: Bindings, execution?:Pick<ExecutionContext,'waitUntil'>): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname
   if (!path.startsWith('/api/lanyard/') && path !== '/app' && !path.startsWith('/app/')) return null
   if (path.startsWith('/api/lanyard/agent/')) return null
@@ -323,7 +333,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         if (['policy.worker.preview','policy.worker.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') workerInput = input
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
-        const result = await execute(request, env, who, name, input), { token, ...shown } = result as Record<string, unknown>
+        const result = await execute(request, env, who, name, input, execution), { token, ...shown } = result as Record<string, unknown>
         if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
@@ -357,7 +367,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       if (path === '/api/lanyard/command') {
         const body = await inputBody(request)
         if (typeof body.name !== 'string' || !body.input || typeof body.input !== 'object' || Array.isArray(body.input)) fail('Provide a command name and input object')
-        const result = await execute(request, env, who, String(body.name), body.input as Record<string, unknown>)
+        const result = await execute(request, env, who, String(body.name), body.input as Record<string, unknown>, execution)
         if (String(body.name).startsWith('clockbrowser.')) { const { token, ...shown } = result as Record<string, unknown>; return withClockCookie(json(shown), result) }
         if(String(body.name)==='kiosk.enroll'){const {cookie,...shown}=result as any;const response=json(shown);response.headers.append('set-cookie',cookie);return response}
         return json(result)

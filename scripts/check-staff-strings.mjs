@@ -27,6 +27,8 @@ const inventory={
  'src/lanyard/ui/photos.ts':['photoFields','photoReview'],
  'src/lanyard/ui/geofence.ts':['locationFields','locationReview'],
  'src/lanyard/ui/notices.ts':['noticeInbox'],
+ 'src/lanyard/ui/schedule-push.ts':null,
+ 'src/lanyard/domain/schedule-notices.ts':['schedulePushMessage'],
  'public/punch-photo.js':null,'public/punch-location.js':null,
  'public/kiosk.js':null,'public/clock-outbox.js':null,'public/mobile-workflows.js':null,'public/lanyard.js':null,
 }
@@ -63,7 +65,7 @@ for(const [path,selected]of Object.entries(inventory)){
     const tpl=node.template,strings=ts.isTemplateExpression(tpl)?[tpl.head.text,...tpl.templateSpans.map(x=>x.literal.text)]:[tpl.text],values=ts.isTemplateExpression(tpl)?tpl.templateSpans.map(()=>0):[]
     LanyardI18n.template(catalog,'en',strings,values,check)
    }
-   if(ts.isCallExpression(node)&&/^(t|tr)$/.test(node.expression.getText(file))){
+    if(ts.isCallExpression(node)&&/^(t|tr|translate)$/.test(node.expression.getText(file))){
     const index=path.startsWith('public/')?0:1,arg=node.arguments[index]
     const literalKeys=value=>{
      if(!value)return

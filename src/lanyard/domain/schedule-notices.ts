@@ -3,6 +3,16 @@
 import {type Actor,type Context,type Row,type State,canonical,exact,get,keys,need,put,self,sha} from './model'
 import {lineageOf} from './history'
 import {siteOf} from './team'
+import {translate} from '../localization'
+
+export const scheduleInboxLink='/app/schedule#schedule-inbox'
+export const schedulePushTtl=86400
+
+/** Leave assignment details behind sign-in, including on shared lock screens. */
+export function schedulePushMessage(id:string,kind:string,language:'en'|'es'){
+ const title=translate(language,kind==='publication'?'Shift published':kind==='cancellation'?'Shift canceled':'Shift changed')
+ return {id,title,body:translate(language,'Open your Lanyard schedule inbox to review.'),lang:language,href:scheduleInboxLink}
+}
 
 const active=(s:State,id:string)=>s.staff.some(p=>p.id===id&&p.active&&!p.erased_at)
 const published=(s:State)=>new Map(s.shifts.filter(x=>x.status==='published').map(x=>[lineageOf(x),x]))
@@ -36,7 +46,7 @@ export async function reconcileScheduleNotices(c:Context,before:State,name:strin
    const id=await sha(canonical({lineage,recipient,priorSource,assignmentSource,decision:name}))
    if(c.s.schedulenotices.some(n=>n.id===id))continue
    const kind=!assignment?'cancellation':name==='swap.decide'?'swap':b?.openShiftId&&!a?'pickup':previous?'change':'publication'
-   const n=put(c,'schedulenotices',{recipient,staffId:recipient,lineage,kind,previous,assignment,priorSource,assignmentSource,
+   const n=put(c,'schedulenotices',{recipient,staffId:recipient,lineage,kind,previous,assignment,priorSource,assignmentSource,pushVersion:c.s.version+1,
     decision:{command:name,entityId:entity,source:decisionSource,at:c.now},status:'current',createdAt:c.now,
     delivery:{channel:'in-app',state:'available',availableAt:c.now},acknowledgedAt:null,acknowledgedBy:null})
    // Stable identity for one recipient of one exact assignment transition.
@@ -50,7 +60,7 @@ export async function reconcileScheduleNotices(c:Context,before:State,name:strin
 export function scheduleNoticesFor(s:State,a:Actor){
  if(a.role==='agent'||!a.staffId||!active(s,a.staffId))return []
  return s.schedulenotices.filter(n=>n.recipient===a.staffId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id)).map(n=>{
-  const {decision,recipient,staffId,...safe}=n
+  const {decision,recipient,staffId,pushVersion,...safe}=n
   return {...safe,actionable:available(s,n)&&!n.acknowledgedAt}
  })
 }
@@ -67,8 +77,8 @@ export function scheduleNoticeCommand(c:Context,name:string,p:Record<string,any>
  return scheduleNoticesFor(c.s,c.a).find(r=>r.id===n.id)
 }
 
-/** History reports native availability and explicit receipt, never provider delivery. */
+/** History reports native availability and explicit receipt. */
 export function historyNoticeState(s:State,a:Actor,lineage:string,at:string){
  const list=s.schedulenotices.filter(n=>n.lineage===lineage&&n.createdAt===at&&(a.role==='owner'||a.role==='manager'||n.recipient===a.staffId))
- return list.length?list.map(n=>`In Lanyard: ${n.status==='superseded'?'superseded':n.acknowledgedAt?'employee acknowledged':'available; not acknowledged'}; external delivery not attempted`).join('; '):'not sent: in-app schedule only until NOTICE-001'
+ return list.length?list.map(n=>`In Lanyard: ${n.status==='superseded'?'superseded':n.acknowledgedAt?'employee acknowledged':'available; not acknowledged'}`).join('; '):'No schedule notice recorded'
 }
