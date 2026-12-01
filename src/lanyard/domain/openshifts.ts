@@ -29,7 +29,7 @@ export function offerLog(s:State,o:Record<string,any>,at:string) {
 }
 /** Open shifts the person may request (their tier has opened), each with their own hourly rate when it is theirs to see; never the pool or the offer log. */
 export function openFor(s:State,staffId:string,showRate:boolean,now:string) {
- return s.openshifts.filter(o=>o.status==='open'&&opensFor(o,staffId)<=now&&!pickupFit(s,staffId,o).block).map(o=>{const rate=rateAt(s,staffId,o.job??'',localDate(o.start,s.timezone)).cents;return {...o,pool:undefined,tiers:undefined,everyoneAt:undefined,ranking:undefined,...(showRate&&rate!==null?{hourlyRateCents:rate}:{})}})
+ return s.openshifts.filter(o=>o.status==='open'&&o.start>now&&opensFor(o,staffId)<=now&&!pickupFit(s,staffId,o).block).map(o=>{const rate=rateAt(s,staffId,o.job??'',localDate(o.start,s.timezone)).cents;return {...o,pool:undefined,tiers:undefined,everyoneAt:undefined,ranking:undefined,...(showRate&&rate!==null?{hourlyRateCents:rate}:{})}})
 }
 /** Assigns the open shift: a published shift row in the week's published revision, other requests closed. */
 function assign(c:Context,o:Row,staffId:string,pickup:Row|null) {

@@ -6,6 +6,7 @@ import '../public/staff-language.js'
 const root=resolve(process.argv.includes('--root')?process.argv[process.argv.indexOf('--root')+1]:'.')
 const inventory={
  'src/lanyard/localization.ts':['punchFlag','captureName'],
+ 'src/lanyard/domain/event-notice-subjects.ts':['eventNoticeSubjects'],
  "src/lanyard/ui/cases.ts":["attest", "myRequestsCard"],
  "src/lanyard/ui/review.ts":["reviewNote", "returnedCard"],
  "src/lanyard/ui/periods.ts":["range", "signoffCard"],
@@ -26,7 +27,8 @@ const inventory={
  'src/lanyard/ui/breaks.ts':['describe','breakButtons','clockBreaks','breakQuestions','breakNote'],
  'src/lanyard/ui/photos.ts':['photoFields','photoReview'],
  'src/lanyard/ui/geofence.ts':['locationFields','locationReview'],
- 'src/lanyard/ui/notices.ts':['noticeInbox'],
+ 'src/lanyard/ui/notices.ts':['noticeInbox','eventInbox'],
+ 'src/lanyard/ui/callout.ts':['offerCards'],
  'public/punch-photo.js':null,'public/punch-location.js':null,
  'public/kiosk.js':null,'public/clock-outbox.js':null,'public/mobile-workflows.js':null,'public/lanyard.js':null,
 }

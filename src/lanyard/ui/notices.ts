@@ -23,6 +23,12 @@ export function scheduleInbox(s:any,back:string){
 export function eventInbox(s:any,back:string){
  const notices=rows(s,'eventnotices')
  if(!notices.length)return ''
- return card(`Activity inbox · ${notices.filter(n=>n.actionable).length} to acknowledge`,
-  `<p>In ${h(branding.name)} only. A notice receipt does not answer an offer, consent to a swap or approve work.</p><ul>${notices.map(n=>`<li data-event-notice="${h(n.id)}"><strong>${h(n.label)}</strong>${n.assignment?`<p>${moment(n.assignment.start,s.settings.timezone)} – ${moment(n.assignment.end,s.settings.timezone)}${n.assignment.site?` · ${h(n.assignment.site)}`:''}</p>`:''}<p><a class="text-link" href="${h(n.href)}">Review event</a> · Available ${moment(n.delivery.availableAt,s.settings.timezone)}. External delivery not attempted.</p>${n.acknowledgedAt?`<p>You acknowledged this notice ${moment(n.acknowledgedAt,s.settings.timezone)}.</p>`:form('notice.acknowledge',back,exact(n),'Acknowledge activity notice')}</li>`).join('')}</ul>`,'','activity-inbox')
+ const tz=s.settings.timezone,unread=notices.filter(n=>n.actionable).length
+ const items=notices.map(n=>{
+  const x=n.assignment,shift=x?html(s)`<p>${moment(x.start,tz,s)} – ${moment(x.end,tz,s)}${x.site?` · ${h(x.site)}`:''}</p>`:''
+  const review=tr(s,n.topic==='open-offer'||n.topic==='cover-offer'&&n.href.includes('#')?'Review offer':'Review event')
+  const receipt=n.acknowledgedAt?html(s)`<p>You acknowledged this notice ${moment(n.acknowledgedAt,tz,s)}.</p>`:form('notice.acknowledge',back,exact(n),tr(s,'Acknowledge activity notice'))
+  return html(s)`<li data-event-notice="${h(n.id)}"><strong>${h(n.label)}</strong>${shift}<p><a class="text-link" href="${h(n.href)}">${h(review)}</a> · Available ${moment(n.delivery.availableAt,tz,s)}. External delivery not attempted.</p>${receipt}</li>`
+ }).join('')
+ return card(html(s)`Activity inbox · ${unread} to acknowledge`,html(s)`<p>In ${h(branding.name)} only. A notice receipt does not answer an offer, consent to a swap or approve work.</p><ul>${items}</ul>`,'','activity-inbox')
 }

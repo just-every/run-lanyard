@@ -11,8 +11,8 @@ export async function languageJourney(){
  const h=await harness({secure:true,now}),browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
  try{
   await h.cmd('settings.save',{timezone:'UTC'})
-  const spanish=await h.person('Synthetices'),english=await h.person('Syntheticen')
-  for(const p of [spanish,english]){
+  const spanish=await h.person('Synthetices'),english=await h.person('Syntheticen'),caller=await h.person('Syntheticcaller')
+  for(const p of [spanish,english,caller]){
    await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:'staff',active:true,site,position:'Counter',hourlyRate:'20.00'})
    await h.cmd('availability.save',{start:week+'T00:00:00Z',end:'2026-11-09T00:00:00Z'},p.cookie)
   }
@@ -20,9 +20,14 @@ export async function languageJourney(){
   const injuryQuestion=await h.cmd('question.save',{site,when:'out',kind:'injury',text:'Any injury today?',textEs:'¿Alguna lesión hoy?',required:false})
   await h.cmd('breakrule.save',{site,mealAfterMinutes:300,mealMinutes:30,waiveUpTo:360,restEveryMinutes:0,restMinutes:10,premium:false})
   const q=await h.cmd('question.save',{site,when:'out',kind:'breaks',text:'Did you take all your breaks?',textEs:'¿Tomaste todos tus descansos?',required:true})
-  const draft=await h.cmd('roster.prepare',{week,shifts:[{staffId:spanish.id,site,start:'2026-11-05T09:00:00Z',end:'2026-11-05T12:00:00Z',breakMinutes:0,label:'Clock in'}]})
+  const coverEnd='2026-11-04T16:00:00.000Z'
+  const draft=await h.cmd('roster.prepare',{week,shifts:[
+   {staffId:spanish.id,site,start:'2026-11-05T09:00:00Z',end:'2026-11-05T12:00:00Z',breakMinutes:0,label:'Clock in'},
+   {staffId:caller.id,site,start:'2026-11-04T14:00:00Z',end:coverEnd,breakMinutes:0,label:'Cover a shift?'},
+  ]})
   await h.cmd('roster.publish',pin(draft))
-  const original=(await h.state()).shifts.find(x=>x.rosterId===draft.id)
+  const published=(await h.state()).shifts.filter(x=>x.rosterId===draft.id)
+  const original=published.find(x=>x.staffId===spanish.id),calledOut=published.find(x=>x.staffId===caller.id)
   await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded','x-test-now':String(Date.parse(now))},body:'confirm=yes',redirect:'manual'})
   const context=await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true}),errors=[]
   let blockCapture=false,unknownSave=false,browserNow=now
@@ -72,11 +77,61 @@ export async function languageJourney(){
   assert.equal(await page.locator('q').first().innerText(),'Clock in')
   await submit(page.getByRole('button',{name:'Agree',exact:true}),'swap.respond');change=(await h.state()).swaps.find(x=>x.id===change.id)
   await h.cmd('swap.decide',{...pin(change),decision:'approved'})
-  const offer=await h.cmd('openshift.post',{site,start:'2026-11-06T09:00:00Z',end:'2026-11-06T12:00:00Z',breakMinutes:0,approval:'manager',label:'Registrar salida'})
-  await identity(spanish.cookie);await open('/app/schedule?week='+week+'&day=2026-11-05')
-  await submit(page.locator('#open-shifts').getByRole('button',{name:'Solicitar',exact:true}),'openshift.request')
+  const offer=await h.cmd('openshift.post',{site,start:'2026-11-06T09:00:00Z',end:'2026-11-06T12:00:00Z',breakMinutes:0,approval:'manager',pool:[spanish.id,english.id],label:'Registrar salida'})
+  const inboxNotice=id=>page.locator(`[data-event-notice="${id}"]`)
+  const followOffer=async(employee,source,label,linkName,anchor,day)=>{
+   await identity(employee.cookie);await open('/app/time?week='+week)
+   const notice=(await h.state(employee.cookie)).eventnotices.find(n=>n.source.id===source.id)
+   assert.equal(notice.label,label)
+   assert.equal(await inboxNotice(notice.id).locator('strong').innerText(),label)
+   const link=inboxNotice(notice.id).getByRole('link',{name:linkName,exact:true})
+   const href=`/app/schedule?week=${week}&day=${day}#${anchor}-${source.id}`
+   assert.equal(await link.getAttribute('href'),href)
+   await link.click()
+   await page.waitForURL(h.origin+href)
+   const target=page.locator(':target')
+   assert.equal(await target.getAttribute('id'),`${anchor}-${source.id}`)
+   assert.equal(await target.locator('input[name=id]').first().inputValue(),source.id)
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+   return {notice,target}
+  }
+  await page.setViewportSize({width:390,height:1000})
+  const englishPickup=await followOffer(english,offer,'Open shift offered','Review offer','open-shift','2026-11-06')
+  assert.equal(await englishPickup.target.getByRole('button',{name:'Request',exact:true}).isVisible(),true)
+  const spanishPickup=await followOffer(spanish,offer,'Tienes una oferta de turno disponible','Ver oferta','open-shift','2026-11-06')
+  assert.notEqual(spanishPickup.notice.id,englishPickup.notice.id)
+  assert.equal(await inboxNotice(englishPickup.notice.id).count(),0)
+  await submit(spanishPickup.target.getByRole('button',{name:'Solicitar',exact:true}),'openshift.request')
   const pickup=(await h.state()).pickups.find(x=>x.openShiftId===offer.id&&x.staffId===spanish.id);assert.equal(pickup.status,'requested')
   await h.cmd('openshift.approve',pin(pickup));await open('/app/schedule?week='+week+'&day=2026-11-06');assert.ok((await page.locator('main').innerText()).includes('Registrar salida'));await shot('spanish-pickup')
+
+  const callout=await h.cmd('shift.callout',{...pin(calledOut),note:'Private call-out reason'},caller.cookie)
+  const spanishOffer=callout.offers.find(o=>o.staffId===spanish.id),englishOffer=callout.offers.find(o=>o.staffId===english.id)
+  await page.setViewportSize({width:390,height:1000})
+  const englishCover=await followOffer(english,englishOffer,'Replacement shift offered','Review offer','cover-offer','2026-11-04')
+  assert.equal(await englishCover.target.getByLabel('Message (optional)').isVisible(),true)
+  assert.equal(await page.locator(`#cover-offer-${spanishOffer.id}`).count(),0,'another recipient’s link cannot expose an offer')
+  await submit(englishCover.target.getByRole('button',{name:'Accept',exact:true}),'cover.respond')
+  assert.equal((await h.state(english.cookie)).offers.find(o=>o.id===englishOffer.id).status,'accepted')
+  const spanishCover=await followOffer(spanish,spanishOffer,'Tienes una oferta para cubrir un turno','Ver oferta','cover-offer','2026-11-04')
+  assert.equal(await spanishCover.target.getByLabel('Mensaje (opcional)').isVisible(),true)
+  assert.equal(await spanishCover.target.getByText('¿Puedes cubrir un turno?',{exact:true}).isVisible(),true)
+  assert.match(await spanishCover.target.getByRole('heading').innerText(),/Cover a shift\?/,'authored shift wording stays in its original language')
+  assert.doesNotMatch(await page.locator('main').innerText(),/Private call-out reason/)
+  const beforeExpiry=(await h.state()).version
+  browserNow=coverEnd
+  await page.clock.setFixedTime(new Date(browserNow))
+  const accept=spanishCover.target.getByRole('button',{name:'Aceptar',exact:true})
+  await Promise.all([page.waitForResponse(r=>r.url().includes('name=cover.respond')),accept.click()])
+  await spanishCover.target.getByText('Esta oferta venció al terminar el turno',{exact:false}).waitFor()
+  const afterExpiry=await h.state()
+  assert.equal(afterExpiry.version,beforeExpiry)
+  assert.equal(afterExpiry.offers.find(o=>o.id===spanishOffer.id).status,'sent','expiry records no acceptance')
+  await page.reload()
+  assert.equal(await inboxNotice(spanishCover.notice.id).count(),0)
+  assert.equal(await page.locator(':target').count(),0)
+  browserNow=now;await page.clock.setFixedTime(new Date(browserNow));await page.setViewportSize({width:1440,height:1000})
+
   await open('/app/time?week='+week);await page.getByRole('heading',{name:'Mis horas',exact:true}).waitFor()
   const clock=()=>page.locator('[data-clock]')
   await clock().getByRole('button',{name:'Registrar entrada',exact:true}).waitFor({state:'visible'})
@@ -183,13 +238,13 @@ export async function languageJourney(){
   await shot('spanish-private-punch-exceptions')
   await context.close();assert.deepEqual(errors,[])
 
-  console.log('LANG-001 native preference, assignment changes, encrypted clock replay, original text and kiosk language reset passed')
+  console.log('LANG-001 native preferences, localized offer links and expiry, assignment changes, encrypted clock replay, original text and kiosk language reset passed')
  }finally{await browser.close();await h.close()}
 }
 export async function untranslatedBuildRefusal(){
  const root=await mkdtemp(join(tmpdir(),'lanyard-language-'))
  try{
-  for(const path of ['./src/lanyard/ui','src/lanyard/localization.ts','src/lanyard/staff-catalog.json','src/lanyard/domain/photos.ts','src/lanyard/domain/geofence.ts','public'])await cp(path,join(root,path),{recursive:true})
+  for(const path of ['./src/lanyard/ui','src/lanyard/localization.ts','src/lanyard/staff-catalog.json','src/lanyard/domain/photos.ts','src/lanyard/domain/geofence.ts','src/lanyard/domain/event-notice-subjects.ts','public'])await cp(path,join(root,path),{recursive:true})
   const run=()=>spawnSync(process.execPath,['scripts/check-staff-strings.mjs','--root',root],{encoding:'utf8'})
   assert.equal(run().status,0)
   const file=join(root,'src/lanyard/ui/swaps.ts'),source=await readFile(file,'utf8')
@@ -199,6 +254,10 @@ export async function untranslatedBuildRefusal(){
   await writeFile(file,source.replace("card(tr(s,'Shift swaps')", "card('synthetic-lanyard-helper'"))
   result=run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing Spanish.*synthetic-lanyard-helper/)
   await writeFile(file,source)
+  const offersFile=join(root,'src/lanyard/domain/event-notice-subjects.ts'),offersSource=await readFile(offersFile,'utf8')
+  await writeFile(offersFile,offersSource.replace('Open shift offered','synthetic-lanyard-offer'))
+  result=run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing Spanish.*synthetic-lanyard-offer/)
+  await writeFile(offersFile,offersSource)
   const noticeFile=join(root,'src/lanyard/domain/photos.ts'),noticeSource=await readFile(noticeFile,'utf8')
   await writeFile(noticeFile,noticeSource.replace('A still photo is captured','synthetic-lanyard-notice A still photo is captured'))
   result=run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing Spanish.*synthetic-lanyard-notice/)

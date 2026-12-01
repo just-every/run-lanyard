@@ -3,6 +3,7 @@
 import {h,avatar,rows,staffOf,person,form,exact,field} from './shared'
 import {type Week} from './week'
 import {clock,dateKey,day,hours,span,money} from './format'
+import {html,localDay,t as tr} from '../localization'
 
 export function calloutNote(x:any,tz:string) {
  const c=x.callout;if(!c?.at)return ''
@@ -57,7 +58,7 @@ export function offerCards(s:any,tz:string,back:string) {
  return mine.map(o=>{
   const x=rows(s,'shifts').find(v=>v.id===o.shiftId);if(!x||x.end<=at||o.shiftRevision!==x.revision)return ''
   // One answer form: the message goes with whichever button is pressed (its decision).
-  const answer=`<form class="offer-actions" method="post" action="/app/action?name=cover.respond&amp;returnTo=${encodeURIComponent(back)}">${exact(o)}${field('note','Message (optional)','','text','maxlength="280"')}<button type="submit" name="decision" value="accepted" class="primary">Accept</button><button type="submit" name="decision" value="declined" class="secondary">Decline</button></form>`
-  return `<section class="offer"><div><p class="eyebrow">Cover a shift?</p><h2>${h(day(dateKey(x.start,tz)))} · ${h(span(x.start,x.end,tz))}${x.label?` · ${h(x.label)}`:''}</h2><p>${x.site?`${h(x.site)} · `:''}Your week ${h(hours(o.before))} → ${h(hours(o.after))} hrs, no overtime. A manager approves the cover.</p></div>${answer}</section>`
+  const answer=html(s)`<form class="offer-actions" method="post" action="/app/action?name=cover.respond&amp;returnTo=${encodeURIComponent(back)}">${exact(o)}${field('note',tr(s,'Message (optional)'),'','text','maxlength="280"')}<button type="submit" name="decision" value="accepted" class="primary">Accept</button><button type="submit" name="decision" value="declined" class="secondary">Decline</button></form>`
+  return html(s)`<section class="offer" id="cover-offer-${h(o.id)}" tabindex="-1"><div><p class="eyebrow">Cover a shift?</p><h2>${h(localDay(s,dateKey(x.start,tz)))} · ${h(span(x.start,x.end,tz))}${x.label?` · ${h(x.label)}`:''}</h2><p>${x.site?`${h(x.site)} · `:''}Your week ${h(hours(o.before))} → ${h(hours(o.after))} hrs, no overtime. A manager approves the cover.</p></div>${answer}</section>`
  }).join('')
 }
