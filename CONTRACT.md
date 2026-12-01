@@ -542,8 +542,8 @@ SCHEDULE-005 is rechecked on this round's exact candidate, named with its execut
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 10 | 6 | 0 | 16 |
-| Target and push further | 41 | 52 | 31 | 124 |
-| All | 51 | 58 | 31 | 140 |
+| Target and push further | 41 | 53 | 30 | 124 |
+| All | 51 | 59 | 30 | 140 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -661,9 +661,9 @@ SCHEDULE-005 is rechecked on this round's exact candidate, named with its execut
 | `AUTO-001` | Policy-limited schedule-aware time approvals | target | done | `src/lanyard/domain/autorules.ts`; `src/lanyard/ui/autorules.ts`; `src/lanyard/http.ts`; `tests/lanyard.test.mjs`; `tests/autorules-workweek-journey.mjs` |  |
 | `LINK-001` | Scoped APIs webhooks and workflow automation | target | partial | `tests/partner-api-journey.mjs` — partnerApiJourney, registered as “LINK-001: a single-cafe partner prepares one replay-safe roster draft for separate human publication and current authority refuses unsafe retries” in `tests/lanyard.test.mjs`, proves native versioned preparation, concurrent and restart replay, exact-byte identity, current authority, stale context and foreign-cafe refusals without writes, rotation and legacy-route isolation; partnerBrowser, registered as “LINK-001: the owner issues, rotates and revokes a narrow partner credential in Settings”, proves owner administration; `tests/archive.test.mjs` — “LINK-001: public CLI archive round trip preserves a partner draft and replay data while excluding partner credential authority” proves credential exclusion and restored draft data without bearer authority; `docs/AGENTS-API.md` | Native v1 single-cafe roster preparation and owner-issued roster-only credentials are implemented; publication remains a separate human decision. Missing authorized Zapier and Make workflow accounts and real webhook destination access prevent external integration acceptance. Signed event webhooks, observable delivery and reconciliation, real authorized event-to-draft workflows, broader versioned time, coverage and report APIs and complete partner scope breadth remain unbuilt or unproved. Native API proof establishes no external connection or delivery; existing permission defaults, contact and wage exclusions and payroll-period fences remain unchanged. |
 | `OPS-001` | Accountable connector operations and recovery | target | missing |  | No product connector registry, durable sync queues, health or recovery workflow. |
-| `MIGRATE-001` | Reviewed complete workforce migration and cutover | target | partial | `src/lanyard/movein/index.ts`; `src/lanyard/movein/csv.ts`; `tests/lanyard.test.mjs` | Only documented inactive Staff CSV import/journal/undo exists; full workforce history, vendor mappings, reconciliation and operational cutover do not. |
+| `MIGRATE-001` | Reviewed complete workforce migration and cutover | target | partial | `src/lanyard/movein/index.ts`; `tests/lanyard.test.mjs` | Reviewed inactive staff imports retain a journal and support undo. Full workforce history, reconciliation and operational cutover remain open. |
 | `MIGRATE-002` | Deputy migration | target | missing |  | No Deputy extractor/adapter or real-source migration journey. |
-| `MIGRATE-003` | When I Work migration | target | missing |  | No When I Work adapter, recurrence/coverage migration or verified cutover. |
+| `MIGRATE-003` | When I Work migration | target | partial | `src/lanyard/movein/when-i-work.ts`; `tests/when-i-work-import.mjs` | Owners can preview, import and undo current staff from the documented Users spreadsheet with synthetic CSV and XLSX fixtures. A buyer-authorized export, wider workforce records, reconciliation and cutover remain open. |
 | `MIGRATE-004` | Homebase migration | target | missing |  | No Homebase adapter or verified offline-punch/POS cutover. |
 | `MIGRATE-005` | 7shifts restaurant migration | target | missing |  | No 7shifts extraction, restaurant/tip mapping or real-source migration acceptance. |
 | `MIGRATE-006` | Connecteam workforce migration | target | missing |  | No Connecteam adapter, lock/clock-settings import or workforce cutover. |

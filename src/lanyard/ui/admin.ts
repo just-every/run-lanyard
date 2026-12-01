@@ -6,7 +6,7 @@ export function movein(s:any,extras:any,now:number) {
  const csv=extras.result?.csv ?? result?.csv ?? extras.csv ?? ''
  let body=titleRow('Import staff',s,now)
  body+=card('Preview a staff CSV',form('import.preview','import',textarea('csv','Staff CSV',csv,'required rows="9" spellcheck="false"')+`<p class="note">Use the exact headers staff_id,name,email,payroll_id. Preview checks every row before anything changes. Imported people start inactive so you can review them.</p>`,'Preview import','','primary'))
- body+=card('Import from When I Work',form('import.preview','import',hidden('format','when-i-work')+`<label>When I Work Users CSV<input type="file" name="exportFile" accept=".csv,text/csv" required></label><p class="note">Choose the file from Users → Export Users. Lanyard imports names, emails and employee IDs as inactive staff.</p>`,'Preview When I Work import','enctype="multipart/form-data"','primary'))
+ body+=card('Import from When I Work',form('import.preview','import',hidden('format','when-i-work')+`<label>When I Work Users export<input type="file" name="exportFile" accept=".csv,.xlsx" required></label><p class="note">Choose the file from Users → Export Users. Lanyard imports names, emails and employee IDs as inactive staff.</p>`,'Preview When I Work import','enctype="multipart/form-data"','primary'))
  if(preview) {
    const whenIWork = preview.format === 'when-i-work', file = result.exportFile
    const reviewed = whenIWork

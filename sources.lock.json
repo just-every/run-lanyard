@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "68de68df27a2814cb574220fe6396831bc7d66cbdbb3ff9cf9f1f641159bf105",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "82e9345c885b22ae66112904474c8c5ac74d0a88a6cc38f738e8e7b0f463da29",
       "executable": false
     },
     "DEMO.md": {
@@ -410,7 +410,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "2018bb32a5153a1e27ccc7a021b1358c156d40df5e218af3f9ecf40d1948d43a",
+      "sha256": "0bfeb94bac5a6ab8ea1168ca14d6910032953ebcbb71d9e2101ecb6170d170da",
       "executable": false
     },
     "docs/GETTING-STARTED.md": {
@@ -430,7 +430,7 @@
       "executable": false
     },
     "docs/MOVE-IN.md": {
-      "sha256": "88d236c38220cb8a00a1c42c920b6335f9f1872936fd057f700dc752db4e2238",
+      "sha256": "5ec0ce9825b05ddfce2c1c18677b17e477811c691e90c50d0f7012a64f5cc681",
       "executable": false
     },
     "docs/PAYROLL.md": {
@@ -646,7 +646,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3cd3eefb242ca02b71a854b4559be7079a40c1d5aa2f41f8289fd16fb37be32d",
+      "sha256": "d0836e1fe9e8d35bf888c9e9068e934574db7f1d3fbd600175c3ca77ceef8cab",
       "executable": false
     },
     "packaging.json": {
@@ -654,7 +654,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "a2d1b7e37a9871e932172ff4d3e5d99c8ad4f3546c810c2eb4410ae8d1beaaad",
+      "sha256": "1b8e11e41b93ce66bf2dbd330742e23bc6e212d9893f4ec8f1f1871ad2f8c8ee",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -2009,8 +2009,12 @@
       "sha256": "034ec37e249e03ae1fe97400f87329222a22cc3192b881fd7a2df5a197253e15",
       "executable": false
     },
+    "src/lanyard/movein/when-i-work-workbook.ts": {
+      "sha256": "3d5970cc632d5d548af395eaad0ccc19864d9faaaf6738ccc90856894d53ba2e",
+      "executable": false
+    },
     "src/lanyard/movein/when-i-work.ts": {
-      "sha256": "d7723faf92d5ce2bcc4af4736f6c879643455a951454470cbcf4b507c795c85a",
+      "sha256": "c99377f7f84d385e3a6eee74fc40aedfaccc78c1e52ea29db1843a8e35521853",
       "executable": false
     },
     "src/lanyard/partner-api.ts": {
@@ -2058,7 +2062,7 @@
       "executable": false
     },
     "src/lanyard/ui/admin.ts": {
-      "sha256": "58889801ff2fafeb15a8d4b87afcf39af7bb478c6cebfd4d03338a694ced79d8",
+      "sha256": "b70ed2fc22307c32d7c51aedb5c7ec6b829ebbbd3108ede6724703f8d113b26f",
       "executable": false
     },
     "src/lanyard/ui/ai-schedule.ts": {
@@ -4877,12 +4881,16 @@
       "sha256": "c4407ee372fd2b892f054ba40656c88c91ef627ee3b3c320e3bd3d08e4e5f021",
       "executable": false
     },
+    "tests/fixtures/when-i-work-users.xlsx": {
+      "sha256": "b99966bbcd4c9d73ba8728f10102cdf6eb10103a78444d2c16c8f080a024413f",
+      "executable": false
+    },
     "tests/geofence-journey.mjs": {
       "sha256": "4b9f5fca472c0a29d7bd8289bb60aed619e1ac335c413bce9e4f8d9de314b91c",
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "3e33111f9735b68d4123f2076a5a5f78d99cfb59421427178c6012f190cca62c",
+      "sha256": "093a73c9713cb2debaed0be2e169fa55a1c46c6c85755572a64ba8a8bce6d252",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4922,7 +4930,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "cf5d30bd338ae355ce302f0a0b70f87c6d8f5050a8101a36b2642adb82f7516d",
+      "sha256": "1c881f705bb149fa913f287b25f7cbca7938733105543cc2b6da939baff2cf82",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -5135,6 +5143,10 @@
     },
     "tests/transfer-journey.mjs": {
       "sha256": "37eda4e4f058b8ca6f96330438ec8f3ef328de874469af6976819c4f518ff958",
+      "executable": false
+    },
+    "tests/when-i-work-import.mjs": {
+      "sha256": "b453357abb54b752a0fecbb7f0e120d58190bb4cdf731162933f8d2e10cbd25c",
       "executable": false
     },
     "tests/worker.ts": {

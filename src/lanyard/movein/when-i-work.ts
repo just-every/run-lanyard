@@ -3,12 +3,12 @@ import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index.ts'
 import type { Diagnostic, SourceBundle, SourceRecord } from '../../modules/import-kit/src/types.ts'
 import { parse } from './csv'
 import { ImportError, requiredText } from './errors'
+import { workbookRows } from './when-i-work-workbook'
 
 export const whenIWorkFormat = {
   namespace: 'lanyard.staff.when-i-work.v1',
   mappingVersion: 'when-i-work-users-v1',
 }
-const artifact = 'when-i-work-users.csv'
 const maxBytes = 100_000
 const fields = {
   first: ['first name', 'first'],
@@ -22,12 +22,9 @@ export function whenIWorkSource(input: Record<string, unknown>): SourceBundle {
   const encoded = typeof file === 'string' ? file : file?.data
   const bytes = encoded === undefined ? Buffer.from(requiredText(input.csv, 'csv'), 'utf8') : decodeExport(encoded)
   if (bytes.length > maxBytes) throw new ImportError('csv_too_large', 413, 'When I Work uploads are limited to 100,000 bytes')
-  let csv: string
-  try { csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
-  catch { throw new ImportError('invalid_csv', 422, 'Choose a UTF-8 When I Work Users CSV') }
-  if (csv.includes('\0')) throw new ImportError('invalid_csv', 422, 'Choose a UTF-8 When I Work Users CSV')
-
-  const [header, ...body] = parse(csv)
+  const workbook = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4
+  const artifact = `when-i-work-users.${workbook ? 'xlsx' : 'csv'}`
+  const [header, ...body] = workbook ? workbookRows(bytes) : csvRows(bytes)
   const headings = header?.cells.map(cell => cell.trim().toLowerCase().replace(/[_\s]+/g, ' ')) ?? []
   const column = (names: string[]) => {
     const matches = headings.flatMap((heading, index) => names.includes(heading) ? [index] : [])
@@ -94,7 +91,15 @@ function decodeExport(value: unknown): Buffer {
     throw new ImportError('csv_too_large', 413, 'When I Work uploads are limited to 100,000 bytes')
   }
   if (typeof value !== 'string' || !value.length || value.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
-    throw new ImportError('invalid_export_file', 422, 'Choose a When I Work Users CSV file')
+    throw new ImportError('invalid_export_file', 422, 'Choose a When I Work Users CSV or XLSX file')
   }
   return Buffer.from(value, 'base64')
+}
+
+function csvRows(bytes: Buffer) {
+  let csv: string
+  try { csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  catch { throw new ImportError('invalid_csv', 422, 'Choose a When I Work Users XLSX or UTF-8 CSV') }
+  if (csv.includes('\0')) throw new ImportError('invalid_csv', 422, 'Choose a When I Work Users XLSX or UTF-8 CSV')
+  return parse(csv)
 }

@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { run } from './harness.mjs'
+
+const format = 'when-i-work'
+const action = name => `/app/action?name=${name}&returnTo=%2Fapp%2Fimport`
+
+export async function whenIWorkImportJourney() {
+  const fixture = await readFile(new URL('./fixtures/when-i-work-users.csv', import.meta.url), 'utf8')
+  const workbook = await readFile(new URL('./fixtures/when-i-work-users.xlsx', import.meta.url))
+  await run(async owner => {
+    await owner.finishSetup()
+    const newImport = csv => ({ format, csv })
+    const browserForm = async (name, fields) => {
+      const body = new FormData()
+      for (const [key, value] of Object.entries(fields)) body.set(key, value)
+      const request = new Request(owner.origin + action(name), { method: 'POST', body })
+      const response = await owner.mf.dispatchFetch(request.url, {
+        method: 'POST', headers: { origin: owner.origin, cookie: owner.owner, 'content-type': request.headers.get('content-type') },
+        body: await request.arrayBuffer(),
+      })
+      assert.equal(response.status, 200)
+      const html = await response.text()
+      assert.equal(html.match(/role="alert"[^>]*>([^<]+)/)?.[1], undefined)
+      return html
+    }
+    const page = await owner.send('/app/import', undefined, owner.owner)
+    assert.match(page.text, /Import from When I Work/)
+    assert.match(page.text, /type="file" name="exportFile"/)
+
+    const preview = await owner.cmd('import.preview', newImport(fixture))
+    assert.equal(preview.staff.length, 12)
+    assert.deepEqual(preview.diagnostics.map(d => [d.location.row, d.severity, d.code]), [
+      [14, 'warning', 'duplicate_row'], [15, 'error', 'invalid_email'],
+      [16, 'error', 'duplicate_employee_id'], [17, 'error', 'duplicate_email'],
+    ])
+    assert.match(preview.diagnostics[0].message, /Line 14.*line 4/)
+    await owner.cmd('import.apply', { ...newImport(fixture), fingerprint: preview.fingerprint }, owner.owner, 422)
+    assert.deepEqual((await owner.state()).staff, [])
+    assert.deepEqual((await owner.state()).importJobs, [])
+
+    const fixed = '\uFEFF' + fixture.split('\n').slice(0, 14).join('\r\n') + '\r\n'
+    const next = await browserForm('import.preview', { format, exportFile: new File([fixed], 'Users.csv', { type: 'text/csv' }) })
+    assert.match(next, /Review the When I Work import/)
+    assert.match(next, /Maya Rivera, Jr\./)
+    assert.match(next, /Line 14.*line 4/)
+    const fingerprint = next.match(/name="fingerprint" value="([a-f0-9]+)"/)?.[1]
+    const exportFile = next.match(/name="exportFile" value="([A-Za-z0-9+/=]+)"/)?.[1]
+    assert.ok(fingerprint && exportFile)
+    assert.equal(Buffer.from(exportFile, 'base64').toString('utf8'), fixed)
+    const reviewed = { format, fingerprint, exportFile }
+    await owner.cmd('import.apply', { ...newImport(fixed.replace('Maya', 'Mia')), fingerprint }, owner.owner, 409)
+    const manager = await owner.person('Manager', 'manager')
+    await owner.cmd('import.preview', newImport(fixed), manager.cookie, 403)
+    await owner.cmd('import.apply', reviewed, manager.cookie, 403)
+    const mailCount = owner.mailbox.length
+    const appliedPage = await browserForm('import.apply', reviewed)
+    assert.match(appliedPage, /Checkpoint 10 of 12/)
+    const [job] = (await owner.state()).importJobs
+    assert.equal(job.fingerprint, fingerprint)
+    await owner.cmd('import.resume', { jobId: job.id }, manager.cookie, 403)
+    assert.equal((await owner.cmd('import.resume', { jobId: job.id })).job.state, 'completed')
+    const staff = (await owner.state()).staff.filter(person => person.id !== manager.id)
+    assert.equal(staff.length, 12)
+    assert.ok(staff.every(person => !person.active && person.role === 'staff'))
+    assert.equal(owner.mailbox.length, mailCount)
+    const people = Object.fromEntries(staff.map(person => [person.email, [person.name, person.payrollId ?? null]]))
+    assert.deepEqual(people['maya.rivera@crew.example.test'], ['Maya Rivera, Jr.', '00041'])
+    assert.deepEqual(people['renee.diaz@crew.example.test'], ['Renée Díaz "Luz"', '00042'])
+    assert.deepEqual(people['theo.bennett@crew.example.test'], ['Theo Bennett', null])
+    assert.deepEqual(people['chloe.kim@crew.example.test'], ['Chloé Kim', '00052'])
+
+    const replay = await owner.cmd('import.apply', reviewed)
+    assert.equal(replay.job.id, job.id)
+    assert.deepEqual((await owner.state()).staff.filter(person => person.id !== manager.id), staff)
+    const journal = await owner.cmd('import.journal', { jobId: job.id })
+    assert.equal(journal.originals[0].name, 'when-i-work-users.csv')
+    assert.equal(journal.originals[0].original.base64, exportFile)
+    await owner.cmd('import.journal', { jobId: job.id }, manager.cookie, 403)
+
+    await run(async other => {
+      assert.deepEqual((await other.state()).staff, [])
+      assert.deepEqual((await other.state()).importJobs, [])
+      await other.cmd('import.journal', { jobId: job.id }, other.owner, 404)
+      await other.cmd('import.resume', { jobId: job.id }, other.owner, 404)
+      await other.cmd('import.apply', reviewed, owner.owner, 401)
+      await other.cmd('import.apply', reviewed, other.owner, 409)
+      const workbookInput = { format, exportFile: workbook.toString('base64') }
+      const ownPreview = await other.cmd('import.preview', workbookInput)
+      assert.deepEqual(ownPreview.staff.map(({ name, email, payroll_id }) => [name, email, payroll_id]),
+        preview.staff.map(({ name, email, payroll_id }) => [name, email, payroll_id]))
+      assert.deepEqual(ownPreview.diagnostics.map(d => [d.location.row, d.code]), [[14, 'duplicate_row']])
+      const ownJob = (await other.cmd('import.apply', { ...workbookInput, fingerprint: ownPreview.fingerprint })).job
+      assert.notEqual(ownJob.id, job.id)
+      assert.equal((await other.cmd('import.resume', { jobId: ownJob.id })).job.state, 'completed')
+      assert.equal((await other.state()).staff.length, 12)
+      const workbookJournal = await other.cmd('import.journal', { jobId: ownJob.id })
+      assert.equal(workbookJournal.originals[0].name, 'when-i-work-users.xlsx')
+      assert.equal(workbookJournal.originals[0].original.base64, workbookInput.exportFile)
+      await owner.cmd('import.journal', { jobId: ownJob.id }, owner.owner, 404)
+    }, { auth: { OWNER_EMAIL: 'other-owner@venue.example' } })
+
+    await owner.cmd('import.undo', { jobId: job.id })
+    assert.equal((await owner.cmd('import.resume', { jobId: job.id })).job.state, 'undone')
+    assert.deepEqual((await owner.state()).staff.map(person => person.id), [manager.id])
+    assert.equal((await owner.cmd('import.journal', { jobId: job.id })).originals[0].original.base64, exportFile)
+  })
+}
