@@ -68,7 +68,10 @@ storage. Hosted data transfer needs a separate supported provider procedure.
 
 ## Check the restored installation
 
-Sign in as the original owner. Check **People**, the published schedule,
+Open the private `RER_OPEN` link as the original owner and select
+**Finish setup** again. The archive keeps the owner claim and work history.
+The local first-run confirmation is recorded for the new installation.
+Check **People**, the published schedule,
 timesheet history and payroll batches. Download a historical batch and logbook
 attachment, check the import journal, and try a saved search. Have a scoped user
 sign in again and exercise an allowed action and a refusal at another site.
