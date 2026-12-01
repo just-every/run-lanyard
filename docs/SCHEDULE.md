@@ -39,6 +39,26 @@ Fix what causes a conflict, prepare the week again if its shifts change, and rev
 
 Publishing a replacement week supersedes the earlier published schedule and its shifts. Staff see their own current published shifts.
 
+## Extend a shift during service
+
+On the current published **Schedule**, open **Live shift extensions**. Enter
+today's new end time in the venue time zone and any extra unpaid break minutes.
+Compare before the scheduled shift end. Managers compare their home cafe.
+Owners choose one cafe at a time. Cafes with a covered fair-workweek policy
+require a separate consent and premium review and cannot use this approval.
+
+**Compare extensions** shows who is clocked in and available to stay. Each
+option shows added paid minutes, projected hours for the day and workweek,
+additional daily and weekly overtime or double time, and estimated wages.
+Estimates combine recorded work with remaining scheduled time. Owners and
+managers of the employee's home cafe can see wage estimates. Extra unpaid break
+minutes apply to each option in the comparison.
+
+Choose **Approve extension** for one person. Their published shift end updates,
+their open punch stays linked, and the change appears in **Schedule changes**
+and in their schedule notices. If the schedule or time records change while
+you review, compare again before approving.
+
 ## Confirm your shifts
 
 Staff open **Schedule**, select one of their published shifts and choose **Confirm shift**. A draft does not ask staff to confirm; publish first.

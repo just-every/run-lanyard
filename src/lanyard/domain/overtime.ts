@@ -24,8 +24,9 @@ function classificationRow(s:State,staffId:string,x:Row) {
  const retain=(b:any,prior:any)=>!prior?b:{...b,segments:b.segments.map((p:any)=>({...p,...(prior.segments.find((q:any)=>q.date===p.date)??prior.segments.at(-1)),minutes:p.minutes,date:p.date}))}
  return {...row,rateBasis:retain(basis,source?.rateBasis),...(workSegments.length?{workSegments:workSegments.map((p:any)=>({...p,rateBasis:retain(p.rateBasis,source?.workSegments?.find((q:any)=>q.job===p.job&&q.area===p.area)?.rateBasis??source?.rateBasis)}))}:{})}
 }
+type LivePunchProjection={id:string;end:string;breakMinutes:number}
 /** A person's projected workweek as of `at`; `add` and `skip` model a pending pickup or swap. */
-export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[],skip:string[]=[]) {
+export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[],skip:string[]=[],livePunch?:LivePunchProjection) {
  week=workweek(s,staffId,week)
  const days:Record<string,number>={},count=(start:string,m:number)=>{const d=localDate(start,s.timezone);days[d]=(days[d]??0)+m}
  const here=(start:string)=>workweek(s,staffId,localDate(start,s.timezone))===week
@@ -33,9 +34,12 @@ export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[
  const recorded:Row[]=[]
  // Recorded time: live timesheets (a pending correction replaces its source) and open punches up to `at`.
  for(const t of s.timesheets)if(t.staffId===staffId&&live(t)&&t.start<at&&!s.timesheets.some(x=>x.corrects===t.id&&live(x))){if(here(t.start)){actual+=t.minutes;count(t.start,t.minutes)}recorded.push(classificationRow(s,staffId,t))}
- for(const k of s.clocks)if(k.staffId===staffId&&k.status==='open'&&k.start<at){
-  const end=provisional(s,k,at)?.end??at,m=mins(k.start,end);if(here(k.start)){actual+=m;count(k.start,m)}
-  const row={...k,...startOf(s,k),end,minutes:m,segmentPlan:transferPlan(s,k,end)??segmentPlan(s,staffId,{...k,end},k.shiftId)}
+ for(const k of s.clocks)if(k.staffId===staffId&&k.status==='open'&&(k.start<at||(livePunch?.id===k.id&&k.start===at))){
+  const proposed=livePunch?.id===k.id?livePunch:undefined
+  const end=proposed?.end??provisional(s,k,at)?.end??at
+  const m=Math.max(0,mins(k.start,end)-(proposed?.breakMinutes??0))
+  if(here(k.start)){actual+=m;count(k.start,m)}
+  const row={...k,...startOf(s,k),end,minutes:m,...(proposed?{breakMinutes:proposed.breakMinutes}:{}),segmentPlan:transferPlan(s,k,end)??segmentPlan(s,staffId,{...k,end},k.shiftId)}
   recorded.push(classificationRow(s,staffId,row))
  }
  const punched=new Set(s.clocks.filter(k=>k.start<at&&k.shiftId).map(k=>k.shiftId))
@@ -45,11 +49,12 @@ export function project(s:State,staffId:string,week:string,at:string,add:Row[]=[
  const base={staffId,week,asOf:at,actualMinutes:actual,scheduledMinutes:scheduled,projectedMinutes:total,overtimeMinutes:overtime,premiumCents:typeof rate==='number'?Math.round(overtime*rate/120):null,days,remaining}
  // Adjacent work remains context for consecutive-hours rules across a week boundary.
  const report=policyClassification(s,staffId,week,[...recorded,...planned.map(x=>classificationRow(s,staffId,x))])
- if(!report.parts.some(p=>p.rules.length))return base
+ if(!livePunch&&!report.parts.some(p=>p.rules.length))return base
  const actualIds=new Set(recorded.map(t=>t.id)),classifiedDays:Record<string,number>={}
  for(const p of report.parts)classifiedDays[p.date]=(classifiedDays[p.date]??0)+p.minutes
  const actualMinutes=report.parts.filter(p=>actualIds.has(p.timeId)).reduce((n,p)=>n+p.minutes,0)
  return {...base,actualMinutes,scheduledMinutes:report.minutes-actualMinutes,projectedMinutes:report.minutes,days:classifiedDays,overtimeMinutes:report.overtimeMinutes,doubleMinutes:report.doubleMinutes,
+  dailyOvertimeMinutes:report.parts.reduce((n,p)=>n+p.dailyOvertimeMinutes,0),weeklyOvertimeMinutes:report.parts.reduce((n,p)=>n+p.weeklyOvertimeMinutes,0),
   premiumCents:report.classificationIncomplete||report.weightedRateCents===null?null:Math.round((report.overtimeMinutes*.5+report.doubleMinutes)*report.weightedRateCents/60),
   policy:{label:report.label,overtimeBasis:report.overtimeBasis,classificationIncomplete:report.classificationIncomplete,weightedRateCents:report.weightedRateCents,parts:report.parts}}
 }

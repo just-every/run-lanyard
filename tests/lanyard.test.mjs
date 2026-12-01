@@ -2621,3 +2621,8 @@ test('Homebase roster upload reports row issues, applies exactly once and keeps 
   const { homebaseRosterJourney } = await import('./homebase-roster-journey.mjs')
   await homebaseRosterJourney()
 })
+
+test('COST-002 live extensions: California punches distinguish daily overtime, and Schedule publishes only the reviewed worker’s extension',async()=>{
+ const {extensionNow,shiftExtensions}=await import('./shift-extensions-journey.mjs')
+ await run(shiftExtensions,{now:extensionNow})
+})
