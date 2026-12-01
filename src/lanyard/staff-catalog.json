@@ -591,5 +591,14 @@
   "Browser push queued": "Notificación del navegador pendiente de envío",
   "Browser push accepted by provider": "El proveedor aceptó la notificación del navegador",
   "Browser push failed": "Falló el envío de la notificación del navegador",
-  "Browser push acceptance unconfirmed": "El proveedor no confirmó la notificación del navegador"
+  "Browser push acceptance unconfirmed": "El proveedor no confirmó la notificación del navegador",
+  "My approved tip shares": "Mis participaciones aprobadas en propinas",
+  "Approved share:": "Participación aprobada:",
+  "Flag a discrepancy": "Informar de una discrepancia",
+  "What seems wrong?": "¿Qué parece incorrecto?",
+  "Send to owner": "Enviar a la persona propietaria",
+  "Awaiting owner review": "Pendiente de revisión por la persona propietaria",
+  "Resolved": "Resuelta",
+  "Flagged share": "Participación cuestionada",
+  "Owner’s response: {0}": "Respuesta de la persona propietaria: {0}"
 }

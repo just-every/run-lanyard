@@ -340,7 +340,7 @@ export async function lanyardResponse(request: Request, original: Bindings, exec
         if (name === 'staff.save' && !('active' in input)) input.active = false
         const result = await execute(request, env, who, name, input, execution), { token, ...shown } = result as Record<string, unknown>
         if(name==='cost.overrun.review')return new Response(null,{status:303,headers:{...headers,location:back+'#labor-cost'}})
-        if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
+        if(name.startsWith('report.')||name.startsWith('tip.discrepancy.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
         if (name === 'import.journal' && typeof input.downloadOriginal === 'string') {

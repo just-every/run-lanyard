@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
 import { auditLargeQuarter } from './audit-report-journey.mjs'
+import { pin } from './workforce-journey.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/@runeditrun/rer/global/rer.mjs')
 const command = async (cwd, args, expected = 0) => {
@@ -201,6 +202,17 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const homebaseImport=await h.cmd('import.homebase.apply',{fileData:homebaseFile,fingerprint:homebasePreview.fingerprint})
     assert.equal(homebaseImport.job.state,'completed')
     const homebaseJournal=await h.cmd('import.journal',{jobId:homebaseImport.job.id})
+    const tipEmployee=await h.person('ArchiveTipEmployee'),tipJob=await h.cmd('job.save',{name:'Archive tip service',skills:[],certifications:[]})
+    await h.cmd('staff.save',{...pin(tipEmployee),name:tipEmployee.name,email:tipEmployee.email,payrollId:tipEmployee.payrollId,role:'staff',active:true,site:'Archive cafe'})
+    await h.cmd('workforce.save',{staffId:tipEmployee.id,jobs:[tipJob.id],skills:[],certifications:[],sites:['Archive cafe'],preferences:[],minHours:0,maxHours:168,classification:'hourly employee',rates:[]})
+    const tipTime=await h.cmd('time.prepare',{...work(tipEmployee.id),site:'Archive cafe',job:tipJob.id,reason:'Approved tip service'})
+    await h.cmd('time.approve',pin(tipTime))
+    const tipDraft=await h.cmd('tip.pool.prepare',{site:'Archive cafe',date:'2026-10-12',jobs:[tipJob.id],participants:[tipEmployee.id],inputs:[{reference:'Archived cash tips',cents:745}],declarationIds:[],reason:'Reviewed eligible employee and cash tips'})
+    await h.cmd('tip.pool.approve',{...pin(tipDraft),consent:true})
+    const tipShares=(await h.state(tipEmployee.cookie)).ownTipShares
+    assert.equal(tipShares.length,1)
+    const tipFlag=await h.cmd('tip.discrepancy.flag',{...pin(tipShares[0]),reason:'Please review the cash total.'},tipEmployee.cookie)
+    const resolvedTip=await h.cmd('tip.discrepancy.resolve',{...pin(tipFlag),resolution:'The closing count matches the approved share.'})
     const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
     const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
     const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
@@ -235,6 +247,13 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.deepEqual(await h.cmd('schedule.push.status',{endpoint:pushDevice.endpoint},restoredAlex),{active:false})
     const restoredPushKey=await h.cmd('schedule.push.prepare',{},restoredAlex)
     assert.ok(restoredPushKey.publicKey!==originalPushKey.publicKey,'the restored installation signs with its own key')
+    await h.state(tipEmployee.cookie,401)
+    const restoredTips=await h.state(await h.signIn(tipEmployee.email))
+    assert.deepEqual(restoredTips.ownTipShares,tipShares)
+    assert.deepEqual(restoredTips.tipdiscrepancies,[resolvedTip])
+    assert.deepEqual((await h.state(restoredAlex)).tipdiscrepancies,[])
+    assert.deepEqual(back.tipdiscrepancies,[resolvedTip])
+    for(const kind of ['tippools','payinputs'])assert.deepEqual(back[kind],original[kind],kind)
     assert.deepEqual(back.kiosks,[])
     assert.equal((await h.send('/api/lanyard/kiosk/state',undefined,kioskCookie)).status,403)
     assert.equal((await h.send('/api/lanyard/kiosk/signin',{email:kioskPerson.email,pin:'123456'},enrolled.cookie)).status,403)

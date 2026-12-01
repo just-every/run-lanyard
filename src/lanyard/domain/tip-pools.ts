@@ -1,6 +1,6 @@
 // Native owner review only. Employer-supplied eligibility and cash inputs do
 // not establish legal eligibility, POS intake, provider acceptance or payment.
-import {type Context,type State,type Row,keys,text,integer,need,get,exact,put,canonical,sha} from './model'
+import {type Context,type State,type Row,keys,text,integer,need,get,exact,put,canonical,sha,self} from './model'
 import {date} from './aca'
 import {localDate} from './settings'
 import {tipPieces} from './tip-work'
@@ -19,6 +19,35 @@ export function tipPoolReviewSources(s:State) {
  return {work,declarations,current:Object.fromEntries(s.tippools.map(p=>[p.id,tipPoolCurrent(s,p)]))}
 }
 export const pooledDeclarations=(s:State)=>new Set(approvedTipPools(s).flatMap(p=>p.declarations.map((d:any)=>d.timeId)))
+
+function ownPoolInputs(s:State,staffId:string) {
+ return s.payinputs.filter(r=>r.staffId===staffId&&r.kind==='tips'&&r.tipPoolId)
+}
+
+export function ownTipShares(s:State,staffId:string) {
+ return ownPoolInputs(s,staffId).map(({id,revision,site,date,amountCents,tipPoolId,tipPoolRootId})=>({id,revision,site,date,amountCents,tipPoolId,tipPoolRootId}))
+}
+
+function tipDiscrepancy(c:Context,name:string,p:Record<string,any>) {
+ if(name==='tip.discrepancy.flag'){
+  need(c.a.role!=='owner','Only employees may flag their own shares',403)
+  keys(p,['id','revision','reason'])
+  const staffId=self(c.a),id=text(p.id,'id')
+  const share=ownPoolInputs(c.s,staffId).find(r=>r.id===id)
+  need(share,'Tip share not found',404)
+  exact(share,p)
+  const {tipPoolId,tipPoolRootId,tipPoolRevision,site,date,amountCents}=share
+  need(!c.s.tipdiscrepancies.some(r=>r.staffId===staffId&&r.tipPoolRootId===tipPoolRootId&&(r.status==='open'||r.tipPoolId===tipPoolId)),'This share already has a discrepancy review',409)
+  return put(c,'tipdiscrepancies',{staffId,tipPoolId,tipPoolRootId,tipPoolRevision,site,date,amountCents,reason:text(p.reason,'discrepancy reason',500),reportedAt:c.now,status:'open'})
+ }
+ need(c.a.role==='owner','Only the owner resolves tip discrepancies',403)
+ keys(p,['id','revision','resolution'])
+ const flag=get(c.s,'tipdiscrepancies',p.id)
+ exact(flag,p)
+ need(flag.status==='open','This discrepancy is already resolved',409)
+ return put(c,'tipdiscrepancies',{...flag,status:'resolved',resolution:text(p.resolution,'resolution',500),resolvedAt:c.now,resolvedBy:c.a.id},flag)
+}
+
 const unique=(value:unknown,label:string)=>{
  need(Array.isArray(value)&&value.length>0&&value.length<=100,`Choose 1–100 ${label}`)
  const result=value.map(v=>text(v,label));need(new Set(result).size===result.length,`Duplicate ${label}`);return result
@@ -62,6 +91,7 @@ function review(s:State,p:Record<string,any>,ownerEmail:string) {
  return {date:on,site,jobs,participants,people,sources,inputs,declarations,totalCents,totalMinutes,allocations:allocations.map(({remainder,...a})=>a).sort((a,b)=>a.staffId.localeCompare(b.staffId)||a.job.localeCompare(b.job))}
 }
 export async function tipPoolCommand(c:Context,name:string,p:Record<string,any>) {
+ if(name==='tip.discrepancy.flag'||name==='tip.discrepancy.resolve')return tipDiscrepancy(c,name,p)
  if(!['tip.pool.prepare','tip.pool.approve'].includes(name))return undefined
  need(c.a.role==='owner','Only the owner reviews native tip pools',403)
  if(name==='tip.pool.prepare'){
