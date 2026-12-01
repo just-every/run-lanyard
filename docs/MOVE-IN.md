@@ -54,8 +54,10 @@ history-002,BAKER02,2026-09-28,465
 - Use the payroll ID as recorded in Lanyard, including case. You can leave it blank and choose a person in the preview.
 - Use the source's local work date in `YYYY-MM-DD` format, earlier than today in the Lanyard venue time zone. Enter total worked minutes after unpaid breaks as a whole number from 1 to 1,440.
 
+Lanyard names extra columns during preview and refuses the file. If your export has punch times, breaks, pay rates or other fields, retain the original export and make a separate four-column CSV for this import.
+
 1. Enter a **Source label**, choose the CSV, then select **Preview historical CSV**. Use the same label for every batch from the same dataset.
 2. Choose a Lanyard person for each unmatched row, then select **Preview matches**. Check each assignment and compare the source row count and minutes with the preview. Any row already retained appears as previously imported. A different value for the same source timesheet ID blocks the batch.
-3. Tick **I reconciled these totals against the source**, then select **Import reviewed history**. Open the receipt under **Historical imports** to see the retained mappings, totals and original CSV.
+3. Tick **I reconciled these totals against the source**, then select **Import reviewed history**. If you change a choice after reviewing, check the updated preview and confirm again. Open the receipt under **Historical imports** to see the retained mappings, totals and uploaded CSV.
 
 The receipt and rows are read-only. Lanyard keeps them out of time approvals and payroll exports. Retrying the same reviewed import opens the same receipt. Overlapping files with the same source label and timesheet IDs add only new rows. Keep source CSVs and their receipts private.

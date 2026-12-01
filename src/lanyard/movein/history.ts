@@ -103,6 +103,9 @@ export async function historyCommand(db: D1Database, actor: ImportActor, name: s
     return { historyReceipt: receipt(row) }
   }
   if (name !== 'import.history.preview' && name !== 'import.history.apply') throw new ImportError('unknown_import_command', 400)
+  if (name === 'import.history.apply' && input.reconciled !== 'yes' && input.reconciled !== true) {
+    throw new ImportError('history_reconciliation_required', 422, 'Confirm that you reconciled the totals against the source before importing.')
+  }
   const source = historySource(input)
   const reviewedId = name === 'import.history.apply' ? requiredText(input.fingerprint, 'fingerprint') : null
   if (reviewedId) {

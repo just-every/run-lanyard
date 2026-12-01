@@ -68,7 +68,7 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const csv=await readFile('tests/fixtures/staff.csv','utf8'),imported=await h.cmd('import.apply',{csv,fingerprint:(await h.cmd('import.preview',{csv})).fingerprint})
     const historicalSource={source:'Prior schedule archive',csv:'timesheet_id,payroll_id,work_date,worked_minutes\r\narchive-01,ALEX,2025-10-10,420\r\n'}
     const {historyPreview}=await h.cmd('import.history.preview',historicalSource)
-    const historicalInput={...historicalSource,fingerprint:historyPreview.fingerprint}
+    const historicalInput={...historicalSource,fingerprint:historyPreview.fingerprint,reconciled:true}
     const historical=await h.cmd('import.history.apply',historicalInput)
     const logged=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Dish pit floor',attachments:[{name:'floor.txt',type:'text/plain',data:Buffer.from('floor inspection').toString('base64')},{name:'report.txt',type:'text/plain',data:Buffer.from('incident report').toString('base64')}]})
     // PAY-009: schedules and generated period dates survive the public CLI door.

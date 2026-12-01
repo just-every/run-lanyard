@@ -21,7 +21,7 @@ import {load} from './domain/storage'
 import {customAccessRead} from './domain'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
-import { importCommand } from './movein'
+import { ImportError, importCommand } from './movein'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
@@ -162,6 +162,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
   let auditOnly=false
   let policyInput: Record<string, unknown> | undefined
   let workerInput: Record<string, unknown> | undefined
+  let historyInput: Record<string, unknown> | undefined
   const back = returnTo(url.searchParams.get('returnTo'))
   try {
     if (url.origin !== env.AUTH_ORIGIN || (request.headers.has('host') && request.headers.get('host') !== url.host)) fail('Wrong application origin', 403)
@@ -311,6 +312,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         const input = await inputBody(request), name = url.searchParams.get('name') ?? ''
         if (['policy.worker.preview','policy.worker.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') workerInput = input
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
+        if (name === 'import.history.apply' && back === '/app/import') historyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
         const result = await execute(request, env, who, name, input), { token, ...shown } = result as Record<string, unknown>
         if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
@@ -349,6 +351,10 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
     const message = status < 500 ? (error as Error).message : 'Could not save this change. Refresh and try again.'
     if (path === '/app/action' && who && !auditOnly) {
       let demandResult
+      let historyResult
+      if (historyInput && error instanceof ImportError && ['review_fingerprint_mismatch', 'history_changed'].includes(error.code)) {
+        historyResult = await importCommand(env.DB, who, 'import.history.preview', historyInput).catch(() => undefined)
+      }
       if([400,409].includes(status)&&/^(demand|learn)/.test(url.searchParams.get('name')??'')&&['owner','manager'].includes(who.role)&&!await customMode(env,who)&&new URL(back,url.origin).pathname==='/app/demand'){
         const q=new URL(back,url.origin).searchParams
         try{
@@ -358,7 +364,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
       }
       const errorView:any=await state(request,env,who,back.startsWith('/app/chat'))
       if(url.searchParams.get('name')?.startsWith('calendar.')&&who.staffId)errorView.calendar=await calendarStatus(env,who)
-      const page=await renderApp(errorView, back, { error: message, ...((demandResult||policyInput||workerInput)?{result:demandResult??{policyInput,workerInput}}:{}) })
+      const page=await renderApp(errorView, back, { error: message, ...((historyResult||demandResult||policyInput||workerInput)?{result:historyResult??demandResult??{policyInput,workerInput}}:{}) })
       return url.searchParams.get('name')?.startsWith('report.')?new Response(page.body,{status,headers:page.headers}):page
     }
     if (pages.has(path) && status === 401) return new Response(null, { status: 303, headers: { ...headers, location: '/signin?returnTo=' + encodeURIComponent(path) } })

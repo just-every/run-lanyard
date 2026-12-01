@@ -40,7 +40,10 @@ export function historySource(input: Record<string, unknown>) {
   if (csv.includes('\0')) throw new ImportError('invalid_csv', 422, 'Upload a UTF-8 CSV file')
   const [header, ...body] = parse(csv.replace(/^\uFEFF/, ''))
   if (!header || header.cells.length !== columns.length || header.cells.some((v, i) => v !== columns[i])) {
-    throw new ImportError('invalid_csv_headers', 422, `Use these exact headers: ${historyHeaders}`)
+    const unsupported = (header?.cells ?? []).filter(cell => !columns.includes(cell))
+    const names = unsupported.slice(0, 8).map(cell => JSON.stringify(cell.slice(0, 60))).join(', ')
+    const details = names ? ` Unsupported columns (${unsupported.length}): ${names}. No rows were imported.` : ''
+    throw new ImportError('invalid_csv_headers', 422, `Use these exact headers: ${historyHeaders}.${details}`)
   }
   if (!body.length || body.length > 100) throw new ImportError('invalid_history_count', 422, 'Import between 1 and 100 timesheet rows')
   const ids = new Set<string>()

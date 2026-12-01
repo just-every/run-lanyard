@@ -1787,6 +1787,11 @@ test('MIGRATE-001: reviewed historical CSV reconciles, survives replay and stays
   await historicalTimesheets(h)
 }, { now: '2026-10-26T12:00:00Z' }))
 
+test('MIGRATE-001: the browser requires fresh reconciliation after a visible match changes', () => run(async h => {
+  const { historicalTimesheetsBrowser } = await import('./timesheet-import-journey.mjs')
+  await historicalTimesheetsBrowser(h)
+}, { now: '2026-10-26T12:00:00Z' }))
+
 test('staff CSV dry run, exact reviewed apply, original journal, undo and native edit preservation; AUDIT-001 import actions keep actor, role, subject and time', () => run(async h => {
   const csv = await readFile('tests/fixtures/staff.csv', 'utf8')
   const preview = await h.cmd('import.preview', { csv })
