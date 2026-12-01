@@ -6,6 +6,7 @@ import type { D1ImportContext, D1Database as KitDatabase, D1Sql, D1TargetAdapter
 import { namespace, staffSource } from './csv'
 import { destination, mappingVersion, staffTargets, nativeConflicts } from './targets'
 import { ImportError, requiredText } from './errors'
+import { whenIWorkFormat, whenIWorkSource } from './when-i-work'
 export { ImportError } from './errors'
 export type ImportActor = { id: string; email: string; role: string }
 
@@ -15,10 +16,23 @@ function auditedTargets(actor: ImportActor, action: string): D1TargetAdapter {
   return { ...staffTargets, write: row => [...staffTargets.write(row), event(row.targetId)], remove: (dest, kind, id) => [...staffTargets.remove(dest, kind, id), event(id)] }
 }
 
-export function importContext(db: D1Database, actor: ImportActor, action = 'import.read'): D1ImportContext {
+const staffCsvFormat = { namespace, mappingVersion }
+const formats = [staffCsvFormat, whenIWorkFormat]
+const formatScope = formats.map(() => '(namespace=? AND mapping_version=?)').join(' OR ')
+const formatParams = formats.flatMap(format => [format.namespace, format.mappingVersion])
+
+export async function staffImportJobs(db: D1Database, actor: ImportActor) {
+  if (actor.role !== 'owner') return []
+  const rows = await db.prepare(`SELECT id,state,checkpoint,total,fingerprint,error FROM ik_jobs
+    WHERE destination=? AND principal_id=? AND (${formatScope}) ORDER BY rowid DESC LIMIT 30`)
+    .bind(destination, actor.id, ...formatParams).all()
+  return rows.results
+}
+
+export function importContext(db: D1Database, actor: ImportActor, action = 'import.read', format = staffCsvFormat): D1ImportContext {
   if (actor.role !== 'owner') throw new ImportError('owner_required', 403)
   return {
-    destination, namespace, mappingVersion, storage: { database: db as unknown as KitDatabase, targets: auditedTargets(actor, action) },
+    destination, ...format, storage: { database: db as unknown as KitDatabase, targets: auditedTargets(actor, action) },
     batchSize: 10, maxBatches: 1, reversalPolicy: 'preserve-conflicts',
     authorization: { principalId: actor.id, predicate: () => ({
       sql: "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",
@@ -37,19 +51,28 @@ const staffValues = (plan: ImportPlan) => plan.entries.flatMap(entry => entry.ef
 
 /** Caller authenticates the request and checks its origin; every kit batch rechecks the active owner. */
 export async function importCommand(db: D1Database, actor: ImportActor, name: string, input: Record<string, unknown>): Promise<unknown> {
-  const context = importContext(db, actor, name)
+  if (actor.role !== 'owner') throw new ImportError('owner_required', 403)
   // Friendly 403 before parsing input; SQL predicates also fence every kit publication.
   const owner = await db.prepare("SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active'").bind(actor.id).first()
   if (!owner) throw new ImportError('owner_required', 403)
   try {
     if (name === 'import.preview' || name === 'import.apply') {
-      const plan = await planD1Import(staffSource(input.csv), mapping, context)
+      if (input.format !== undefined && input.format !== 'when-i-work') throw new ImportError('unknown_import_format', 400)
+      const isWhenIWork = input.format === 'when-i-work'
+      const format = isWhenIWork ? whenIWorkFormat : staffCsvFormat
+      const context = importContext(db, actor, name, format)
+      const source = isWhenIWork ? whenIWorkSource(input) : staffSource(input.csv)
+      const plan = await planD1Import(source, { ...mapping, version: format.mappingVersion }, context)
       if (name === 'import.preview') return {
         fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics,
         staff: staffValues(plan), conflicts: await nativeConflicts(db, staffValues(plan)),
+        ...(isWhenIWork ? { format: input.format } : {}),
       }
       const reviewedFingerprint = requiredText(input.fingerprint, 'fingerprint')
       if (reviewedFingerprint !== plan.fingerprint) throw new ImportError('review_fingerprint_mismatch', 409, 'Preview this exact CSV again before applying')
+      if (isWhenIWork && plan.diagnostics.some(diagnostic => diagnostic.severity === 'error')) {
+        throw new ImportError('invalid_export_rows', 422, 'Fix the rows marked as errors and preview the file again')
+      }
       // Erasure checks happen before journal creation and again inside each native write.
       const conflicts = await nativeConflicts(db, staffValues(plan))
       if (conflicts.some(c => c.reason === 'erased_identity')) throw new ImportError('erased_identity', 409, 'An erased staff identity cannot be imported again')
@@ -57,6 +80,11 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
       return { job: await applyD1ImportBatches(job.id, context) }
     }
     const jobId = requiredText(input.jobId, 'jobId')
+    const format = await db.prepare(`SELECT namespace,mapping_version AS mappingVersion FROM ik_jobs
+      WHERE id=? AND destination=? AND principal_id=? AND (${formatScope})`).bind(jobId, destination, actor.id, ...formatParams)
+      .first<typeof staffCsvFormat>()
+    if (!format) throw new ImportError('import_job_not_found', 404)
+    const context = importContext(db, actor, name, format)
     if (name === 'import.rollback') return { job: await rollbackD1Import(jobId, context) }
     if (name === 'import.undo') return { job: await undoD1Import(jobId, context) }
     if (name === 'import.resume') return { job: await resumeD1Import(jobId, context) }

@@ -1,0 +1,100 @@
+import { Buffer } from 'node:buffer'
+import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index.ts'
+import type { Diagnostic, SourceBundle, SourceRecord } from '../../modules/import-kit/src/types.ts'
+import { parse } from './csv'
+import { ImportError, requiredText } from './errors'
+
+export const whenIWorkFormat = {
+  namespace: 'lanyard.staff.when-i-work.v1',
+  mappingVersion: 'when-i-work-users-v1',
+}
+const artifact = 'when-i-work-users.csv'
+const maxBytes = 100_000
+const fields = {
+  first: ['first name', 'first'],
+  last: ['last name', 'last'],
+  email: ['email address', 'email', 'e-mail address', 'e-mail'],
+  payroll: ['employee id', 'employee code'],
+}
+
+export function whenIWorkSource(input: Record<string, unknown>): SourceBundle {
+  const file = input.exportFile as { data?: unknown } | string | undefined
+  const encoded = typeof file === 'string' ? file : file?.data
+  const bytes = encoded === undefined ? Buffer.from(requiredText(input.csv, 'csv'), 'utf8') : decodeExport(encoded)
+  if (bytes.length > maxBytes) throw new ImportError('csv_too_large', 413, 'When I Work uploads are limited to 100,000 bytes')
+  let csv: string
+  try { csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  catch { throw new ImportError('invalid_csv', 422, 'Choose a UTF-8 When I Work Users CSV') }
+  if (csv.includes('\0')) throw new ImportError('invalid_csv', 422, 'Choose a UTF-8 When I Work Users CSV')
+
+  const [header, ...body] = parse(csv)
+  const headings = header?.cells.map(cell => cell.trim().toLowerCase().replace(/[_\s]+/g, ' ')) ?? []
+  const column = (names: string[]) => {
+    const matches = headings.flatMap((heading, index) => names.includes(heading) ? [index] : [])
+    if (matches.length !== 1) throw new ImportError('invalid_csv_headers', 422, `Expected one When I Work column for ${names[0]}`)
+    return matches[0]
+  }
+  const first = column(fields.first), last = column(fields.last), emailColumn = column(fields.email), payrollColumn = column(fields.payroll)
+  const rows = body.filter(row => row.cells.some(value => value.trim()))
+  if (!rows.length || rows.length > 100) throw new ImportError('invalid_staff_count', 422, 'Import between 1 and 100 staff rows')
+
+  const artifactHash = sha256(bytes)
+  const records: SourceRecord[] = [], diagnostics: Diagnostic[] = []
+  const emails = new Map<string, { line: number; name: string; payroll: string | null }>()
+  const payrollIds = new Map<string, number>()
+  for (const { cells, line } of rows) {
+    const report = (severity: Diagnostic['severity'], code: string, message: string) =>
+      diagnostics.push({ severity, code, message: `Line ${line}: ${message}`, location: { artifact, row: line } })
+    if (cells.length !== headings.length) {
+      report('error', 'invalid_csv_row', `expected ${headings.length} columns, found ${cells.length}`)
+      continue
+    }
+    const firstName = cells[first].trim(), lastName = cells[last].trim()
+    const name = `${firstName} ${lastName}`, email = cells[emailColumn].trim().toLowerCase()
+    const payroll = cells[payrollColumn].trim() || null
+    if (!firstName || !lastName || name.length > 200) {
+      report('error', 'invalid_name', 'provide a first and last name of up to 200 characters combined')
+      continue
+    }
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      report('error', 'invalid_email', 'provide a valid email address')
+      continue
+    }
+    if (payroll && payroll.length > 100) {
+      report('error', 'invalid_employee_id', 'employee ID exceeds 100 characters')
+      continue
+    }
+    const earlier = emails.get(email)
+    if (earlier) {
+      if (earlier.name === name && earlier.payroll === payroll) {
+        report('warning', 'duplicate_row', `same staff details as line ${earlier.line}; this row will be skipped`)
+      } else {
+        report('error', 'duplicate_email', `email address is already used on line ${earlier.line}`)
+      }
+      continue
+    }
+    if (payroll && payrollIds.has(payroll)) {
+      report('error', 'duplicate_employee_id', `employee ID is already used on line ${payrollIds.get(payroll)}`)
+      continue
+    }
+    emails.set(email, { line, name, payroll })
+    if (payroll) payrollIds.set(payroll, line)
+    // The optional, editable payroll ID is not the source identity. Email is required and unique.
+    const id = `wiw-${sha256(email)}`
+    const payload = { id, name, email, payroll_id: payroll }
+    records.push({ namespace: whenIWorkFormat.namespace, kind: 'staff', sourceId: id, payload,
+      payloadHash: sha256(canonicalJson(payload)), artifactHash, location: { artifact, row: line } })
+  }
+  return { records, diagnostics, artifacts: [{ name: artifact, sha256: artifactHash, size: bytes.length,
+    original: { status: 'available', base64: bytes.toString('base64') } }] }
+}
+
+function decodeExport(value: unknown): Buffer {
+  if (typeof value === 'string' && value.length > Math.ceil(maxBytes / 3) * 4) {
+    throw new ImportError('csv_too_large', 413, 'When I Work uploads are limited to 100,000 bytes')
+  }
+  if (typeof value !== 'string' || !value.length || value.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw new ImportError('invalid_export_file', 422, 'Choose a When I Work Users CSV file')
+  }
+  return Buffer.from(value, 'base64')
+}

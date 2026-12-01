@@ -430,7 +430,7 @@
       "executable": false
     },
     "docs/MOVE-IN.md": {
-      "sha256": "7cf482bd6495a2e025810d140a3c4f8d52aeb4b60f0710125485121f6cacff40",
+      "sha256": "88d236c38220cb8a00a1c42c920b6335f9f1872936fd057f700dc752db4e2238",
       "executable": false
     },
     "docs/PAYROLL.md": {
@@ -458,7 +458,7 @@
       "executable": false
     },
     "docs/STAFF-IMPORT.md": {
-      "sha256": "f10425e2da43dffacafba9f20708abfc630a6c741a85658682e159cf0edc0d39",
+      "sha256": "7715a4e7803b9d7c0ef11b4b94af0b8834a059d9d67f986dd32c19988966afaa",
       "executable": false
     },
     "docs/TIME.md": {
@@ -1982,7 +1982,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "051728715ad559aa55cb854cff54961dc321fe5631d1e25dacb19d46174e888a",
+      "sha256": "a272bb27fbc0aa8d2b0b275beac563fbc056062249d6c35a3f9cbec5d81226e0",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -2002,11 +2002,15 @@
       "executable": false
     },
     "src/lanyard/movein/index.ts": {
-      "sha256": "f86bf23d163a6638d124a6b41f58a992a917e1b12ec92ee5f23feb3ac0c400f4",
+      "sha256": "4f8cb355b5a8f78492f5752a2a9e580c5d05f3a3f1e9c523d49821acda9ddd7c",
       "executable": false
     },
     "src/lanyard/movein/targets.ts": {
       "sha256": "034ec37e249e03ae1fe97400f87329222a22cc3192b881fd7a2df5a197253e15",
+      "executable": false
+    },
+    "src/lanyard/movein/when-i-work.ts": {
+      "sha256": "d7723faf92d5ce2bcc4af4736f6c879643455a951454470cbcf4b507c795c85a",
       "executable": false
     },
     "src/lanyard/partner-api.ts": {
@@ -2054,7 +2058,7 @@
       "executable": false
     },
     "src/lanyard/ui/admin.ts": {
-      "sha256": "8e4dac5b352cca99f47db51f25841b9286f2a68a50cd6ae2c7f6f5a4e5dacaf9",
+      "sha256": "58889801ff2fafeb15a8d4b87afcf39af7bb478c6cebfd4d03338a694ced79d8",
       "executable": false
     },
     "src/lanyard/ui/ai-schedule.ts": {
@@ -4867,6 +4871,10 @@
     },
     "tests/fixtures/staff.csv": {
       "sha256": "32195830bebb7c6197146688057c451c7de494a83d927240f8850007f6b5c03a",
+      "executable": false
+    },
+    "tests/fixtures/when-i-work-users.csv": {
+      "sha256": "c4407ee372fd2b892f054ba40656c88c91ef627ee3b3c320e3bd3d08e4e5f021",
       "executable": false
     },
     "tests/geofence-journey.mjs": {

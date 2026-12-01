@@ -1,6 +1,6 @@
 # Move in
 
-Bring staff details into Lanyard using a CSV you have checked. The importer accepts Lanyard Staff CSV v1; it is not a verified export adapter for another scheduling or payroll product.
+Bring staff details into Lanyard using a CSV you have checked.
 
 ## Prepare your staff file
 
@@ -39,3 +39,9 @@ For a completed job, open **Resume or undo** and select **Undo import**. For a p
 Undo removes untouched imported people. It preserves people who have since been activated, edited or used in availability, leave, shifts, clocks, timesheets or payroll. Inspect the journal for conflicts rather than assuming the whole job disappeared.
 
 Undo and rollback keep the journal and original CSV. They are not personal-data erasure. Imported identities cannot use **Erase unused staff**; deactivate them to revoke access while keeping their records.
+
+## Move staff from When I Work
+
+In the When I Work web app, open **Users**, select the top-right menu and choose **Export Users**. In Lanyard, sign in as the owner, open **Import staff** and upload the Users CSV under **Import from When I Work**. Preview the file, fix any rows marked as errors and apply the reviewed import. Identical staff details are skipped with a line warning. Use **Resume import** if the job has more than ten people. [When I Work export instructions](https://help.wheniwork.com/articles/exporting-users/)
+
+The import combines first and last names, requires an email and uses Employee ID as the optional payroll ID. New people start inactive. Positions, tags, rates, dates and schedules stay in the retained source file. The adapter was tested with an invented Users export fixture. The same 100-row and 100,000-byte limits apply.

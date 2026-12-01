@@ -1,6 +1,6 @@
 # Staff CSV move-in
 
-Lanyard staff CSV v1 is a **documented format**, validated with synthetic examples only. No real export was supplied. It makes no Deputy, Homebase, When I Work or payroll-provider compatibility claim.
+Lanyard staff CSV v1 is a **documented format**, validated with synthetic examples. See [Move in](MOVE-IN.md) for source-specific import instructions.
 
 An active native owner can preview and import 1–100 staff rows, up to 100,000 UTF-8 bytes. Imports create inactive staff records with role `staff`. Importing does not invite anyone, create an operator, grant access, activate a person or send a message. The owner explicitly activates a staff record afterwards through staff management.
 
