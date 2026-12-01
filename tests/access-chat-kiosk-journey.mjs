@@ -182,6 +182,7 @@ export async function kioskDelegationApi(h){
  const leadPage=await access(lead.cookie)
  assert.match(leadPage,/<option value="Ocean Beach">Ocean Beach<\/option>/)
  assert.doesNotMatch(leadPage,/<option value="Mission">|Service tablet/)
+ assert.doesNotMatch(leadPage,/<option value="">Choose a cafe<\/option>/)
 
  const enrolled=await form('kiosk.enroll',{...ocean,photo:'false'},lead.cookie,303)
  assert.equal(enrolled.headers.get('location'),'/app/kiosk')
@@ -224,6 +225,17 @@ export async function kioskDelegationApi(h){
  assert.doesNotMatch(await access(foreign.cookie),/Enroll this device|Service tablet/)
  await noWrites('kiosk.enroll',mission,foreign.cookie,403)
  await noWrites('kiosk.revoke',{id:missionDevice.id},foreign.cookie,404)
+
+ await h.cmd('access.grant',{levelId:missionLevel.id,staffId:lead.id,site:mission.site})
+ const multiSitePage=await access(lead.cookie)
+ assert.match(multiSitePage,/<select name="site" required><option value="">Choose a cafe<\/option>/)
+ assert.match(multiSitePage,/<option value="Ocean Beach">Ocean Beach<\/option>/)
+ assert.match(multiSitePage,/<option value="Mission">Mission<\/option>/)
+ const beforeNoCafe=await retained(h)
+ const noCafe=await form('kiosk.enroll',{site:'',label:'Unassigned tablet',photo:'false'},lead.cookie)
+ assert.equal(noCafe.headers.get('set-cookie'),null)
+ assert.match(await noCafe.text(),/Invalid cafe/)
+ assert.deepEqual(await retained(h),beforeNoCafe)
 }
 
 export async function kioskApi(h){

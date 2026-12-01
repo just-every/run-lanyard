@@ -2194,7 +2194,7 @@
       "executable": false
     },
     "src/lanyard/ui/kiosk.ts": {
-      "sha256": "e5cc6744bb6ee233a5d602a4361951a93d2d0b7d294b0bc49c9d2f7f9f781df2",
+      "sha256": "528d20502dfdfd5abe97c70ef5519416463e0ae5f2de4401d55a16a20c21f30d",
       "executable": false
     },
     "src/lanyard/ui/labor-cost.ts": {
@@ -4738,7 +4738,7 @@
       "executable": false
     },
     "tests/access-chat-kiosk-journey.mjs": {
-      "sha256": "a2da0cc566a78587e8ad34933343f074482e2c8435a494c9bafda5e299cd9f0c",
+      "sha256": "660830c8f951b970c9e6852306ad1ebbba184699f370fbfb98e4897f5c0acd9f",
       "executable": false
     },
     "tests/agent-history.mjs": {
