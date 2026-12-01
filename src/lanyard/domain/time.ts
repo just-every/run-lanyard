@@ -11,6 +11,7 @@ import {checkClockIn} from './clockrules'
 import {mealAtClockOut} from './mealrules'
 import {roundAtCapture,roundAtApproval} from './rounding'
 import {provisional} from './closerules'
+import {cutoffCaseFor} from './cutoff-followup'
 import {checkNetwork,siteByNetwork} from './clocknets'
 import {siteOf} from './team'
 import {answer,attach} from './questions'
@@ -60,17 +61,19 @@ function breakWords(c:Context,staffId:string,p:Record<string,any>) {
  return {waive,note}
 }
 /** Ends an open clock at `at` and submits its timesheet (BREAK-001 timed breaks, BREAK-002 meal answer, TIME-005 rounding, flags kept). */
-function closeClock(c:Context,open:Row,at:string,breakMinutes:number,meal:unknown,reason:string,extra:Record<string,any>={},words={waive:false,note:''}) {
+function closeClock(c:Context,open:Row,at:string,breakMinutes:number,meal:unknown,reason:string,extra:Record<string,any>={},words={waive:false,note:''},cutoffReply=false) {
  // BREAK-001: timed breaks inside the punch; only finished timed meals are unpaid, and they replace typed meal minutes.
  const timed=(open.breaks??[]).filter((b:any)=>b.start<at).map((b:any)=>({...b,end:!b.end||b.end>at?at:b.end})),timedMeal=mealMinutes(timed,at)
- if(timedMeal)need(breakMinutes===0,'Your meal breaks were timed; leave meal minutes at 0')
+ if(timedMeal&&!cutoffReply)need(breakMinutes===0,'Your meal breaks were timed; leave meal minutes at 0')
+ const changedMeal=cutoffReply&&timed.some((b:any)=>b.kind==='meal')&&timedMeal!==breakMinutes
  // BREAK-002: a cafe's automatic meal deduction, confirmed, reported missed or left unconfirmed by the employee.
- const m=mealAtClockOut(c.s,open,at,timedMeal||breakMinutes,meal,c.now),flags=[...(open.exceptions??[]),...m.exceptions,...(extra.provisional?['provisional close']:[])]
+ const m=cutoffReply?{breakMinutes,exceptions:changedMeal?['attested break differs from timed meal']:[],deduction:undefined}:mealAtClockOut(c.s,open,at,timedMeal||breakMinutes,meal,c.now)
+ const flags=[...(open.exceptions??[]),...m.exceptions,...(extra.provisional?['provisional close']:[])]
  const w=work({start:open.start,end:at,breakMinutes:m.breakMinutes});clearOverlap(c,open.staffId,w)
  flags.push(...minorTime(c.s,{...open,...w},open.shiftId))
- const check=checkBreaks(c.s,open.staffId,open.shiftId,w,timed,words.waive),out=breakOutcome(check,{exceptions:flags}),all:string[]=out.exceptions??flags
+ const check=checkBreaks(c.s,open.staffId,open.shiftId,w,changedMeal?undefined:timed,words.waive),out=breakOutcome(check,{exceptions:flags}),all:string[]=out.exceptions??flags
  const facts={...(timed.length?{breaks:timed}:{}),...(check?.waiver?{breakWaiver:{text:WAIVER,by:c.a.id,at:c.now}}:{}),...(words.note?{breakAttestation:{text:ATTEST_BREAKS,note:words.note,by:c.a.id,at:c.now}}:{}),...(out.premiums?.length?{premiums:out.premiums}:{})}
- const entry=put(c,'timesheets',{staffId:open.staffId,site:cafeOf(c,open.staffId,open.shiftId),...w,...roundAtCapture(c.s,open,at,w.breakMinutes,w.minutes),segmentPlan:transferPlan(c.s,open,at)??segmentPlan(c.s,open.staffId,w,open.shiftId),status:'submitted',reason,corrects:null,rootId:'',submittedBy:c.a.id,submittedAt:c.now,clockId:open.id,...(all.length?{exceptions:all}:{}),...(m.deduction?{mealDeduction:m.deduction}:{}),...(open.network?{network:open.network}:{}),...facts,...extra});entry.rootId=entry.id
+ const entry=put(c,'timesheets',{staffId:open.staffId,site:cafeOf(c,open.staffId,open.shiftId),...w,...roundAtCapture(c.s,open,at,w.breakMinutes,w.minutes),segmentPlan:transferPlan(c.s,open,at)??segmentPlan(c.s,open.staffId,w,open.shiftId),status:'submitted',reason,corrects:null,rootId:'',submittedBy:c.a.id,submittedAt:c.now,clockId:open.id,...(all.length?{exceptions:all}:{}),...(m.deduction?{mealDeduction:m.deduction}:{}),...(open.network?{network:open.network}:{}),...(cutoffReply?{cutoffReply:true}:{}),...facts,...extra});entry.rootId=entry.id
  const clock=put(c,'clocks',{...open,end:at,status:'closed',timesheetId:entry.id,closedReceivedAt:c.now,...extra},open);c.entity=entry.id
  return {clock,timesheet:entry}
 }
@@ -110,10 +113,22 @@ export function time(c:Context,name:string,p:Record<string,any>) {
   const done=closeClock(c,{...open,exceptions:[...(open.exceptions??[]),...flags],...(network?{network}:{})},at,integer(p.breakMinutes,'breakMinutes',0,1440),p.meal,'Phone clock',answers.length?{answers}:{},breakWords(c,staffId,p))
   attach(c,asked.injuries,open.id);c.entity=done.timesheet.id;return done
  }
+ if(name==='time.cutoff.reply') {
+  keys(p,['id','revision','end','breakMinutes','attest']);const staffId=self(c.a)
+  const request=c.s.cutoffcases.find(r=>r.id===p.id&&r.staffId===staffId)
+  need(request,'Cutoff follow-up not found',404);exact(request,p)
+  const open=get(c.s,'clocks',request.clockId)
+  need(open.staffId===staffId&&open.status==='open','This punch no longer needs a reply',409)
+  const end=instant(p.end,'end');need(end<=c.now,'Time cannot end in the future')
+  need((open.transfers??[]).every((t:any)=>end>t.at),'Clock-out follows your last job change',409)
+  const facts=attestation(c,staffId,p.attest,true)
+  return closeClock(c,open,end,integer(p.breakMinutes,'breakMinutes',0,1440),undefined,'Missed clock-out reply',facts,undefined,true)
+ }
  if(name==='time.confirm') {
   // TIME-007: the person or a manager confirms or corrects a provisionally closed punch; the result is submitted time flagged "provisional close".
   keys(p,['id','revision','end','breakMinutes','meal','reason','attest','waiveMeal','breakNote']);need(c.a.role!=='agent','Staff or manager required',403);const open=get(c.s,'clocks',p.id);exact(open,p)
   if(c.a.role!=='owner'&&c.a.role!=='manager')need(open.staffId===self(c.a),'Only your own clock',403)
+  need(!cutoffCaseFor(c.s,open.id),'The employee must answer the cutoff follow-up in Time',409)
   const mark=provisional(c.s,open,c.now);need(mark,'This clock is not provisionally closed',409)
   const end=instant(p.end,'end');need(end<=c.now,'Time cannot end in the future')
   const reason=text(p.reason,'reason',500,true)||(end===mark.end?'Confirmed after provisional close':'Corrected after provisional close')
@@ -132,6 +147,7 @@ export function time(c:Context,name:string,p:Record<string,any>) {
  if(name==='time.edit') {
   // TIME-009: a manager edits waiting time with a reason; the captured facts stay beside it and the revision changes.
   manager(c.a);keys(p,['id','revision','start','end','breakMinutes','reason']);const r=get(c.s,'timesheets',p.id);exact(r,p);need(r.status==='submitted','Only waiting time can be edited',409);need(r.staffId!==c.a.staffId,'You cannot edit your own time',403)
+  need(!r.cutoffReply,'Send the attested reply back to the employee to change it',409)
   const w=work({start:p.start,end:p.end,breakMinutes:typeof p.breakMinutes==='string'?Number(p.breakMinutes):p.breakMinutes});need(w.end<=c.now,'Time cannot end in the future');clearOverlap(c,r.staffId,w,r.rootId)
   const captured=r.captured??{start:r.start,end:r.end,breakMinutes:r.breakMinutes,minutes:r.rounding?.capturedMinutes??r.minutes}
   // Edited time is never rounded (TIME-005): its payable time is the edited time, and no rule rounds it at approval.
@@ -166,11 +182,16 @@ export function time(c:Context,name:string,p:Record<string,any>) {
  }
  if(name==='time.resubmit') {
   // The employee answers a send-back: the same times, or corrected ones with a note; the captured facts stay.
-  keys(p,['id','revision','start','end','breakMinutes','note']);const r=get(c.s,'timesheets',p.id);exact(r,p);need(r.staffId===self(c.a),'Only your own time',403);need(r.status==='returned','This time was not sent back to you',409)
+  keys(p,['id','revision','start','end','breakMinutes','note','attest']);const r=get(c.s,'timesheets',p.id);exact(r,p);need(r.staffId===self(c.a),'Only your own time',403);need(r.status==='returned','This time was not sent back to you',409)
   const w=p.start===undefined?{start:r.start,end:r.end,breakMinutes:r.breakMinutes,minutes:r.minutes}:work({start:p.start,end:p.end,breakMinutes:typeof p.breakMinutes==='string'?Number(p.breakMinutes):p.breakMinutes});need(w.end<=c.now,'Time cannot end in the future');clearOverlap(c,r.staffId,w,r.rootId)
+  if(r.cutoffReply){
+   need(w.start===r.start,'Keep the recorded clock-in time')
+   const clock=get(c.s,'clocks',r.clockId)
+   need((clock.transfers??[]).every((t:any)=>w.end>t.at),'Clock-out follows your last job change',409)
+  }
   const captured=r.captured??{start:r.start,end:r.end,breakMinutes:r.breakMinutes,minutes:r.rounding?.capturedMinutes??r.minutes},changed=w.start!==r.start||w.end!==r.end||w.breakMinutes!==r.breakMinutes
   const note=text(p.note,'note',500,true),history=changed?editRecord(c,r,w,note||'Employee corrected returned time'):{editHistoryComplete:r.editHistoryComplete??(!r.edited&&!r.resubmitted)}
-  const {payable,rounding,...rest}=r;return put(c,'timesheets',{...(changed?rest:r),...(changed?{...w,captured,...recheck(c,r,w)}:{}),...history,status:'submitted',resubmitted:{at:c.now,note}},r)
+  const {payable,rounding,...rest}=r;return put(c,'timesheets',{...(changed?rest:r),...(changed?{...w,captured,...recheck(c,r,w)}:{}),...(r.cutoffReply?attestation(c,r.staffId,p.attest,true):{}),...history,status:'submitted',resubmitted:{at:c.now,note}},r)
  }
  if(name==='time.approve') {
   manager(c.a);keys(p,['id','revision']);const r=get(c.s,'timesheets',p.id);exact(r,p);return approve(c,r)

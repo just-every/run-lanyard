@@ -15,9 +15,9 @@ function ruleOf(s:State,clock:Row,shift:Row|undefined) {
  * shift) is reminded and provisionally closed at the scheduled end plus the grace and stops at the
  * scheduled end; an unscheduled one at the cap. The cap bounds both.
  */
-export function provisional(s:State,clock:Row,at:string):{end:string;due:string;scheduled:boolean}|null {
+export function provisional(s:State,clock:Row,at:string,fallback?:{capHours:number;graceMinutes:number}):{end:string;due:string;scheduled:boolean}|null {
  if(clock.status!=='open')return null
- const shift=clock.shiftId?s.shifts.find(x=>x.id===clock.shiftId):undefined,rule=ruleOf(s,clock,shift);if(!rule)return null
+ const shift=clock.shiftId?s.shifts.find(x=>x.id===clock.shiftId):undefined,rule=ruleOf(s,clock,shift)??fallback;if(!rule)return null
  const cap=Date.parse(clock.start)+rule.capHours*3600000
  const end=shift?Math.min(Date.parse(shift.end),cap):cap,due=shift?Math.min(Date.parse(shift.end)+rule.graceMinutes*60000,cap):cap
  return Date.parse(at)>=due?{end:new Date(end).toISOString(),due:new Date(due).toISOString(),scheduled:Boolean(shift)&&end<cap}:null

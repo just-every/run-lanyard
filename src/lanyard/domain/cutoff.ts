@@ -1,5 +1,6 @@
-// Native owner review only. Reads never submit payroll or contact anyone.
+// Native owner review. Reads never submit payroll or create follow-ups.
 import {type Actor,type Context,type Row,type State,keys,need,get,exact,put,instant,text} from './model'
+import {cutoffCaseFor} from './cutoff-followup'
 import {inPeriod,periodOf,signoffCurrent} from './periods'
 import {templateMappingIssues,templateSnapshot} from './paytemplates'
 import {payroll} from './payroll'
@@ -31,11 +32,14 @@ export async function cutoffReports(s:State,a:Actor,now:string,db:D1Database,per
   const periodHref=`/app/payroll#period-${p.id}`
   if(!config)add('configuration','No reviewed cutoff or export template is configured.',p,'periods','/app/settings#pay-cutoffs')
   else if(!template||template.approved!==true||template.revision!==config.templateRevision)add('configuration','The selected export template changed. Review its current revision and the cutoff again.',config,'cutoffs','/app/settings#pay-cutoffs')
-  for(const k of s.clocks.filter(k=>k.status==='open'&&periodOf(s,k)?.id===p.id))add('open_punch','This punch has no confirmed end. Confirm or correct it through Time; monitoring cannot invent an end.',k,'clocks',timeHref(s,k),k.staffId)
+  for(const k of s.clocks.filter(k=>k.status==='open'&&periodOf(s,k)?.id===p.id)){
+   const request=cutoffCaseFor(s,k.id)
+   add('open_punch',request?'A private in-app follow-up is waiting for the employee to confirm their actual end time and break.':'This punch has no confirmed end. Confirm or correct it through Time; monitoring cannot invent an end.',k,'clocks',timeHref(s,k),k.staffId)
+  }
   for(const k of s.clockissues.filter(k=>k.status!=='resolved'&&k.capture?.input?.capturedAt&&periodOf(s,{...k,start:k.capture.input.capturedAt})?.id===p.id))add('capture','An original offline capture still needs reconciliation in Time.',k,'clockissues',timeHref(s,{...k,start:k.capture.input.capturedAt}),k.staffId)
   for(const t of times){
    const href=timeHref(s,t,`time-${t.id}`)
-   if(t.status!=='approved')add('approval',t.status==='returned'?'The employee must answer the returned time before independent approval.':'This exact time revision awaits independent approval.',t,'timesheets',timeHref(s,t,'approve'),t.staffId)
+   if(t.status!=='approved')add('approval',t.status==='returned'?'The employee must answer the returned time before independent approval.':t.cutoffReply?'The employee attested to the actual end time and break. A manager must approve this exact reply.':'This exact time revision awaits independent approval.',t,'timesheets',timeHref(s,t,'approve'),t.staffId)
    if(t.exceptions?.length&&!t.resolution)add('exception',`Unresolved time or break case: ${t.exceptions.join(', ')}. A manager must record a reasoned resolution.`,t,'timesheets',timeHref(s,t,'exceptions'),t.staffId)
    if(!t.clockId&&!t.requested&&!t.employeeConfirmed)add('confirmation','The employee has not confirmed these manually entered facts.',t,'timesheets',href,t.staffId)
   }
