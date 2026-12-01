@@ -7,6 +7,7 @@ export const mappingVersion = 'staff-csv-v1'
 export const staffFields = ['id', 'name', 'email', 'payroll_id', 'role', 'active', 'version', 'erased_at'] as const
 // Dependence, including exported batch lines, is part of the complete native snapshot.
 const inUse = `(EXISTS(SELECT 1 FROM l_records d WHERE json_extract(d.data,'$.staffId')=s.id)
+ OR EXISTS(SELECT 1 FROM l_timesheet_history h WHERE h.staff_id=s.id)
  OR EXISTS(SELECT 1 FROM l_records b,json_each(b.data,'$.lines') line WHERE b.kind='batches' AND json_extract(line.value,'$.staffId')=s.id))`
 const select = `SELECT s.*,r.revision AS import_revision,${inUse} AS in_use FROM l_staff s LEFT JOIN l_import_staff_revisions r ON r.staff_id=s.id`
 const sql = (sql: string, ...params: unknown[]): D1Sql => ({ sql, params })

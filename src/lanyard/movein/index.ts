@@ -6,6 +6,7 @@ import type { D1ImportContext, D1Database as KitDatabase, D1Sql, D1TargetAdapter
 import { namespace, staffSource } from './csv'
 import { destination, mappingVersion, staffTargets, nativeConflicts } from './targets'
 import { ImportError, requiredText } from './errors'
+import { historyCommand } from './history'
 export { ImportError } from './errors'
 export type ImportActor = { id: string; email: string; role: string }
 
@@ -41,6 +42,7 @@ export async function importCommand(db: D1Database, actor: ImportActor, name: st
   // Friendly 403 before parsing input; SQL predicates also fence every kit publication.
   const owner = await db.prepare("SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active'").bind(actor.id).first()
   if (!owner) throw new ImportError('owner_required', 403)
+  if (name.startsWith('import.history.')) return historyCommand(db, actor, name, input)
   try {
     if (name === 'import.preview' || name === 'import.apply') {
       const plan = await planD1Import(staffSource(input.csv), mapping, context)

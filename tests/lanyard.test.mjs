@@ -1782,6 +1782,11 @@ test('agent prepares drafts but cannot approve through any human or agent door; 
   assert.equal((await agent('payroll.prepare', {})).status, 401)
 }))
 
+test('MIGRATE-001: reviewed historical CSV reconciles, survives replay and stays out of the first payroll', () => run(async h => {
+  const { historicalTimesheets } = await import('./timesheet-import-journey.mjs')
+  await historicalTimesheets(h)
+}, { now: '2026-10-26T12:00:00Z' }))
+
 test('staff CSV dry run, exact reviewed apply, original journal, undo and native edit preservation; AUDIT-001 import actions keep actor, role, subject and time', () => run(async h => {
   const csv = await readFile('tests/fixtures/staff.csv', 'utf8')
   const preview = await h.cmd('import.preview', { csv })
