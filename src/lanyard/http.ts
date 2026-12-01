@@ -306,7 +306,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
         if (['policy.preview','policy.save'].includes(name) && new URL(back,url.origin).pathname === '/app/settings') policyInput = input
         if (name === 'staff.save' && !('active' in input)) input.active = false
         const result = await execute(request, env, who, name, input), { token, ...shown } = result as Record<string, unknown>
-        if(name.startsWith('report.'))return new Response(null,{status:303,headers:{...headers,location:back}})
+        if(name.startsWith('report.')||name.startsWith('tip.discrepancy.'))return new Response(null,{status:303,headers:{...headers,location:back}})
         if(name==='kiosk.enroll'){const response=new Response(null,{status:303,headers:{...headers,location:'/app/kiosk'}});response.headers.append('set-cookie',String((result as any).cookie));return response}
         if(name.startsWith('calendar.')){const view:any=await state(request,env,who);view.calendar=await calendarStatus(env,who);return renderApp(view,back,{message:'Calendar saved.',result:{calendar:result}})}
         let displayed:any=name === 'import.preview' || name === 'sales.preview' ? { ...shown, csv: input.csv, mapping: input.mapping, site: input.site } : name.startsWith('clockbrowser.') ? shown : result

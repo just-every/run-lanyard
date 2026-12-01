@@ -12,6 +12,7 @@ const inventory={
  "src/lanyard/ui/rounding.ts":["paidNote"],
  "src/lanyard/ui/differentials.ts":["differentialNote"],
  "src/lanyard/ui/earnings.ts":["earningsCard"],
+ "src/lanyard/ui/tip-pools.ts":["ownTipSharesCard"],
  "src/lanyard/ui/feedback.ts":["myFeedbackCard"],
  "src/lanyard/ui/journal.ts":["sharedNotesCard"],
  "src/lanyard/ui/closerules.ts":["confirmForm", "reminderCard"],

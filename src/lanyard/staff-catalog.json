@@ -548,5 +548,14 @@
   "In Lanyard: employee acknowledged; external delivery not attempted": "En Lanyard: confirmado por la persona empleada; no se intentó el envío externo",
   "In Lanyard: available; not acknowledged; external delivery not attempted": "En Lanyard: disponible; sin confirmar; no se intentó el envío externo",
   "Review linked demand case": "Revisar caso de demanda vinculado",
-  "Fresh source review required": "Se requiere revisar las fuentes actuales"
+  "Fresh source review required": "Se requiere revisar las fuentes actuales",
+  "My approved tip shares": "Mis participaciones aprobadas en propinas",
+  "Approved share:": "Participación aprobada:",
+  "Flag a discrepancy": "Informar de una discrepancia",
+  "What seems wrong?": "¿Qué parece incorrecto?",
+  "Send to owner": "Enviar a la persona propietaria",
+  "Awaiting owner review": "Pendiente de revisión por la persona propietaria",
+  "Resolved": "Resuelta",
+  "Flagged share": "Participación cuestionada",
+  "Owner’s response: {0}": "Respuesta de la persona propietaria: {0}"
 }
