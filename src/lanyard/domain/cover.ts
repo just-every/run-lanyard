@@ -7,13 +7,15 @@ import {workweek} from './payschedules'
 import {qualification,rateBasis,profileOf} from './workforce'
 import {available,onLeave} from './roster'
 import {localDate} from './settings'
-import {patternFit} from './patterns'
+import {patternFit,patternOn} from './patterns'
 import {replacementOrder,tiers} from './offerorder'
 import {siteOf} from './team'
 import {coverageCase} from './coverage'
+import {classificationRow,project,recordedWork,WEEK} from './overtime'
+import {minimumRestIssue} from './policy'
 
-const WEEK_LIMIT=40*60, DAY_LIMIT=8*60
-type Fit={staffId:string;before:number;after:number;reason?:'overtime'|'already on'|'unavailable'|'time off'|'not qualified'|'maximum hours'|'minor rule';minorRule?:string;shiftId?:string;overlap?:number}
+const DAY_LIMIT=8*60
+type Fit={staffId:string;before:number;after:number;projectionWeek?:string;reason?:'overtime'|'double time'|'overtime review required'|'daily hours limit'|'minimum rest'|'already on'|'unavailable'|'time off'|'not qualified'|'maximum hours'|'minor rule';minorRule?:string;shiftId?:string;overlap?:number}
 
 /** Minutes a person is already published for in the shift's workweek and on its day. */
 function load(s:State,staffId:string,shift:Row,skip:string[]) {
@@ -31,17 +33,48 @@ export function fit(s:State,staffId:string,shift:Row,skip:string[]=[]):Fit {
  if(!available(s,staffId,shift))return {...f,reason:'unavailable'}
  if(onLeave(s,staffId,shift))return {...f,reason:'time off'}
  if(f.after>(profileOf(s,staffId)?.maxHours??168)*60)return {...f,reason:'maximum hours'}
- if(f.after>WEEK_LIMIT||day+shift.minutes>DAY_LIMIT)return {...f,reason:'overtime'}
+ if(f.after>WEEK||day+shift.minutes>DAY_LIMIT)return {...f,reason:'overtime'}
  return f
 }
+/** Call-out offers use actual work and remaining shifts, across every cafe. */
+export function replacementReview(s:State,staffId:string,shift:Row,at:string) {
+ const candidate=classificationRow(s,staffId,{...shift,site:siteOf(s,shift)})
+ const projectionWeek=workweek(s,staffId,localDate(shift.start,s.timezone))
+ const dates:string[]=candidate.rateBasis.segments.map((p:{date:string})=>p.date)
+ const weeks=[...new Set([projectionWeek,...dates.map(d=>workweek(s,staffId,d))])]
+ const pairs=weeks.map(week=>({
+  before:project(s,staffId,week,at,[],[shift.id]),
+  after:project(s,staffId,week,at,[candidate],[shift.id])
+ }))
+ const {before,after:projection}=pairs[0]
+ const f:Fit={staffId,projectionWeek,before:before.projectedMinutes,after:projection.projectedMinutes}
+ const a=fit(s,staffId,candidate)
+ if(a.reason&&a.reason!=='overtime'&&a.reason!=='maximum hours')return {fit:{...a,...f},projection}
+ const refuse=(reason:Fit['reason'])=>({fit:{...f,reason},projection})
+ const person=s.staff.find(p=>p.id===staffId),caller=s.staff.find(p=>p.id===(shift.callout?.staffId??shift.staffId))
+ if(!person?.active||person.erased_at||caller?.position&&caller.position!==person.position)return refuse('not qualified')
+ if(candidate.workSegments?.some((area:any)=>qualification(s,staffId,{...candidate,...area})))return refuse('not qualified')
+ const recorded=recordedWork(s,staffId,at)
+ if(recorded.some(x=>overlap(x,candidate)))return refuse('already on')
+ const restWork=[...recorded,...s.shifts.filter(x=>x.status==='published'&&x.start>=at)]
+ if(minimumRestIssue(s,staffId,candidate,[],restWork)||pairs.some(({before,after})=>
+  after.weeklyRestReviews?.some(r=>!before.weeklyRestReviews?.some(p=>p.timeId===r.timeId))))return refuse('minimum rest')
+ if(pairs.some(({after})=>after.projectedMinutes>60*Math.min(profileOf(s,staffId)?.maxHours??168,patternOn(s,staffId,after.week)?.maxHours??168)))return refuse('maximum hours')
+ if(pairs.some(({after})=>after.policy?.classificationIncomplete))return refuse('overtime review required')
+ if(pairs.some(({after})=>after.doubleMinutes))return refuse('double time')
+ if(pairs.some(({after})=>after.overtimeMinutes))return refuse('overtime')
+ if(pairs.some(({after})=>!after.policy&&Object.values(after.days).some(m=>m>DAY_LIMIT)))return refuse('daily hours limit')
+ return {fit:f,projection}
+}
 /** Teammates in the caller's position (everyone, if positions are not set): qualified by least hours after,
- * left out by reason (overtime first, then whoever overlaps the shift least: the nearest to covering it). */
-export function shortlist(s:State,shift:Row) {
- const caller=s.staff.find(p=>p.id===shift.staffId),order={'overtime':0,'already on':1,'time off':2,'unavailable':3,'not qualified':4,'maximum hours':5,'minor rule':6}
- const team=s.staff.filter(p=>p.id!==shift.staffId&&p.active&&!p.erased_at&&(!caller?.position||p.position===caller.position)).map(p=>fit(s,p.id,shift))
+ * left out by reason, then by overlap and projected hours. */
+export function shortlist(s:State,shift:Row,at:string,callerId=shift.staffId) {
+ const caller=s.staff.find(p=>p.id===callerId)
+ const order=['overtime','double time','overtime review required','daily hours limit','minimum rest','already on','time off','unavailable','not qualified','maximum hours','minor rule']
+ const team=s.staff.filter(p=>p.id!==callerId&&p.id!==shift.staffId&&p.active&&!p.erased_at&&(!caller?.position||p.position===caller.position)).map(p=>replacementReview(s,p.id,shift,at).fit)
  // AVAIL-001: whoever's effective pattern marks the whole shift preferred ranks first.
  const preferred=(f:Fit)=>patternFit(s,f.staffId,shift)?.preferred?0:1
- return {qualified:team.filter(f=>!f.reason).sort((a,b)=>preferred(a)-preferred(b)||a.after-b.after),leftOut:team.filter(f=>f.reason).sort((a,b)=>order[a.reason!]-order[b.reason!]||(a.overlap??0)-(b.overlap??0)||a.after-b.after)}
+ return {qualified:team.filter(f=>!f.reason).sort((a,b)=>preferred(a)-preferred(b)||a.after-b.after),leftOut:team.filter(f=>f.reason).sort((a,b)=>order.indexOf(a.reason!)-order.indexOf(b.reason!)||(a.overlap??0)-(b.overlap??0)||a.after-b.after)}
 }
 /** A manager acts on the same cafe scope as the live attendance board. */
 function manages(c:Context,r:Row) {
@@ -53,7 +86,7 @@ function manages(c:Context,r:Row) {
  * an explicitly saved COVER-004 tier rule keeps its own ranking and opening times. */
 function outreach(c:Context,r:Row,list:ReturnType<typeof shortlist>) {
  const log=tiers(c.s,replacementOrder(c.s,siteOf(c.s,r)),list.qualified,r,c.now)
- return log.tiers.flatMap((t,tier)=>t.staffIds.map(id=>{const f=list.qualified.find(v=>v.staffId===id)!;return put(c,'offers',{shiftId:r.id,shiftRevision:r.revision,fromStaffId:r.staffId,staffId:id,before:f.before,after:f.after,status:'sent',createdAt:c.now,sentAt:t.opensAt,tier:tier+1,opensAt:t.opensAt,expiresAt:r.end})}))
+ return log.tiers.flatMap((t,tier)=>t.staffIds.map(id=>{const f=list.qualified.find(v=>v.staffId===id)!;return put(c,'offers',{shiftId:r.id,shiftRevision:r.revision,fromStaffId:r.staffId,staffId:id,before:f.before,after:f.after,projectionWeek:f.projectionWeek,status:'sent',createdAt:c.now,sentAt:t.opensAt,tier:tier+1,opensAt:t.opensAt,expiresAt:r.end})}))
 }
 export function cover(c:Context,name:string,p:Record<string,any>) {
  if(name==='shift.callout') {
@@ -62,7 +95,7 @@ export function cover(c:Context,name:string,p:Record<string,any>) {
   else need(r.staffId===self(c.a),'Only your own shift',403)
   need(c.a.role!=='agent','Staff or manager required',403);need(r.status==='published','Only a published shift can be called out',409)
   need(!r.callout,'This shift is already called out',409);need(r.end>c.now,'This shift has already ended',409)
-  const list=shortlist(c.s,r),note=text(p.note,'note',280,true)
+  const list=shortlist(c.s,r,c.now),note=text(p.note,'note',280,true)
   const shift=put(c,'shifts',{...r,site:siteOf(c.s,r),callout:{staffId:r.staffId,note,at:c.now,by:c.a.id,qualified:list.qualified,leftOut:list.leftOut}},r)
   const offers=outreach(c,shift,list)
   c.entity=shift.id;return {shift,offers}
@@ -79,9 +112,7 @@ export function cover(c:Context,name:string,p:Record<string,any>) {
   need(r.status==='published'&&r.callout&&['waiting','reopened'].includes(coverageCase(c.s,r,c.now).status),'This coverage case is not waiting or reopened',409)
   // Retain the assignment and all approvals. Each explicit reoffer closes only
   // outstanding offers and records the fresh shortlist against a new revision.
-  const list=shortlist(c.s,{...r,staffId:r.callout.staffId})
-  list.qualified=list.qualified.filter(f=>f.staffId!==r.staffId)
-  list.leftOut=list.leftOut.filter(f=>f.staffId!==r.staffId)
+  const list=shortlist(c.s,r,c.now,r.callout.staffId)
   for(const x of c.s.offers.filter(x=>x.shiftId===r.id&&['sent','accepted'].includes(x.status)))put(c,'offers',{...x,status:'closed',closedAt:c.now},x)
   const shift=put(c,'shifts',{...r,callout:{...r.callout,qualified:list.qualified,leftOut:list.leftOut,reoffers:[...(r.callout.reoffers??[]),{at:c.now,by:c.a.id,staffId:r.staffId,shiftRevision:r.revision}]}},r)
   const offers=outreach(c,shift,list)
@@ -95,7 +126,7 @@ export function cover(c:Context,name:string,p:Record<string,any>) {
   need(!r.callout.coveredBy||coverageCase(c.s,r,c.now).status==='reopened','This shift is no longer waiting for cover',409)
   need(o.staffId!==r.staffId&&o.staffId!==r.callout.staffId,'Offer must be for another replacement',409)
   need(c.s.staff.some(p=>p.id===o.staffId&&p.active&&!p.erased_at),'Replacement is no longer active',409)
-  const now=fit(c.s,o.staffId,r);need(!now.reason,`No longer qualified: ${now.reason}`,409)
+  const {fit:current}=replacementReview(c.s,o.staffId,r,c.now);need(!current.reason,`No longer qualified: ${current.reason}`,409)
   for(const x of c.s.offers.filter(x=>x.shiftId===r.id&&x.id!==o.id&&['sent','accepted'].includes(x.status)))put(c,'offers',{...x,status:'closed',closedAt:c.now},x)
   // Prior approved offers remain approved: a new approval never rewrites history.
   put(c,'offers',{...o,status:'approved',approvedBy:c.a.id,approvedByName:c.a.staffId?c.s.staff.find(p=>p.id===c.a.staffId)?.name??'Former manager':'Owner',approvedAt:c.now},o)

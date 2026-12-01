@@ -6,7 +6,7 @@ import {chatMayRead} from './chat'
 import {pickupFit} from './openshifts'
 import {opensFor} from './offerorder'
 import {coverageCase,coverageOffers} from './coverage'
-import {fit} from './cover'
+import {replacementReview} from './cover'
 import {siteOf} from './team'
 import {provisional} from './closerules'
 
@@ -48,7 +48,7 @@ export function eventNoticeSubjects(s:State,a:Actor,now:string):EventNoticeSubje
   }
   for(const o of coverageOffers(s,x,now)){
    if(o.staffId!==me&&!(reviewer&&o.status==='accepted'))continue
-   if(o.legacy||o.status==='expired'||o.status==='closed'||o.status==='sent'&&(o.shiftRevision!==x.revision||o.opensAt>now||fit(s,o.staffId,x).reason))continue
+   if(o.legacy||o.status==='expired'||o.status==='closed'||o.status==='sent'&&(o.shiftRevision!==x.revision||o.opensAt>now||replacementReview(s,o.staffId,x,now).fit.reason))continue
    add('cover-offer','offers',o,o.status,o.status==='sent'?'Replacement shift offered':`Replacement offer ${o.status}`,'/app/schedule',o.approvedAt??o.respondedAt??o.opensAt??o.sentAt,x)
   }
  }

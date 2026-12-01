@@ -108,14 +108,83 @@ test('COVER-003 / SCHEDULE-001: preferred in-app offers expire; exact approvals 
 
   // This short real shift ends while the test waits. Command time stays native,
   // so expiry refusal exercises the same production door as an employee would.
+  await h.cmd('availability.save', { staffId: cy.id, start: iso(now - 3600000), end: iso(now + 86400000) })
   const expiryNow = Date.now(), end = iso(expiryNow + 5000)
   const [short] = await publish([{ staffId: ana.id, start: iso(expiryNow - 55000), end, breakMinutes: 0 }])
   const expiring = await h.cmd('shift.callout', pin(short), ana.cookie)
   const acceptedBeforeEnd = await h.cmd('cover.respond', { ...pin(expiring.offers.find(o => o.staffId === zoe.id)), decision: 'accepted' }, zoe.cookie)
   await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(end) - Date.now() + 25)))
-  await h.cmd('cover.respond', { ...pin(expiring.offers.find(o => o.staffId === ben.id)), decision: 'accepted' }, ben.cookie, 409)
+  await h.cmd('cover.respond', { ...pin(expiring.offers.find(o => o.staffId === cy.id)), decision: 'accepted' }, cy.cookie, 409)
   await h.cmd('cover.approve', pin(acceptedBeforeEnd), priya.cookie, 409)
   const ended = (await read()).find(c => c.shiftId === short.id)
   assert.deepEqual([ended.status, ended.actionable, ended.clock], ['expired', false, null])
   assert.ok(ended.offers.every(o => o.status === 'expired'))
 }))
+
+test('COVER-003: work recorded at another cafe excludes candidates and invalidates an accepted offer before approval', () => run(async h => {
+  const week = '2026-12-07', east = 'Ocean Beach', west = 'North Park'
+  const caller = await h.person('Caller'), andrea = await h.person('Andrea'), zoe = await h.person('Zoe')
+  const ben = await h.person('Ben'), kai = await h.person('Kai'), priya = await h.person('Priya', 'manager')
+  const at = (day, time) => `2026-12-${String(day).padStart(2, '0')}T${time}:00.000Z`
+  await h.cmd('settings.save', { timezone: 'UTC' })
+  for (const p of [caller, andrea, zoe, ben, kai, priya]) {
+    await h.cmd('staff.save', { ...pin(p), name: p.name, email: p.email, payrollId: p.payrollId, role: p.role, active: true,
+      position: p === priya ? 'Manager' : 'Barista', site: east, hourlyRate: '20.00' })
+    if (p !== priya) await h.cmd('availability.save', { staffId: p.id, start: at(7, '00:00'), end: at(14, '00:00') })
+  }
+  for (const site of [east, west]) await h.cmd('policy.save', { site, preset: 'federal', from: week, minimumRestMinutes: 600, reviewReason: 'Reviewed cafe hours and minimum rest' })
+  const shift = (p, site, day, start, end) => ({ staffId: p.id, site, start: at(day, start), end: at(day, end), breakMinutes: 0 })
+  const record = (p, day, start, end) => h.cmd('time.prepare', { ...shift(p, west, day, start, end), reason: 'Recorded work at North Park' })
+  const draft = await h.cmd('roster.prepare', { week, shifts: [
+    shift(caller, east, 11, '19:00', '23:00'), shift(andrea, west, 13, '08:00', '13:00'), shift(zoe, west, 13, '08:00', '15:00'),
+  ] })
+  assert.deepEqual(draft.conflicts, [])
+  await h.cmd('roster.publish', pin(draft))
+  for (const day of [7, 8, 9, 10]) {
+    await h.cmd('time.approve', pin(await record(andrea, day, '08:00', '16:00')))
+    await h.cmd('time.approve', pin(await record(zoe, day, '08:00', '15:00')))
+  }
+  await h.cmd('time.approve', pin(await record(ben, 9, '08:00', '17:00')))
+  await record(kai, 11, '15:00', '17:00')
+
+  const target = (await h.state()).shifts.find(x => x.staffId === caller.id && x.status === 'published')
+  const called = await h.cmd('shift.callout', pin(target), priya.cookie)
+  assert.deepEqual(called.offers.map(o => [o.staffId, o.before, o.after]), [
+    [ben.id, 9 * 60, 13 * 60], [zoe.id, 35 * 60, 39 * 60],
+  ])
+  assert.deepEqual(called.shift.callout.leftOut.map(f => [f.staffId, f.reason, f.before, f.after]), [
+    [andrea.id, 'overtime', 37 * 60, 41 * 60], [kai.id, 'minimum rest', 2 * 60, 6 * 60],
+  ])
+  assert.equal((await h.state(andrea.cookie)).offers.length, 0)
+  const schedule = cookie => h.send(`/app/schedule?week=${week}&site=Ocean%20Beach`, undefined, cookie)
+  const employeePage = await schedule(zoe.cookie)
+  assert.equal(employeePage.status, 200)
+  assert.match(employeePage.text, /Projected weekly hours at offer: 35\.0 → 39\.0/)
+  const accepted = await h.cmd('cover.respond', { ...pin(called.offers[1]), decision: 'accepted' }, zoe.cookie)
+  const initialPage = await schedule(priya.cookie)
+  assert.equal(initialPage.status, 200)
+  assert.match(initialPage.text, /Andrea<\/strong> · overtime · 41\.0 projected hrs/)
+  assert.match(initialPage.text, /Kai<\/strong> · minimum rest/)
+  assert.match(initialPage.text, /Approve Zoe/)
+
+  const later = await record(zoe, 11, '07:00', '09:00')
+  assert.equal(later.status, 'submitted', 'newly submitted work already counts in the projection')
+  const before = await h.state()
+  const refusal = await h.cmd('cover.approve', pin(accepted), priya.cookie, 409)
+  assert.match(refusal.error, /No longer qualified: overtime/)
+  const after = await h.state()
+  for (const key of ['version', 'shifts', 'offers', 'events']) assert.deepEqual(after[key], before[key])
+  const coverage = await h.send('/api/lanyard/coverage', undefined, priya.cookie)
+  assert.equal(coverage.status, 200)
+  const review = coverage.value.rows.find(c => c.shiftId === target.id).offers.find(o => o.id === accepted.id)
+  assert.equal(review.status, 'accepted')
+  assert.deepEqual([review.eligibility.before, review.eligibility.after, review.eligibility.reason, review.cost.overtimeMinutes], [37 * 60, 41 * 60, 'overtime', 60])
+  const changedPage = await schedule(priya.cookie)
+  assert.equal(changedPage.status, 200)
+  assert.match(changedPage.text, /37\.0 → 41\.0/)
+  assert.match(changedPage.text, /No longer qualified: overtime/)
+  assert.doesNotMatch(changedPage.text, /Approve Zoe/)
+
+  const other = await h.cmd('cover.respond', { ...pin(called.offers[0]), decision: 'accepted' }, ben.cookie)
+  assert.equal((await h.cmd('cover.approve', pin(other), priya.cookie)).staffId, ben.id)
+}, { now: '2026-12-11T18:00:00.000Z' }))
