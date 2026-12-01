@@ -5,6 +5,7 @@ import {date,dayAfter,mayReadPerson} from './aca'
 import {costFacts,workedRows,type CostFact} from './labor-cost-facts'
 import {priced} from './workforce'
 import {localDate} from './settings'
+import {restricted} from './access'
 
 export function burdenOf(forecast?:Row) {
  return {percent:forecast?.burdenPercent??0,perHourCents:forecast?.burdenPerHourCents??0,configured:forecast?.burdenPercent!==undefined||forecast?.burdenPerHourCents!==undefined,forecastId:forecast?.id??null,forecastRevision:forecast?.revision??null}
@@ -49,7 +50,11 @@ export function laborCosts(s:State,week:string,site:string,asOf:string,draft=fal
 
 function costScope(s:State,a:Actor,week:string,site:string) {
  manager(a)
- need(a.role==='owner'||site===(s.staff.find(p=>p.id===a.staffId)?.site??''),'Not found',404)
+ if(a.role==='manager'){
+  const person=s.staff.find(p=>p.id===a.staffId)
+  need(person?.active&&person.role==='manager'&&!person.erased_at&&!restricted(s,a),'Labor cost access is unavailable',403)
+  need(site===(person.site??''),'Not found',404)
+ }
  date(week,'week');need(new Date(week+'T00:00:00Z').getUTCDay()===1,'Week must start on Monday')
 }
 
@@ -60,14 +65,17 @@ type JobCap={job:string;weeklyCents:number;days:(number|null)[]}
 /** One review item per exceeded cap, based on completed work in the venue's week. */
 async function workedOverruns(s:State,a:Actor,week:string,site:string,asOf:string) {
  const forecast=s.forecasts.find(f=>f.week===week&&(f.site??'')===site)
- const caps:JobCap[]=forecast?.jobBudgets??[]
+ if(!forecast)return []
+ const caps:JobCap[]=forecast.jobBudgets??[]
  if(!caps.length)return []
  const facts=costFacts(s,workedRows(s,asOf,false,true),week,asOf).filter(f=>f.site===site)
  const burden=burdenOf(forecast)
+ const forecastVersions:Row[]=[...(forecast.versions??[]),forecast]
  return (await Promise.all(caps.flatMap(cap=>{
   const jobFacts=facts.filter(f=>f.job===cap.job)
   const jobName=s.jobs.find(j=>j.id===cap.job)?.name??'No assigned job'
-  const periods=[{date:null,capCents:cap.weeklyCents},...cap.days.map((capCents,i)=>({date:dayAfter(week,i),capCents}))]
+  const jobCaps=forecastVersions.map(f=>(f.jobBudgets as JobCap[]|undefined)?.find(b=>b.job===cap.job))
+  const periods=[{date:null,capCents:cap.weeklyCents,day:null},...cap.days.map((capCents,day)=>({date:dayAfter(week,day),capCents,day}))]
   return periods.map(async period=>{
    if(period.capCents===null)return
    const sources=period.date?jobFacts.filter(f=>f.date===period.date):jobFacts
@@ -77,7 +85,13 @@ async function workedOverruns(s:State,a:Actor,week:string,site:string,asOf:strin
    const overrun={week,site,job:cap.job,date:period.date,capCents:period.capCents,workedCents:totalCents,minutes}
    const staffIds=[...new Set(sources.map(f=>f.staffId))]
    const revisions=[...new Set(sources.map(f=>canonical([f.sourceId,f.revision])))].sort()
-   return {...overrun,jobName,staffIds,basis:await sha(canonical({overrun,revisions}))} satisfies Overrun
+   // A reinstated cap needs a new decision. Preserve earlier receipts for caps
+   // that have stayed in effect, including through unrelated forecast edits.
+   const values=jobCaps.map(b=>period.day===null?b?.weeklyCents:b?.days[period.day])
+   const run=values.findLastIndex(value=>value!==period.capCents)+1
+   const capRevision=values.slice(0,run).includes(period.capCents)?forecastVersions[run].revision:undefined
+   const basis=await sha(canonical({overrun,revisions,...(capRevision===undefined?{}:{capRevision})}))
+   return {...overrun,jobName,staffIds,basis} satisfies Overrun
   })
  }))).filter((item):item is Overrun=>item!==undefined)
 }

@@ -140,7 +140,7 @@ export async function costApi(){
 async function overrunApi(){
  const h=await harness({now:'2026-10-12T16:00:00Z'})
  try{
-  const {week,alex,manager,foreign,bar,forecast,read}=await fixture(h,false)
+  const {week,alex,manager,foreign,bar,counter,forecast,read}=await fixture(h,false)
   const readAsManager=()=>read(manager.cookie)
   assert.deepEqual((await readAsManager()).overruns,[],'scheduled costs alone cannot create an overrun review')
   await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:week+'T08:00:00Z'},alex.cookie)
@@ -163,9 +163,12 @@ async function overrunApi(){
   await h.cmd('cost.overrun.review',review,alex.cookie,403)
   await h.cmd('cost.overrun.review',{...review,reason:'  '},manager.cookie,400)
   assert.equal((await h.state()).version,before.version)
-  const saved=await h.cmd('cost.overrun.review',review,manager.cookie)
+  const responses=await Promise.all([manager.cookie,h.owner].map(cookie=>h.send('/api/lanyard/command',{name:'cost.overrun.review',input:review},cookie)))
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409],'concurrent reviews produce one receipt')
+  const saved=responses.find(r=>r.status===200).value.result
   const after=await h.state()
-  assert.deepEqual([saved.reviewedBy,saved.reviewedByName,saved.reviewedAt,saved.reason],[ (await h.state(manager.cookie)).actor.id,'Morgan',week+'T16:00:00.000Z',review.reason])
+  const [reviewer,reviewerName]=responses[0].status===200?[(await h.state(manager.cookie)).actor,'Morgan']:[before.actor,'Jordan Venue']
+  assert.deepEqual([saved.reviewedBy,saved.reviewedByName,saved.reviewedAt,saved.reason],[reviewer.id,reviewerName,week+'T16:00:00.000Z',review.reason])
   assert.deepEqual(after.events.filter(e=>e.action==='cost.overrun.review').map(e=>[e.entityId,e.actorId]),[[saved.id,saved.reviewedBy]])
   assert.equal((await h.state(foreign.cookie)).events.some(e=>e.entityId===saved.id),false)
   assert.equal((await readAsManager()).overruns[0].review.id,saved.id)
@@ -176,13 +179,45 @@ async function overrunApi(){
   await h.restart()
   assert.deepEqual((await readAsManager()).overruns[0].review,saved)
 
-  await h.cmd('forecast.save',{week,site:'East',days:forecast.days,budgetPercent:forecast.budgetPercent,revision:forecast.revision,jobBudgets:[{job:bar.id,weeklyCents:12000,days:Array(7).fill(null)}]})
+  const {days,budgetPercent,jobBudgets}=forecast
+  const firstEdit=await h.cmd('forecast.save',{week,site:'East',days:days.map(n=>n+1),budgetPercent,revision:forecast.revision})
+  assert.deepEqual((await readAsManager()).overruns[0].review,saved,'sales forecast edits preserve the current review')
+  const removed=await h.cmd('forecast.save',{week,site:'East',days,budgetPercent,revision:firstEdit.revision,jobBudgets:[{job:bar.id,weeklyCents:12000,days:Array(7).fill(null)}]})
   const weekly=await readAsManager()
   assert.deepEqual(weekly.overruns.map(x=>[x.date,x.capCents,x.workedCents,x.review]),[[null,12000,17250,null]])
   assert.deepEqual(weekly.previousOverrunReviews,[saved])
   await h.cmd('cost.overrun.review',review,manager.cookie,409)
   const ownerReview=await h.cmd('cost.overrun.review',{...review,basis:weekly.overruns[0].basis})
   assert.equal(ownerReview.reviewedByName,'Jordan Venue')
+  await h.cmd('forecast.save',{week,site:'East',days,budgetPercent,revision:removed.revision,jobBudgets})
+  const reinstated=await readAsManager()
+  assert.equal(reinstated.overruns.length,1)
+  assert.equal(reinstated.overruns[0].review,null,'a reinstated cap needs a fresh review')
+  assert.equal(reinstated.previousOverrunReviews.length,2)
+  await h.cmd('cost.overrun.review',review,manager.cookie,409)
+  const fresh=await h.cmd('cost.overrun.review',{...review,basis:reinstated.overruns[0].basis},manager.cookie)
+  assert.equal(fresh.reviewedByName,'Morgan')
+
+  const shift=(await h.state()).shifts.find(s=>s.staffId===alex.id&&s.start===week+'T08:00:00.000Z')
+  await h.cmd('shiftwork.save',{shiftId:shift.id,shiftRevision:shift.revision,notes:'Counter work for the current plan',tasks:[],segments:[{until:480,job:counter.id,area:'Counter'}]})
+  assert.deepEqual((await readAsManager()).overruns[0].review,fresh,'a later handover cannot reclassify a completed punch')
+  const approved=await h.cmd('time.approve',pin(timesheet),manager.cookie)
+  assert.equal(approved.job,bar.id)
+  assert.deepEqual(approved.workSegments,[],'approval keeps the captured assignment')
+  const corrected=await h.cmd('time.request',{corrects:approved.id,start:approved.start,end:approved.end,breakMinutes:45,reason:'Corrected recorded break',attest:true},alex.cookie)
+  const correctedReport=await readAsManager()
+  assert.deepEqual(correctedReport.overruns.map(r=>[r.job,r.minutes,r.review]),[[bar.id,435,null]])
+  assert.equal((await h.cmd('time.approve',pin(corrected),manager.cookie)).job,bar.id)
+
+  const worker=await h.person('DefaultWorker'),defaultManager=await h.person('DefaultManager','manager')
+  await h.cmd('staff.save',{...pin(worker),name:worker.name,email:worker.email,payrollId:worker.payrollId,role:'staff',active:true,hourlyRate:'20.00'})
+  await h.cmd('forecast.save',{week,site:'',days,budgetPercent,revision:0,jobBudgets:[{job:'',weeklyCents:100,days:Array(7).fill(null)}]})
+  await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:week+'T08:00:00Z'},worker.cookie)
+  await h.cmd('clock.out',{commandId:crypto.randomUUID(),capturedAt:week+'T16:00:00Z',breakMinutes:0},worker.cookie)
+  const [defaultOverrun]=(await read(defaultManager.cookie,week,'')).overruns
+  const defaultReview=await h.cmd('cost.overrun.review',{week,site:'',basis:defaultOverrun.basis,reason:'Covered an extra service'},defaultManager.cookie)
+  assert.ok((await h.state(defaultManager.cookie)).events.some(e=>e.entityId===defaultReview.id))
+  for(const p of [manager,foreign,worker])assert.equal((await h.state(p.cookie)).events.some(e=>e.entityId===defaultReview.id),false)
  }finally{await h.close()}
 }
 

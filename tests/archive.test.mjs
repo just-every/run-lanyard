@@ -136,6 +136,12 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
     const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
     const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
+    const costPath='/api/lanyard/cost?week=2026-10-12&site='
+    await h.cmd('forecast.save',{week:'2026-10-12',site:'',days:Array(7).fill(0),revision:0,jobBudgets:[{job:'',weeklyCents:100,days:Array(7).fill(null)}]})
+    const costBefore=await h.send(costPath,undefined,h.owner)
+    assert.equal(costBefore.status,200)
+    assert.equal(costBefore.value.overruns.length,1)
+    const overrunReview=await h.cmd('cost.overrun.review',{week:'2026-10-12',site:'',basis:costBefore.value.overruns[0].basis,reason:'Approved extra holiday service'})
     const journal=await h.cmd('import.journal',{jobId:imported.job.id}),original=await h.state()
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
@@ -151,6 +157,11 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     await h.state(identity.owner,401)
     assert.equal((await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${agentKey.token}`})).status,401)
     const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
+    const restoredCost=await h.send(costPath,undefined,owner)
+    assert.equal(restoredCost.status,200)
+    assert.deepEqual(restoredCost.value.overruns[0].review,overrunReview)
+    assert.deepEqual(restoredCost.value.actual,costBefore.value.actual)
+    assert.ok(back.events.some(e=>e.action==='cost.overrun.review'&&e.entityId===overrunReview.id))
     assert.deepEqual(back.agentKeys,[])
     assert.equal((await h.send(calendarPath)).status,404,'archived calendar credentials grant no restored authority')
     const restoredAlex=await h.signIn(alex.email),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)

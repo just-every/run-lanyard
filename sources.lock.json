@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f338786e874601496fbf952a57e2a9f2650479b6ed8f477c8f44843e115b700e",
+      "sha256": "e953235db1559864ee8119e3da4477651f4915776e0f885d055ef681a7a95c91",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7cfd283c29e348dc336863762f40209f75ca3dcf465db4469c5619a44a4145a8",
+      "sha256": "1bcfaf6a8824bc34dee8b16e548a954864c5c24502e6264e62b76189810026a4",
       "executable": false
     },
     "DEMO.md": {
@@ -1442,7 +1442,7 @@
       "executable": false
     },
     "src/lanyard/domain/activity.ts": {
-      "sha256": "12b69a745d9ff47d728911914c073ef639dabbd0fe9d46d8c5536fbe5f75a13d",
+      "sha256": "7b01545ab5daa268d3ad9e4491316c0d90172fa9d69eda235d1d03036b4eca4b",
       "executable": false
     },
     "src/lanyard/domain/ai-provider.ts": {
@@ -1630,11 +1630,11 @@
       "executable": false
     },
     "src/lanyard/domain/labor-cost-facts.ts": {
-      "sha256": "13f19a845da7ee505640c571af83b310e8eb3572199ade8c14d730744b49a2fd",
+      "sha256": "415937d2b0bf1357d42519832ecaeb071819d4cd83ae4159cd84431c1507b435",
       "executable": false
     },
     "src/lanyard/domain/labor-cost.ts": {
-      "sha256": "cd7dd07c18292df6bdfbdcea1a5f0ccd0f2fb9ec1d6ff0825aca422694f39cfc",
+      "sha256": "f888c0b3234bb256d6b5611226f2e50e3aed4578bf3120f5a3c63ca14ea7b553",
       "executable": false
     },
     "src/lanyard/domain/labor-nonwork.ts": {
@@ -1946,7 +1946,7 @@
       "executable": false
     },
     "src/lanyard/domain/time.ts": {
-      "sha256": "3ab12b8ef29d9f54e6249ed054b3181352336ded36765dadea1a67da4b9d7b72",
+      "sha256": "049494ecdc1ccb8f39ed837b89d3134b73a70a523912b5188d600de12e4d57a6",
       "executable": false
     },
     "src/lanyard/domain/tip-pools.ts": {
@@ -4774,7 +4774,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "b37858f2850cb2d33fdb796666fe2e4109ee981674bcaee9b2af216b3b055abd",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4818,7 +4818,7 @@
       "executable": false
     },
     "tests/cost-journey.mjs": {
-      "sha256": "181669598faa40b42e361824508dfa3acbe1c26b9fc378454747be5692af7189",
+      "sha256": "b5d5e284980a4f93b61fd7507286eb5706d9fadb3bc6cf9e5343146bbf114cde",
       "executable": false
     },
     "tests/coverage.test.mjs": {

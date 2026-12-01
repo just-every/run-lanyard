@@ -33,7 +33,8 @@ export function costRow(s:State,t:Row):Row {
   const segments=basis.segments.map((p:any)=>({...p,...(prior.segments.find((q:any)=>q.date===p.date)??prior.segments.at(-1)),minutes:p.minutes,date:p.date}))
   return {...basis,segments,costCents:segments.some((p:any)=>p.cents===null)?null:segments.reduce((n:number,p:any)=>n+Math.round(p.minutes*p.cents/60),0)}
  }
- const basis=priced(s,t.staffId,{...t,job}),areas=t.workSegments?.length?t.workSegments:basis.workSegments?.length?basis.workSegments:reconcileSegments(s,t.staffId,t,t.segmentPlan??segmentPlan(s,t.staffId,t,clock?.shiftId??t.shiftId))
+ const plan=t.segmentPlan===undefined?segmentPlan(s,t.staffId,t,clock?.shiftId??t.shiftId):t.segmentPlan
+ const basis=priced(s,t.staffId,{...t,job}),areas=t.workSegments?.length?t.workSegments:basis.workSegments?.length?basis.workSegments:reconcileSegments(s,t.staffId,t,plan)
  return {...t,job,rateBasis:retain(basis,job),...(areas.length?{workSegments:areas.map((w:any)=>({...w,rateBasis:retain(w.rateBasis,w.job,w.area)}))}:{})}
 }
 
