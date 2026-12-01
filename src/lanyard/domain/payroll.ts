@@ -13,7 +13,7 @@ import {holidayLines,nonWorkLines} from './holiday-pay'
 import {priced} from './workforce'
 import {regularLines} from './segmentpay'
 import {provisional} from './closerules'
-import {overtimeInputs} from './payschedules'
+import {overtimeInputs,payPieces,weightedOvertimeWeeks,workweek} from './payschedules'
 import {heldByPeriod} from './periods'
 import {payrollTimesheets} from './payroll-selection'
 function cell(value:unknown,numeric=false) { let s=String(value??'');if(!numeric&&/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s }
@@ -53,7 +53,11 @@ export async function payroll(c:Context,name:string,p:Record<string,any>) {
   for(const l of nonwork)need(l.payrollId,'Set the staff payroll ID first',409)
   lines.push(...adjustments,...nonwork)
   const classificationLines=exportTemplate?.classification==='policy'?classifiedLines(c,lines,exportTemplate):undefined
-  if(!classificationLines)need(!lines.some((l:any)=>!l.payCode&&c.s.batches.some(b=>['exported','acknowledged'].includes(b.status)&&(b.classificationLines??[]).some((x:any)=>x.classifiedWorked&&x.rootId===l.rootId))),'Use a policy-classified template for corrections to classified payroll',409)
+  if(!classificationLines){
+   const mixedWeeks=weightedOvertimeWeeks(c.s.batches)
+   need(!mixedWeeks.size||!selected.some(t=>payPieces(c.s,t).some(p=>mixedWeeks.has(t.staffId+'|'+workweek(c.s,t.staffId,p.date)))),'Use a policy-classified template for time in an exported mixed-rate workweek',409)
+   need(!lines.some((l:any)=>!l.payCode&&c.s.batches.some(b=>['exported','acknowledged'].includes(b.status)&&(b.classificationLines??[]).some((x:any)=>x.classifiedWorked&&x.rootId===l.rootId))),'Use a policy-classified template for corrections to classified payroll',409)
+  }
   const r=put(c,'batches',{status:'draft',lines,held,...(exportTemplate?{exportTemplate}:{}),...(classificationLines?{classificationLines}:{}),...(exportTemplate?.format==='xlsx'?{fileBase64:mappedWorkbook(c,classificationLines??lines,exportTemplate)}:{}),csvPreview:exportTemplate?mappedFile(c,classificationLines??lines,exportTemplate):csv(lines),preparedBy:c.a.id,preparedAt:c.now})
   return {...r,approvalRequired:'payroll.export',approval:{id:r.id,revision:r.revision}}
  }

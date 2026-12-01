@@ -57,11 +57,16 @@ export function paySchedules(c:Context,name:string,p:Record<string,any>) {
  if(old)return old
  return put(c,'periods',{...range,groupId:g.id,groupName:g.name,status:'open',signoffs:[],reopens:[],locked:[],definedBy:c.a.id,definedAt:c.now})
 }
+/** These premiums have a separate amount ledger owned by policy-classified payroll. */
+export function weightedOvertimeWeeks(batches:Row[]){
+ return new Set<string>(batches.filter(b=>['exported','acknowledged'].includes(b.status))
+  .flatMap(b=>(b.classificationLines??[]).filter((l:any)=>l.weightedOvertime).map((l:any)=>l.staffId+'|'+l.week)))
+}
 /** Recompute a closed week's remaining premium. Export validates this exact trace again. */
 export async function overtimeInputs(c:Context) {
  const result:any[]=[],today=localDate(c.now,c.s.timezone)
  const batches=c.s.batches.filter(b=>['exported','acknowledged'].includes(b.status))
- const mappedWeeks=new Set(batches.flatMap(b=>(b.classificationLines??[]).filter((l:any)=>l.weightedOvertime).map((l:any)=>l.staffId+'|'+l.week)))
+ const mappedWeeks=weightedOvertimeWeeks(batches)
  for(const g of c.s.paygroups)for(const staffId of g.staffIds) {
   const parts=classified(c.s,staffId).filter(p=>p.week>=workweek(c.s,staffId,g.from)),weeks=[...new Set(parts.map(p=>p.week))]
   for(const week of weeks) {

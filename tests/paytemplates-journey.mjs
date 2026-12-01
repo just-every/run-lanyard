@@ -209,6 +209,19 @@ export async function mixedRateOvertimeApi(h){
  assert.equal((await h.send(`/api/lanyard/batches/${adjusted.id}.csv`,undefined,h.owner)).text,difference)
  await h.cmd('payroll.export',pin(competing),h.owner,409)
  await h.cmd('payroll.prepare',prepare,h.owner,409)
+
+ // Newly reported time in a previously exported mixed-rate week also stays
+ // in the classified ledger, even without a prior claim for that timesheet.
+ period=await h.cmd('period.reopen',{...pin(period),reason:'Employer reviewed a late timesheet'})
+ const late=await approve(prepareTime(6,counter,1))
+ await lock()
+ await h.cmd('payroll.prepare',{ids:[late.id]},h.owner,409)
+ const addition=await h.cmd('payroll.prepare',{...prepare,ids:[late.id]})
+ assert.equal(addition.csvPreview,text([
+  `synthetic-lanyard-1,${week},REG,COUNT,OB,60,20.00`,
+  `synthetic-lanyard-1,${week},WOT,,,0,10.60`,
+ ]))
+ await h.cmd('payroll.export',pin(addition))
  assert.equal((await h.send(path,undefined,h.owner)).text,expected)
 }
 

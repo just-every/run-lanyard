@@ -434,7 +434,7 @@
       "executable": false
     },
     "docs/PAYROLL.md": {
-      "sha256": "6966c300e737b6c38b3bd95fc238c0a91dea9a2404c02e87cd88311d8c583a38",
+      "sha256": "9967f8f312bd1c4cbc5d890f348460d5f2c41f0e165ebc6fbb95ce329e45bddb",
       "executable": false
     },
     "docs/PRIVACY.md": {
@@ -1738,11 +1738,11 @@
       "executable": false
     },
     "src/lanyard/domain/payroll.ts": {
-      "sha256": "d979fea0a262f53b8f1273bea287af95f99de714899927a68eb39b7f30df481b",
+      "sha256": "2ddf1503fe4bdd1f475f2ac662979932119c267f9f60db679bf4551ef74885c7",
       "executable": false
     },
     "src/lanyard/domain/payschedules.ts": {
-      "sha256": "cdfc593e1dbd5e5e44b8ab0f9c70337b55a7b94e689da6d9db07d78e7c0c85d5",
+      "sha256": "08a979699841faa4826ea957435ee147a5cf1203e537a33248984413944f5d10",
       "executable": false
     },
     "src/lanyard/domain/paytemplates.ts": {
@@ -4974,7 +4974,7 @@
       "executable": false
     },
     "tests/paytemplates-journey.mjs": {
-      "sha256": "f229fbec555cd2f927984a16dbef16ae7303c93675620314dcd43dc5a7a4dd9c",
+      "sha256": "f1ba7fe81e1f5beb98c083418fcefbf7492955f9ce0eda0519b6c77ea8f5e08d",
       "executable": false
     },
     "tests/photos-journey.mjs": {

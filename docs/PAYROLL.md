@@ -169,6 +169,7 @@ and include an `amount` column. The premium carries zero worked minutes, so the
 file counts each hour once. Include all unexported time from that week when
 preparing the batch. A correction recalculates the week and exports only the
 signed differences in straight-time earnings and the premium.
+Use a policy-classified template for any time reported later in that workweek.
 
 Mixed-rate weeks with daily overtime, double time, differentials or tip credits
 require separate regular-rate review. IIF carries time only. Earlier hours-only
