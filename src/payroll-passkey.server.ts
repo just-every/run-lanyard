@@ -10,16 +10,18 @@ type Credential = { credential_id: string; public_key: string; counter: number }
 type Purpose = 'register' | 'export'
 const lifetime = 5 * 60_000
 
+export function assertPayrollPasskeyOrigin(origin: string) {
+ const { hostname, protocol } = new URL(origin)
+ const loopback = hostname === 'localhost' || hostname.endsWith('.localhost')
+ need(!/^\d+(\.\d+){3}$/.test(hostname) && !hostname.startsWith('[') && (protocol === 'https:' || loopback),
+  'Open Lanyard at its named HTTPS address to use passkeys. For local development, use localhost.', 409)
+}
+
 export function payrollPasskeys(db: D1Database, origin: string, session: Session, staffId: string, productName: string) {
  const rpID = new URL(origin).hostname
  const identity = [session.operator.id, staffId, rpID] as const
  const credential = () => db.prepare(`SELECT credential_id, public_key, counter FROM l_payroll_passkeys
    WHERE operator_id=? AND staff_id=? AND rp_id=?`).bind(...identity).first<Credential>()
-
- function requireDomain() {
-  need(!/^\d+(\.\d+){3}$/.test(rpID) && !rpID.startsWith('['),
-   'Open Lanyard at its named address to use passkeys. For local development, use localhost.', 409)
- }
 
  async function saveChallenge(purpose: Purpose, scope: string, challenge: string) {
   const now = Date.now()
@@ -43,7 +45,7 @@ export function payrollPasskeys(db: D1Database, origin: string, session: Session
  return {
   async registered() { return Boolean(await credential()) },
   async registrationOptions() {
-   requireDomain()
+   assertPayrollPasskeyOrigin(origin)
    need(!await credential(), 'You already have a payroll passkey for this site.', 409)
    const options = await generateRegistrationOptions({ rpName: productName, rpID,
     userID: new TextEncoder().encode(staffId), userName: session.operator.email,
@@ -69,7 +71,7 @@ export function payrollPasskeys(db: D1Database, origin: string, session: Session
    return { registered: true }
   },
   async exportOptions(id: string, revision: number) {
-   requireDomain()
+   assertPayrollPasskeyOrigin(origin)
    const stored = await credential()
    need(stored, 'Register a payroll passkey before exporting.', 403)
    const options = await generateAuthenticationOptions({ rpID, timeout: lifetime, userVerification: 'required',

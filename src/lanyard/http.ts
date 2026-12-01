@@ -15,14 +15,15 @@ import {type AiConfiguration} from './domain/ai-provider'
 import {policyForm} from './policy-form'
 import {sickCsv,sickReports} from './domain/sick'
 import {localDate,payrollPasskeyRequired} from './domain/settings'
-import {accessView,authorizeCommand,restricted} from './domain/access'
+import {authorizeCommand} from './domain/access'
 import {keys,manager,need} from './domain/model'
-import {payrollExportDraft} from './domain/payroll'
+import {canEnrollPayrollPasskey,payrollExportDraft} from './domain/payroll'
 import {kioskResponse,kioskAdmin,kioskPin,revokedKioskSessions} from './kiosk'
 import {chatRead,chatFile,chatMembershipAudit} from './domain/chat'
 import {load} from './domain/storage'
 import {customAccessRead} from './domain'
 import { nativePayrollPasskeys, runtimeBindings, type Bindings } from '../auth.server'
+import { assertPayrollPasskeyOrigin } from '../payroll-passkey.server'
 import { learningRead, fairnessCompare, fairnessRead, shiftAttachment, tipCreditRead, acaRead, previewSchedule, coverageRead, attendanceBoard, batchFile, autoRulePreview, command, contactRead, dashboardRead, intervalsRead, demandRead, learnProposalRead, salesRead, logbookRead, noteAttachment, overtimeAlerts, scheduleHistory, schedulePdf, snapshot, type Actor } from './domain'
 import { importCommand } from './movein'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
@@ -66,12 +67,10 @@ async function passkeyCommand(request: Request, env: Bindings, who: Actor, name:
     const context={a:who,s}
     authorizeCommand(context,'payroll.export',input)
     manager(context.a)
-    const batch=payrollExportDraft(s,input)
-    need(!batch.lines.some((line: any)=>line.sickLine),'Only the owner exports private paid-leave payroll',403)
+    const batch=payrollExportDraft(s,context.a,input)
     return (await nativePayrollPasskeys(request,env,who.id,who.staffId)).exportOptions(batch.id,batch.revision)
   }
-  const held=accessView(s,who).heldPermissions
-  need(who.role==='manager'&&!restricted(s,who)||held.includes('payroll.export')&&held.includes('wages.view'),'Payroll export permission required',403)
+  need(canEnrollPayrollPasskey(s,who),'Payroll export permission required',403)
   const auth=await nativePayrollPasskeys(request,env,who.id,who.staffId,true)
   if(name==='payroll.passkey.register-options') {
     keys(input,[])
@@ -90,11 +89,11 @@ async function execute(request: Request, env: Bindings, who: Actor, name: string
   if (name.startsWith('import.')) return importCommand(env.DB, who, name, input)
   if (name.startsWith('clockbrowser.')) return clockBrowserCommand(env, who, name, input)
   if (['payroll.passkey.register-options','payroll.passkey.register','payroll.passkey.export-options'].includes(name)) return passkeyCommand(request,env,who,name,input)
+  if (name==='settings.payrollPasskey'&&who.role==='owner'&&input.required===true) assertPayrollPasskeyOrigin(env.AUTH_ORIGIN)
   if (name==='payroll.export') {
     const {passkey,...review}=input
-    return command(env.DB,who,name,review,env.SESSION_SECRET,undefined,env.FILES,undefined,undefined,undefined,async (id,revision)=>{
-      need(who.staffId,'Payroll export permission required',403)
-      const auth=await nativePayrollPasskeys(request,env,who.id,who.staffId)
+    return command(env.DB,who,name,review,env.SESSION_SECRET,undefined,env.FILES,undefined,undefined,undefined,async (id,revision,staffId)=>{
+      const auth=await nativePayrollPasskeys(request,env,who.id,staffId)
       await auth.verifyExport(id,revision,passkey)
     })
   }

@@ -434,7 +434,7 @@
       "executable": false
     },
     "docs/PAYROLL.md": {
-      "sha256": "be9281dfbfc0e7f59eba6ce7a2e9e52ed1d6bed3317c8fa36b2ce7d58c2dd704",
+      "sha256": "0571563cb1a47aa829eb7a09056ec3e82106a5c6aae328242417c277d39ac221",
       "executable": false
     },
     "docs/PRIVACY.md": {
@@ -810,7 +810,7 @@
       "executable": false
     },
     "public/payroll-passkey.js": {
-      "sha256": "9dded74b67a61232948b3fc439d9758b54b0f28c9834e48bff723b033a1f82e0",
+      "sha256": "e7608b3b12fb2b8c542b5bfbaa78df9876e190ba90fba29f9d7d3e13566458c2",
       "executable": false
     },
     "public/punch-location.js": {
@@ -1622,7 +1622,7 @@
       "executable": false
     },
     "src/lanyard/domain/index.ts": {
-      "sha256": "0b494b941889ef2b2efb50f49583a86cf783357193aa5c8f30cdb50947b6436c",
+      "sha256": "8911365cad881267e7eb727e5e47ff571d62070519e1e5694f4502f7e13f9780",
       "executable": false
     },
     "src/lanyard/domain/intervals.ts": {
@@ -1690,7 +1690,7 @@
       "executable": false
     },
     "src/lanyard/domain/model.ts": {
-      "sha256": "9beb410bc1b6cb553fc65c9f6d23455067c4b2b6ad6a453c8a8cb2fa70e3e9bf",
+      "sha256": "fabfa3a302a3c029db883b5d4bcc9bbbdfb15c0c9e77d987eb9389a6b7afe129",
       "executable": false
     },
     "src/lanyard/domain/notice-subjects.ts": {
@@ -1746,7 +1746,7 @@
       "executable": false
     },
     "src/lanyard/domain/payroll.ts": {
-      "sha256": "9b780aadb77dc7da5f517083e9996306d3abe55ecc2671ede2a23ff3a3f36e72",
+      "sha256": "41e5c989c74160091720dfe1805f04e5ec385bfc02da8542c5444b1375e827f4",
       "executable": false
     },
     "src/lanyard/domain/payschedules.ts": {
@@ -1990,7 +1990,7 @@
       "executable": false
     },
     "src/lanyard/http.ts": {
-      "sha256": "9fc788b5e475c6299131a1af5199a722b7d215db77e4310b328b5a68ad9dee8d",
+      "sha256": "55db902601cbb31cee1968a2b73bf92ee9c2e170b47196c8dc8419e31a98eed2",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -4642,7 +4642,7 @@
       "executable": false
     },
     "src/payroll-passkey.server.ts": {
-      "sha256": "b543d143c40c9e150d38e8592094bf9b7e19614becdae385ade43ed03720b0f5",
+      "sha256": "b841f49f60a22048b97a055d81778787c0356c4d75690c3224d775965fdb8aff",
       "executable": false
     },
     "src/router.tsx": {
@@ -4790,7 +4790,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "817d906eb1d7d6bd896a3cc725fe7d8671e94fd9fd57a024da87415878ce9406",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4890,7 +4890,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "bf10cdb0d0b0a1244ed6df18b8c6a279309858a63e24c47117dc18bec4e11452",
+      "sha256": "304e903cd0afb24af54db583609bc313fcfdfa9e14954aaebcfd396b9bed8936",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4986,7 +4986,7 @@
       "executable": false
     },
     "tests/payroll-passkey-journey.mjs": {
-      "sha256": "ae209d4e6955a06785e1878da6646d27efc4a58c22afa4ece197a7d23345aa15",
+      "sha256": "d97692585d0359551a6ea6a6de6c1de20e3a78e2dffcfd7f6f57eed4762c39ed",
       "executable": false
     },
     "tests/payschedules-journey.mjs": {
@@ -5150,7 +5150,7 @@
       "executable": false
     },
     "tests/worker.ts": {
-      "sha256": "b54b90576133a6cde2d2a0a543a3730b815ba593eac357a68d12f9392a4a9488",
+      "sha256": "6884bf8cfd289d2861d2356fbf8227cefca56d64911571e4a0a53621b61bf2b8",
       "executable": false
     },
     "tests/workforce-journey.mjs": {

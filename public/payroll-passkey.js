@@ -35,16 +35,21 @@ for (const button of document.querySelectorAll('[data-payroll-enroll]')) {
 
 for (const form of document.querySelectorAll('form[data-payroll-passkey]')) {
  const proof = form.elements.namedItem('passkey')
+ let submitting = false
  form.addEventListener('submit', async event => {
-  if (proof.value) return
+  if (submitting) return
   event.preventDefault()
   await withPayrollPasskey(form.querySelector('button[type="submit"]'), form.querySelector('[data-passkey-status]'), async () => {
    const id = form.elements.namedItem('id').value
    const revision = Number(form.elements.namedItem('revision').value)
    const options = await payrollPasskeyCommand('payroll.passkey.export-options', { id, revision })
    const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })
+   if (!form.reportValidity()) return
    proof.value = JSON.stringify(credential.toJSON())
+   submitting = true
    form.requestSubmit()
+   submitting = false
+   proof.value = ''
   })
  })
 }

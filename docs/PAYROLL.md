@@ -33,11 +33,11 @@ Lanyard prevents the same approved timesheet revision being exported twice insid
 
 ## Require passkeys for payroll administrators
 
-As the owner, open **Settings → Payroll passkeys**, choose **Require a passkey**, then save. The setting starts off. It covers managers with payroll authority and people who have delegated payroll and wage permissions. The owner can still finalize payroll directly.
+As the owner, open **Settings → Payroll passkeys**, choose **Require a passkey**, then save. The setting starts off. It covers native managers at their own cafe and delegated administrators within their payroll and wage permissions. The owner can still finalize payroll directly.
 
 After signing in by email, select **Register payroll passkey** in **Payroll** or **Access**, wherever you review payroll batches. Review the exact file, tick the review checkbox, then select **Verify passkey and export**. Your browser verifies the registered passkey for that batch revision in your current sign-in session. Each new batch needs its own verification.
 
-Use the app's HTTPS address in a current browser. For local development, start the app on a named loopback address such as `rer dev --host localhost`. After restoring a backup, enroll again on the restored installation.
+Use the app's HTTPS address in a current browser. For local development, start the app on a named loopback address such as `rer dev --host localhost`. A backup retains the requirement, so enroll again on the restored installation.
 
 ## Record provider acknowledgement
 

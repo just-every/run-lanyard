@@ -7,8 +7,9 @@ import {sickLines} from './sick'
 import {differentialLines} from './differentials'
 // Willow payroll's reviewed file + immutable SHA + unique source claims.
 // Each correction exports only the signed difference from prior claimed time.
-import {type Context,type Row,type State,keys,text,need,prepare,manager,staff,get,exact,put,sha,canonical} from './model'
+import {type Actor,type Context,type Row,type State,keys,text,need,prepare,manager,staff,get,exact,put,sha,canonical} from './model'
 import {payrollPasskeyRequired} from './settings'
+import {allowed,restricted} from './access'
 import {premiumLines,arrivalLines} from './premiums'
 import {holidayLines,nonWorkLines} from './holiday-pay'
 import {priced} from './workforce'
@@ -35,9 +36,28 @@ function breakPremiumLines(c:Context,t:Row,base:Record<string,any>) {
  const codes=['meal premium','rest premium']
  return codes.map(code=>({...base,payCode:code,minutes:(t.premiums??[]).filter((p:any)=>p.code===code).reduce((n:number,p:any)=>n+p.minutes,0)-exportedPremium(c,t.rootId,code)})).filter(l=>l.minutes!==0)
 }
-export function payrollExportDraft(s:State,p:Record<string,unknown>) {
+function payrollSourceAllowed(s:State,a:Actor,line:Record<string,any>) {
+ const site=siteOf(s,line)
+ if(restricted(s,a))return allowed(s,a,'payroll.export',site,line.staffId)&&allowed(s,a,'wages.view',site,line.staffId)
+ return a.role==='manager'&&site===(s.staff.find(person=>person.id===a.staffId)?.site??'')
+}
+
+export function canEnrollPayrollPasskey(s:State,a:Actor) {
+ if(!a.staffId||a.role==='owner'||a.role==='agent')return false
+ if(!restricted(s,a))return a.role==='manager'
+ return s.accessgrants.some(grant=>grant.staffId===a.staffId&&
+  allowed(s,a,'payroll.export',grant.site)&&allowed(s,a,'wages.view',grant.site))
+}
+
+export function payrollBatchAllowed(s:State,a:Actor,batch:Row) {
+ return a.role==='owner'||!batch.exportTemplate&&batch.lines.length>0&&
+  batch.lines.every((line:any)=>!line.sickLine&&payrollSourceAllowed(s,a,line))
+}
+
+export function payrollExportDraft(s:State,a:Actor,p:Record<string,unknown>) {
  keys(p,['id','revision'])
  const batch=get(s,'batches',p.id)
+ need(payrollBatchAllowed(s,a,batch),'Payroll export permission required for this batch',403)
  exact(batch,p);need(batch.status==='draft','Batch already exported',409)
  return batch
 }
@@ -50,27 +70,32 @@ export async function payroll(c:Context,name:string,p:Record<string,any>) {
   const exportTemplate=p.templateId?templateSnapshot(c,p.templateId):undefined
   const ids=p.ids?.map((v:unknown)=>text(v,'time ID'));if(ids)need(new Set(ids).size===ids.length,'Duplicate timesheet IDs')
   // TIME-004: time in an open defined pay period waits for the period's lock.
-  const {unclaimed,selected}=payrollTimesheets(c.s,ids)
+  const nativeManager=c.a.role==='manager'&&!restricted(c.s,c.a)
+  const inScope=(line:Record<string,any>)=>!nativeManager||payrollSourceAllowed(c.s,c.a,line)
+  if(ids)need(c.s.timesheets.filter(t=>ids.includes(t.id)).every(inScope),'Payroll export permission required for this time',403)
+  const available=payrollTimesheets(c.s,ids)
+  const unclaimed=available.unclaimed.filter(inScope),selected=available.selected.filter(inScope)
   if(ids)for(const id of ids)need(selected.some(t=>t.id===id),unclaimed.some(t=>t.id===id)?'Selected time is in an open pay period; lock the period first':'Selected time is not approved or is already exported',409)
   // TIME-007: a provisionally closed punch is never exported; it is listed as held until confirmed or corrected and approved.
-  const held=[...c.s.clocks.filter(k=>provisional(c.s,k,c.now)).map(k=>({clockId:k.id,staffId:k.staffId,start:k.start,reason:'provisional close'})),...unclaimed.filter(t=>heldByPeriod(c.s,t)).map(t=>({timeId:t.id,staffId:t.staffId,start:t.start,reason:'pay period open'}))]
-  const nonwork=[...(c.a.role==='owner'?sickLines(c):[]),...nonWorkLines(c),...arrivalLines(c),...(exportTemplate?[...payrollInputLines(c),...makeUpLines(c)]:[])],adjustments=await overtimeInputs(c)
+  const canSeeHeld=(line:Record<string,any>)=>c.a.role!=='manager'||payrollSourceAllowed(c.s,c.a,line)
+  const held=[...c.s.clocks.filter(k=>canSeeHeld(k)&&provisional(c.s,k,c.now)).map(k=>({clockId:k.id,staffId:k.staffId,start:k.start,reason:'provisional close'})),...unclaimed.filter(t=>canSeeHeld(t)&&heldByPeriod(c.s,t)).map(t=>({timeId:t.id,staffId:t.staffId,start:t.start,reason:'pay period open'}))]
+  const nonwork=[...(c.a.role==='owner'?sickLines(c):[]),...nonWorkLines(c),...arrivalLines(c),...(exportTemplate?[...payrollInputLines(c),...makeUpLines(c)]:[])].filter(inScope),adjustments=(await overtimeInputs(c)).filter(inScope)
   for(const l of adjustments)need(staff(c,l.staffId).payroll_id,'Set the staff payroll ID first',409)
   need((selected.length>0||adjustments.length>0||nonwork.length>0)&&selected.length<=500,`No approved unexported time, or too many entries${held.length?`; ${held.length} provisionally closed punch${held.length===1?'':'es'} held until confirmed`:''}`,409)
   const lines=selected.flatMap((t:Row)=>{const person=staff(c,t.staffId);need(person.payroll_id,'Set the staff payroll ID first',409);const base={timeId:t.id,revision:t.revision,site:siteOf(c.s,t),staffId:t.staffId,payrollId:person.payroll_id,start:t.start,end:t.end,sourceStart:t.start,sourceEnd:t.end,corrects:t.corrects,rootId:t.rootId,rateBasis:priced(c.s,t.staffId,t)};return [...regularLines(c,t,base),...breakPremiumLines(c,t,base),...holidayLines(c,t,base),...premiumLines(c,t,base),...differentialLines(c,t,base)]})
   for(const l of nonwork)need(l.payrollId,'Set the staff payroll ID first',409)
   lines.push(...adjustments,...nonwork)
+  need(lines.every(inScope),'Payroll export permission required for these sources',403)
   const classificationLines=exportTemplate?.classification==='policy'?classifiedLines(c,lines,exportTemplate):undefined
   if(!classificationLines)need(!lines.some((l:any)=>!l.payCode&&c.s.batches.some(b=>['exported','acknowledged'].includes(b.status)&&(b.classificationLines??[]).some((x:any)=>x.classifiedWorked&&x.rootId===l.rootId))),'Use a policy-classified template for corrections to classified payroll',409)
   const r=put(c,'batches',{status:'draft',lines,held,...(exportTemplate?{exportTemplate}:{}),...(classificationLines?{classificationLines}:{}),...(exportTemplate?.format==='xlsx'?{fileBase64:mappedWorkbook(c,classificationLines??lines,exportTemplate)}:{}),csvPreview:exportTemplate?mappedFile(c,classificationLines??lines,exportTemplate):csv(lines),preparedBy:c.a.id,preparedAt:c.now})
   return {...r,approvalRequired:'payroll.export',approval:{id:r.id,revision:r.revision}}
  }
  if(name==='payroll.export') {
-  manager(c.a);const b=payrollExportDraft(c.s,p)
-  need(c.a.role==='owner'||!b.lines.some((l:any)=>l.sickLine),'Only the owner exports private paid-leave payroll',403)
+  manager(c.a);const b=payrollExportDraft(c.s,c.a,p)
   if(c.a.role!=='owner'&&payrollPasskeyRequired(c.s)) {
-   need(c.verifyPayrollPasskey,'Verify this payroll batch with your registered passkey before exporting.',403)
-   await c.verifyPayrollPasskey(b.id,b.revision)
+   need(c.a.staffId&&c.verifyPayrollPasskey,'Verify this payroll batch with your registered passkey before exporting.',403)
+   await c.verifyPayrollPasskey(b.id,b.revision,c.a.staffId)
   }
   const checked=new Set<string>(),adjustments=await overtimeInputs(c)
   for(const line of b.lines) {
@@ -104,7 +129,7 @@ export async function payroll(c:Context,name:string,p:Record<string,any>) {
   return put(c,'batches',{...b,status:'exported',csv:b.csvPreview,sha256:await sha(b.fileBase64?unbase64(b.fileBase64):b.csvPreview),exportedBy:c.a.id,exportedAt:c.now},b)
  }
  if(name==='payroll.acknowledge') {
-  manager(c.a);keys(p,['id','revision','reference']);const b=get(c.s,'batches',p.id);exact(b,p);need(c.a.role==='owner'||!b.exportTemplate&&!b.lines.some((l:any)=>l.sickLine),'Only the owner acknowledges mapped or private paid-leave payroll',403);need(b.status==='exported','Only exported payroll can be acknowledged',409)
+  manager(c.a);keys(p,['id','revision','reference']);const b=get(c.s,'batches',p.id);need(payrollBatchAllowed(c.s,c.a,b),'Payroll export permission required for this batch',403);exact(b,p);need(b.status==='exported','Only exported payroll can be acknowledged',409)
   return put(c,'batches',{...b,status:'acknowledged',reference:text(p.reference,'reference',120),acknowledgedBy:c.a.id,acknowledgedAt:c.now},b)
  }
  return undefined

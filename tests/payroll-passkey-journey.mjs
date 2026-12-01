@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
 import {chromium} from '@playwright/test'
 import {harness} from './harness.mjs'
 
 const pin = ({id, revision}) => ({id, revision})
 
 export async function payrollPasskeyJourney() {
- const h = await harness({hostname:'localhost'})
+ const h = await harness({hostname:'localhost',assets:'public'})
  let browser
  try {
   browser = await chromium.launch({headless:true, executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
@@ -16,22 +15,24 @@ export async function payrollPasskeyJourney() {
   const worker = await h.person('synthetic-lanyard-1')
   const admin = await h.person('synthetic-lanyard-2')
   const manager = await h.person('synthetic-lanyard-3','manager')
-  const staffInput = person => ({name:person.name,email:person.email,payrollId:person.payrollId,role:person.role,site})
-  const assignSite = person => h.cmd('staff.save',{...pin(person),...staffInput(person),active:true})
+  const foreignWorker = await h.person('synthetic-lanyard-4')
+  const foreignSite = 'Uptown'
+  for (const cafe of [site, foreignSite]) {
+   const business = await h.cmd('organization.business.save',{name:cafe+' group'})
+   await h.cmd('organization.location.save',{name:cafe,site:cafe,timezone:'America/Los_Angeles',businessId:business.id})
+  }
+  const staffInput = (person,cafe=site) => ({name:person.name,email:person.email,payrollId:person.payrollId,role:person.role,site:cafe})
+  const assignSite = (person,cafe) => h.cmd('staff.save',{...pin(person),...staffInput(person,cafe),active:true})
   await assignSite(worker)
   const currentAdmin = await assignSite(admin)
   await assignSite(manager)
+  await assignSite(foreignWorker,foreignSite)
   const level = await h.cmd('access.level.save',{name:'Payroll administrator',site,permissions:['payroll.export','wages.view']})
   await h.cmd('access.grant',{levelId:level.id,staffId:admin.id,site})
   assert.equal((await h.state()).settings.payrollPasskeyRequired,false)
   await h.cmd('settings.payrollPasskey',{required:true},manager.cookie,403)
 
   const context = await browser.newContext()
-  await context.route('**/*', async route => {
-   const path = new URL(route.request().url()).pathname
-   if(path==='/payroll-passkey.js') return route.fulfill({body:await readFile('public/payroll-passkey.js'),contentType:'application/javascript'})
-   await route.continue()
-  })
   const signIn = async cookie => {
    const [name,value] = cookie.split('=')
    await context.clearCookies()
@@ -45,13 +46,22 @@ export async function payrollPasskeyJourney() {
   assert.equal((await h.state()).settings.payrollPasskeyRequired,true)
   await h.cmd('payroll.passkey.register-options',{},worker.cookie,403)
 
-  async function draft(day) {
+  async function draft(day, person=worker, cafe=site, cookie=admin.cookie) {
    const date = `2026-10-${day}`
-   const sheet = await h.cmd('time.prepare',{staffId:worker.id,start:date+'T14:00:00Z',end:date+'T18:00:00Z',breakMinutes:0,reason:'Recorded missed clock',site})
+   const sheet = await h.cmd('time.prepare',{staffId:person.id,start:date+'T14:00:00Z',end:date+'T18:00:00Z',breakMinutes:0,reason:'Recorded missed clock',site:cafe})
    const approved = await h.cmd('time.approve',pin(sheet))
-   return h.cmd('payroll.prepare',{ids:[approved.id]},admin.cookie)
+   return h.cmd('payroll.prepare',{ids:[approved.id]},cookie)
   }
   const first = await draft(12), second = await draft(13), next = await draft(14)
+  const foreign = await draft(12,foreignWorker,foreignSite,h.owner)
+  const native = await draft(15,worker,site,manager.cookie)
+  for (const cookie of [manager.cookie,admin.cookie]) {
+   await h.cmd('payroll.prepare',{ids:[foreign.lines[0].timeId]},cookie,403)
+   await h.cmd('payroll.passkey.export-options',pin(foreign),cookie,403)
+   await h.cmd('payroll.export',pin(foreign),cookie,403)
+   assert.ok(!(await h.state(cookie)).batches.some(batch=>batch.id===foreign.id))
+   assert.ok(!(await h.send('/api/lanyard/access',undefined,cookie)).value.batches.some(batch=>batch.id===foreign.id))
+  }
   const formExport = (batch, passkey) => context.request.post(h.origin+'/app/action?name=payroll.export&returnTo=%2Fapp%2Faccess',{
    headers:{origin:h.origin},form:{...pin(batch),...(passkey?{passkey:JSON.stringify(passkey)}:{})},
   })
@@ -110,6 +120,20 @@ export async function payrollPasskeyJourney() {
   const state = await h.state()
   assert.equal(state.batches.find(batch=>batch.id===next.id).status,'draft')
   assert.equal(state.events.filter(event=>event.action==='payroll.export').length,2)
+
+  const foreignExport = await h.cmd('payroll.export',pin(foreign))
+  assert.equal(foreignExport.status,'exported')
+  await h.cmd('payroll.acknowledge',{...pin(foreignExport),reference:'External reference'},manager.cookie,403)
+  assert.equal((await h.send(`/api/lanyard/batches/${foreign.id}.csv`,undefined,manager.cookie)).status,403)
+  await signIn(manager.cookie)
+  await page.goto(h.origin+'/app/payroll')
+  await page.getByRole('button',{name:'Register payroll passkey'}).click()
+  await page.getByText('Passkey registered.',{exact:false}).waitFor({timeout:10_000})
+  const nativeReview = page.locator('form[data-payroll-passkey]').filter({has:page.locator(`input[name="id"][value="${native.id}"]`)})
+  await nativeReview.getByRole('checkbox').check()
+  await nativeReview.getByRole('button',{name:'Verify passkey and export'}).click()
+  await page.locator(`a[href="/api/lanyard/batches/${native.id}.csv"]`).waitFor({timeout:10_000})
+  assert.equal((await h.send(`/api/lanyard/batches/${native.id}.csv`,undefined,manager.cookie)).text,native.csvPreview)
  } finally {
   await browser?.close()
   await h.close()

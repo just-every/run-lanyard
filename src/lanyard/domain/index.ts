@@ -45,7 +45,7 @@ import {roster,draftWeek} from './roster'
 import {scheduleReview} from './schedule-review'
 import {time} from './time'
 import {transfers} from './transfers'
-import {payroll} from './payroll'
+import {canEnrollPayrollPasskey,payroll,payrollBatchAllowed} from './payroll'
 import {settings,payrollPasskeyRequired} from './settings'
 import {cover} from './cover'
 import {coverageCases} from './coverage'
@@ -232,9 +232,9 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  const requested=earningsWeek&&/^\d{4}-\d{2}-\d{2}$/.test(earningsWeek)&&new Date(earningsWeek+'T00:00:00Z').getUTCDay()===1&&new Date(earningsWeek+'T00:00:00Z').toISOString().slice(0,10)===earningsWeek?earningsWeek:undefined
  const today=localDate(new Date().toISOString(),s.timezone),offset=(new Date(today+'T00:00:00Z').getUTCDay()+6)%7
  const shown=requested??new Date(Date.parse(today+'T00:00:00Z')-offset*86400000).toISOString().slice(0,10)
- const result:Record<string,any>={actor:{id:a.id,email:agent?undefined:a.email,name:agent?undefined:identity.name,role:a.role,staffId:a.staffId},version:s.version,settings:{timezone:s.timezone,...(!agent?{payrollPasskeyRequired:payrollPasskeyRequired(s)}:{})},staff}
+ const result:Record<string,any>={actor:{id:a.id,email:agent?undefined:a.email,name:agent?undefined:identity.name,role:a.role,staffId:a.staffId},version:s.version,settings:{timezone:s.timezone,...(a.role==='owner'||canEnrollPayrollPasskey(s,native)?{payrollPasskeyRequired:payrollPasskeyRequired(s)}:{})},staff}
  result.ownEarnings=!agent&&a.staffId?{...earningsOf(a.staffId,shown,s.timezone,s.shifts,s.timesheets,s.staff.find(p=>p.id===a.staffId)?.rate_cents??null,earnSettings(s.earnings),s),requestedWeek:shown}:null
- for(const k of kinds)result[k]=s[k]
+ for(const k of kinds)if(k!=='payrollsecurity')result[k]=s[k]
  for(const k of ['businesses','locations','departments','orgmemberships'] as const)result[k]=a.role==='owner'?s[k]:[]
  result.aischedules=aiSchedulesFor(s,a)
  for(const k of ['reportschedules','reportdeliveries'] as const)result[k]=a.role==='owner'?s[k]:[]
@@ -286,7 +286,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  if(a.role!=='owner'&&!earnSettings(s.earnings).estimates)result.sickuses=result.sickuses.map(wageRedact)
  result.sickBalances=a.role==='owner'?sickReports(s,localDate(new Date().toISOString(),s.timezone)):agent?[]:sickReports(s,localDate(new Date().toISOString(),s.timezone),a.staffId)
  if(a.role!=='owner'&&!earnSettings(s.earnings).estimates)result.sickBalances=result.sickBalances.map(wageRedact)
- if(a.role!=='owner')result.batches=result.batches.filter((b:any)=>!b.exportTemplate&&!b.lines.some((l:any)=>l.sickLine))
+ if(a.role==='manager')result.batches=s.batches.filter(b=>payrollBatchAllowed(s,a,b))
  result.minors=a.role==='owner'?s.minors:[]
  result.differentials=manages?s.differentials.filter(r=>a.role==='owner'||!r.site||r.site===(s.staff.find(p=>p.id===a.staffId)?.site??'')):[]
  result.holidays=agent?[]:s.holidays.filter(r=>a.role==='owner'||r.site===(s.staff.find(p=>p.id===a.staffId)?.site??''))
@@ -395,7 +395,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  return result
 }
 export async function batchFile(db:D1Database,identity:Actor,id:string,requestedExtension?:string):Promise<{body:string|Uint8Array<ArrayBuffer>;extension:string;contentType:string}> {
- const a=await live(db,identity),s=await load(db),b=get(s,'batches',id);if(restricted(s,a))need(b.lines.length&&b.lines.every((x:any)=>allowed(s,a,'payroll.export',siteOf(s,x),x.staffId)&&allowed(s,a,'wages.view',siteOf(s,x),x.staffId)),'Payroll file permission required',403);else manager(fresh(a,s));need(a.role==='owner'||!b.exportTemplate&&!b.lines.some((l:any)=>l.sickLine),'Only the owner reads mapped or private paid-leave payroll',403);need(['exported','acknowledged'].includes(b.status),'Batch has not been exported',409);need(typeof b.csv==='string'&&await sha(b.fileBase64?unbase64(b.fileBase64):b.csv)===b.sha256,'Stored payroll file integrity check failed',409)
+ const a=await live(db,identity),s=await load(db),b=get(s,'batches',id);need(payrollBatchAllowed(s,fresh(a,s),b),'Payroll file permission required',403);need(['exported','acknowledged'].includes(b.status),'Batch has not been exported',409);need(typeof b.csv==='string'&&await sha(b.fileBase64?unbase64(b.fileBase64):b.csv)===b.sha256,'Stored payroll file integrity check failed',409)
  if(requestedExtension)need(requestedExtension===fileExtension(b.exportTemplate),'Use the original exported file type',409)
  await db.prepare('INSERT INTO l_events(id,actor_id,actor_role,action,entity_id,at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),a.id,a.role,'payroll.download',b.id,new Date().toISOString()).run()
  const extension=fileExtension(b.exportTemplate)
@@ -550,7 +550,7 @@ export async function customAccessRead(db:D1Database,identity:Actor){
  v.waitingTime=s.timesheets.filter(x=>x.status==='submitted'&&x.staffId!==a.staffId&&can('time.approve',x)).map(x=>({...wageRedact(x),personName:s.staff.find(p=>p.id===x.staffId)?.name??'Former person'}))
  const pay=(x:any)=>can('payroll.export',x)&&can('wages.view',x)
  v.exportableTime=s.timesheets.filter(x=>x.status==='approved'&&pay(x)&&!s.claims.some(cl=>cl.time_id===x.id&&cl.time_revision===x.revision)).map(x=>({...wageRedact(x),personName:s.staff.find(p=>p.id===x.staffId)?.name??'Former person'}))
- v.batches=s.batches.filter(b=>!b.exportTemplate&&!b.lines.some((x:any)=>x.sickLine)&&b.lines.length&&b.lines.every(pay))
+ v.batches=s.batches.filter(b=>!b.exportTemplate&&!b.lines.some((x:any)=>x.sickLine)&&b.lines.length&&payrollBatchAllowed(s,a,b))
  v.reportSites=v.sites.filter((site:string)=>wholeSiteAllowed(s,a,'reports.view',site))
  v.jobs=s.jobs.map(j=>({id:j.id,name:j.name}))
  v.draftSites=v.sites.filter((site:string)=>allowed(s,a,'draft.edit',site))
