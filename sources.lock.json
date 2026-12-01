@@ -466,7 +466,7 @@
       "executable": false
     },
     "docs/UPGRADE.md": {
-      "sha256": "79f2554735aa7617992ea00828086257bab73baf4bb94f275ae165b1378c2ee9",
+      "sha256": "456a651227943ba2c7499e614c56aa99d7e4c616965bdb9844914516261a285d",
       "executable": false
     },
     "docs/WORKFORCE.md": {
@@ -986,7 +986,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "1507a3df7f983da2c98a09fb688d59cb7725ee95272b346b9f582f291ff66a57",
+      "sha256": "eaf6a2ddae8ffd630382b860c7e271b98d126a1e1c631bb001420dafc7c1a8c1",
       "executable": false
     },
     "rer-setup.json": {

@@ -36,6 +36,8 @@ use the incoming seed defaults for that file.
    migration history and dependencies. If a local migration has the same
    number as an incoming migration and has already run anywhere, keep its
    history intact and review a forward migration plan before starting the app.
+   If you change `rer-setup.json`, update its SHA-256 in the `setup.sha256`
+   entry in `rer-project.json` using `sha256sum rer-setup.json`.
    Stage the resolved source files, then regenerate `sources.lock.json` using
    `node scripts/edition-authoring/cli.mjs lock`. Stage the resulting lock,
    run `node scripts/edition-authoring/cli.mjs check`,
