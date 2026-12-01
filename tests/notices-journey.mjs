@@ -82,8 +82,13 @@ export async function noticesApi(h) {
  let profile=await f.cmd('workforce.save',input,f.manager.cookie,200,cutoff-1)
  const reminders=async(cookie,m=cutoff)=>(await f.state(cookie,m)).notices.filter(n=>n.kind==='certification-expiry')
  assert.deepEqual(await reminders(f.alex.cookie,cutoff-1),[])
+ const staffEdit={id:f.alex.id,name:f.alex.name,email:f.alex.email,payrollId:f.alex.payrollId,role:'staff'}
+ const inactive=await f.cmd('staff.save',{...staffEdit,revision:f.alex.revision,active:false},h.owner,200,cutoff-1)
  await f.tick(cutoff)
- const first=await reminders(f.alex.cookie)
+ assert.equal((await h.send('/api/lanyard/state',undefined,f.alex.cookie,f.head(cutoff))).status,403)
+ await f.cmd('staff.save',{...staffEdit,revision:inactive.revision,active:true},h.owner,200,cutoff+1)
+ await f.tick(cutoff+1)
+ const first=await reminders(f.alex.cookie,cutoff+1)
  assert.equal(first.length,1);assert.equal(first[0].due,iso(midnight));assert.equal(first[0].label,`Food handler card expires on ${expiry}`)
  for(const cookie of [h.owner,f.ben.cookie,f.manager.cookie,f.foreign.cookie])assert.deepEqual(await reminders(cookie,cutoff+11),[])
  profile=await f.cmd('workforce.save',{...input,...pin(profile),preferences:['Mornings']},f.manager.cookie,200,cutoff+1)
@@ -98,6 +103,8 @@ export async function noticesApi(h) {
  assert.deepEqual(await reminders(f.alex.cookie,cutoff+11),[])
  assert.doesNotMatch((await schedule(cutoff+11)).text,/Food handler card expires on/)
  assert.equal((await stored()).find(n=>n.id===first[0].id).status,'withdrawn')
+ const event=(await f.state(f.alex.cookie,cutoff+11)).events.find(e=>e.action==='workforce.certification.renew')
+ assert.equal(event?.entityId,profile.id,'renewal audit is attributed to the workforce profile')
  return f
 }
 export async function noticesCases(h) {

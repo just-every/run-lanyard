@@ -133,6 +133,17 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal(scopedAudit.status,200,scopedAudit.text)
     assert.deepEqual(scopedAudit.value.rows.map(r=>r.sourceId).sort(),[kioskOut.value.result.timesheet.id,nativeOut.timesheet.id].sort())
     const quarterPackets=await auditLargeQuarter(h)
+    const certificate={staffId:alex.id,name:'Food handling',expires:new Date(Date.now()+7*86400000).toISOString().slice(0,10)}
+    await h.cmd('workforce.certification.record',certificate)
+    const profile=(await h.state()).workforce.find(r=>r.staffId===alex.id)
+    const reminders=async cookie=>(await h.state(cookie)).notices.filter(n=>n.kind==='certification-expiry')
+    const [firstReminder]=await reminders(alex.cookie)
+    assert.ok(firstReminder)
+    const renewedExpiry=new Date(Date.now()+14*86400000).toISOString().slice(0,10)
+    await h.cmd('workforce.certification.renew',{...certificate,expires:renewedExpiry,id:profile.id,revision:profile.revision})
+    const currentReminders=await reminders(alex.cookie)
+    assert.equal(currentReminders.length,1)
+    assert.equal(currentReminders[0].label,`Food handling expires on ${renewedExpiry}`)
     const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
     const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
     const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
@@ -155,6 +166,10 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal((await h.send(calendarPath)).status,404,'archived calendar credentials grant no restored authority')
     const restoredAlex=await h.signIn(alex.email),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)
     assert.equal(restoredCalendar.status,200);assert.equal(restoredCalendar.text,calendarBefore.text,'retained event identities, instants and sequences survive restore under new authority')
+    assert.deepEqual(back.workforce,original.workforce,'current certificates and prior profile revisions survive restore')
+    assert.deepEqual(await reminders(restoredAlex),currentReminders,'only the current expiry reminder is visible after restore')
+    const withdrawnReminder=await h.db.prepare("SELECT json_extract(data,'$.status') AS status FROM l_records WHERE kind='notices' AND id=?").bind(firstReminder.id).first()
+    assert.equal(withdrawnReminder?.status,'withdrawn')
     assert.deepEqual(back.kiosks,[])
     assert.equal((await h.send('/api/lanyard/kiosk/state',undefined,kioskCookie)).status,403)
     assert.equal((await h.send('/api/lanyard/kiosk/signin',{email:kioskPerson.email,pin:'123456'},enrolled.cookie)).status,403)
