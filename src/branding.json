@@ -1,4 +1,5 @@
 {
   "name": "Lanyard",
-  "primaryColor": "#167A33"
+  "primaryColor": "#167A33",
+  "scheduleLabel": ""
 }

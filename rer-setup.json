@@ -34,6 +34,15 @@
       "group": "application"
     },
     {
+      "name": "APP_SCHEDULE_LABEL",
+      "label": "Schedule label",
+      "help": "Optional wording for the schedule tab, for example Roster.",
+      "kind": "text",
+      "required": false,
+      "default": "",
+      "group": "application"
+    },
+    {
       "name": "VENUE_TIMEZONE",
       "label": "Venue time zone",
       "help": "Shifts and clock times use this zone. You can change it in People until you publish the first week.",

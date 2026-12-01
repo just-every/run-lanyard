@@ -5,6 +5,20 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { archiveOutputGuard } from '@runeditrun/rer/archive-output'
 import { seedIcons } from '@runeditrun/rer/seed-icons'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const seedBranding = fileURLToPath(new URL('./src/branding.json', import.meta.url))
+const installationBranding = new URL('./.rer/local/lanyard-branding.json', import.meta.url)
+const brandingOverride = {
+  name: 'lanyard-installation-branding',
+  enforce: 'pre' as const,
+  async load(id: string) {
+    if (id !== seedBranding) return
+    try { return await readFile(installationBranding, 'utf8') }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+  },
+}
 
 // Only `vite dev` loads the local-only entry and the checkout's dev key; a build
 // keeps src/server.ts and never sees either (rer build checks its output).
@@ -16,4 +30,4 @@ const serve = { main: './src/server.dev.ts', vars: { ...local('RER_DEMO'), ...lo
 // key, installer state), export archives, settings or local data.
 const server = { fs: { allow: ['src', 'public', 'node_modules', 'deploy-site.json'], deny: ['**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer'] } }
 
-export default defineConfig(({ command, isPreview }) => ({ server, plugins: [seedIcons(), demoSockets(), cloudflare({ inspectorPort: false, viteEnvironment: { name: 'ssr' }, persistState: { path: process.env.RER_STATE_DIR ?? '.wrangler/state' }, ...(command === 'serve' && !isPreview ? { config: serve } : process.env.RER_DEV_ORIGIN ? { config: { vars: local('RER_DEV_ORIGIN') } } : {}) }), tanstackStart(), react(), archiveOutputGuard()] }))
+export default defineConfig(({ command, isPreview }) => ({ server, plugins: [brandingOverride, seedIcons(), demoSockets(), cloudflare({ inspectorPort: false, viteEnvironment: { name: 'ssr' }, persistState: { path: process.env.RER_STATE_DIR ?? '.wrangler/state' }, ...(command === 'serve' && !isPreview ? { config: serve } : process.env.RER_DEV_ORIGIN ? { config: { vars: local('RER_DEV_ORIGIN') } } : {}) }), tanstackStart(), react(), archiveOutputGuard()] }))

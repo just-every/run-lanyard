@@ -1,6 +1,5 @@
 // This edition's identity: what its installed Lobby and its run site say.
-// The name and colour are the ones setup saves in src/branding.json; replace
-// the purpose and tagline with the product's own when it has one.
+// The installed app's build uses the name and colour chosen at setup.
 import type { EditionIdentity } from './base/identity'
 import branding from './branding.json'
 import site from '../deploy-site.json'

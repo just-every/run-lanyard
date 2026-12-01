@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { operatorInstaller, developmentTarget, previewTarget } from '@runeditrun/rer/operator-installer';
 import { selectLocalState } from '@runeditrun/rer/local/state';
@@ -8,13 +9,39 @@ import { localPortability } from '@runeditrun/rer/portability';
 import * as model from './ui/seed.mjs';
 
 export { selectLocalState };
+const brandingFile = 'src/branding.json';
+const localBrandingFile = '.rer/local/lanyard-branding.json';
+export function readBranding(root) {
+ try { return JSON.parse(readFileSync(join(root, localBrandingFile), 'utf8')); }
+ catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  return JSON.parse(readFileSync(join(root, brandingFile), 'utf8'));
+ }
+}
+export function brandingDefaults(root) {
+ const branding = readBranding(root);
+ return { APP_NAME: branding.name, PRIMARY_COLOR: branding.primaryColor, APP_SCHEDULE_LABEL: branding.scheduleLabel ?? '' };
+}
+
 const lifecycle = operatorInstaller({
  database: 'foundation', features: model.features,
  async prepare({ root, input, store }) {
   // export and import run prepare without answers; the saved branding stays.
-  if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined) return;
+  if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined && input.APP_SCHEDULE_LABEL === undefined) return;
+  const current = readBranding(root);
+  const defaults = JSON.parse(readFileSync(join(root, brandingFile), 'utf8'));
+  const branding = {
+   name: input.APP_NAME ?? current.name,
+   primaryColor: input.PRIMARY_COLOR ?? current.primaryColor,
+   scheduleLabel: input.APP_SCHEDULE_LABEL ?? current.scheduleLabel ?? '',
+  };
   await store.step('Saving application branding');
-  await writeFile(join(root, 'src/branding.json'), JSON.stringify({ name: input.APP_NAME, primaryColor: input.PRIMARY_COLOR }, null, 2) + '\n');
+  if (branding.name === defaults.name && branding.primaryColor === defaults.primaryColor && branding.scheduleLabel === (defaults.scheduleLabel ?? '')) {
+   await rm(join(root, localBrandingFile), { force: true });
+   return;
+  }
+  await mkdir(join(root, '.rer/local'), { recursive: true });
+  await writeFile(join(root, localBrandingFile), JSON.stringify(branding, null, 2) + '\n', { mode: 0o600 });
  },
 });
 export const adapter = lifecycle;
@@ -31,5 +58,5 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
  // scans for the dev layer, and the kept end-to-end email-link test.
  devIdentity: { entry: 'src/server.dev.ts', output: ['dist'], emailLinkTest: 'tests/email-link.mjs' },
  localOnlyKeys: ['RER_DEV_ORIGIN', 'RER_DEV_IDENTITY'],
- product: model.product.name, input: { names: { email: 'OWNER_EMAIL', name: 'displayName' }, async defaults(root) { const { readFile } = await import('node:fs/promises'); const branding = JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8')); return { APP_NAME: branding.name, PRIMARY_COLOR: branding.primaryColor, MAIL_PROVIDER: 'development' }; } },
+ product: model.product.name, input: { names: { email: 'OWNER_EMAIL', name: 'displayName' }, defaults(root) { return { ...brandingDefaults(root), MAIL_PROVIDER: 'development' }; } },
 });

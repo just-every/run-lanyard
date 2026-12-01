@@ -39,6 +39,9 @@ For an installation with your own email, run `npx -y @runeditrun/rer install jus
 
 The [Lanyard guide](docs/README.md) is built into the public site's `/docs` pages from the same repository Markdown. Start with [getting started](docs/GETTING-STARTED.md), then follow [schedule, call-outs and time off](docs/SCHEDULE.md), [clock and timesheets](docs/TIME.md), and [payroll exports](docs/PAYROLL.md). There are also step-by-step guides for [moving in](docs/MOVE-IN.md) and [backup and restore](docs/BACKUP-RESTORE.md).
 
+If you maintain an adapted copy, follow the [upgrade rehearsal](docs/UPGRADE.md)
+before merging a seed release into the running installation.
+
 ## First week
 
 1. **People**: add people with unique email addresses and payroll IDs, activate, then **Invite**. Only the owner grants access. Local invitations are silently suppressed; a deployed installation sends them through its configured mail provider. Invitations establish real sessions. A manager's own hours need another manager or the owner to approve them.

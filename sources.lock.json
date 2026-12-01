@@ -465,6 +465,10 @@
       "sha256": "1698eecdcce1e6cf24d4006318154e70d0ac58843e5c782b74ef67f23a32a127",
       "executable": false
     },
+    "docs/UPGRADE.md": {
+      "sha256": "bb1c01e7621f6bbe5ae4d5b8a7de0b96675497f30c72759117cf4eb5c86e40e6",
+      "executable": false
+    },
     "docs/WORKFORCE.md": {
       "sha256": "743b271477bab012f72792f1ff54b07af46a9f6dced33d4710e6b31719efa3f5",
       "executable": false
@@ -634,7 +638,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "d05d353b11d93e51c7648ff37370a6ab9348e16fb293620b8b05d62a3865eed6",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -946,7 +950,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f147c3ad27a7492baa215a29603c0151ec128f2498f160d29ddb814ef9b4f55a",
+      "sha256": "d4eeb021d9a506b6fbf2169db53ed861374c8163757dfa015a037d9b9f463449",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -974,7 +978,7 @@
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "9a8bcc1117ced4182263721d3531c8ab4c3f76b3b145ed25f55ba1ae0b813dbe",
+      "sha256": "dc74800468bbee8af22e7d663826665bb303d20746c6077cc62d71a57b364ad4",
       "executable": false
     },
     "RULINGS.md": {
@@ -1170,11 +1174,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "019b3f9838888e63972fab2f68cb56afea31c83a6fd45e8c8333548e56a4ded3",
+      "sha256": "6b72a26b71dfde44ba93bb345c177efd01928ff9fe171d3f2a680f0f1ae9d2e6",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
-      "sha256": "7bd4e291b926f9744cf262a2bb119502fe7506a8f142a67409c0b32293c949f9",
+      "sha256": "1835965f9a03de7c93178a760f4ea6689a089d9fc9430d94e1dedd40e1cbda4e",
       "executable": false
     },
     "scripts/installer/ui/background.svg": {
@@ -1330,7 +1334,7 @@
       "executable": false
     },
     "src/branding.json": {
-      "sha256": "0fa82f30bf3828e0fbbe387d8d345007f75bf6df4a0d4996a98e8e1332bcb385",
+      "sha256": "4ad752fb9e084c21de38f370ba0ed6503e5a70e7f259547cc79e211b3f6489a3",
       "executable": false
     },
     "src/client.tsx": {
@@ -1362,7 +1366,7 @@
       "executable": false
     },
     "src/identity.ts": {
-      "sha256": "2ff10cffa521667461ab1bdd2aaa305e7cfddd2861d31cf35ff8f4e01fb5cfef",
+      "sha256": "9939e6867a7e2540be83a82f1bbccca4893c1167013988ce5a3347c4d0ec3b2f",
       "executable": false
     },
     "src/installed-home.ts": {
@@ -2182,7 +2186,7 @@
       "executable": false
     },
     "src/lanyard/ui/index.ts": {
-      "sha256": "ae059c0835767d7ff95a8a8023a54c442b6e7bf0835522510b024d9a9868b032",
+      "sha256": "7fdca2433217dc72237bcd55cca27df96b4eea395da1503f4febbcd6b1d31439",
       "executable": false
     },
     "src/lanyard/ui/intervals.ts": {
@@ -5146,7 +5150,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "dbdb879fe8a886ff567dd343831a5d0cc26f4c5fbc2392ed882df06f64655f74",
+      "sha256": "e6db9b4dc804739abc4d0e3cb98029510370f529e87a7c3954ac4d326e905bb9",
       "executable": false
     },
     "wrangler.jsonc": {
