@@ -136,19 +136,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const originalChat=(await h.send('/api/lanyard/chat',undefined,h.owner)).value,originalAccess=(await h.send('/api/lanyard/access',undefined,h.owner)).value
     const calendarDigest=(await h.db.prepare('SELECT token_hash FROM l_calendar_feeds WHERE staff_id=?').bind(alex.id).first()).token_hash
     const calendarBefore=await h.send(calendarPath);assert.equal(calendarBefore.status,200);assert.ok(calendarBefore.text.includes('BEGIN:VEVENT'))
-    const cutoffWorker=await h.person('ArchiveCutoff')
-    const cutoffStart='2026-09-29T16:00:00Z',cutoffEnd='2026-09-30T00:00:00Z'
-    const cutoffPeriod=await h.cmd('period.save',{start:'2026-09-29',end:'2026-09-29'})
-    const cutoffTemplate=await h.cmd('payroll.template.save',{name:'Archive hours',approved:true,header:true,columns:[{field:'employee',header:'Employee'},{field:'minutes',header:'Minutes'}],groupBy:[],employees:{},codes:{},jobs:{},locations:{}})
-    const cutoffTick=Date.now()
-    await h.cmd('cutoff.save',{periodId:cutoffPeriod.id,periodRevision:cutoffPeriod.revision,templateId:cutoffTemplate.id,templateRevision:cutoffTemplate.revision,revision:0,cutoffAt:new Date(cutoffTick+3600000).toISOString(),reason:'Reviewed payroll cutoff for archive',reviewed:true})
-    await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:cutoffStart},cutoffWorker.cookie)
-    const cron=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(cutoffTick),cron:'*/15 * * * *'})
-    assert.equal(cron.outcome,'ok')
-    const [cutoffPrompt]=(await h.state(cutoffWorker.cookie)).cutoffcases
-    const cutoffReply=await h.cmd('time.cutoff.reply',{id:cutoffPrompt.id,revision:cutoffPrompt.revision,end:cutoffEnd,breakMinutes:27,attest:true},cutoffWorker.cookie)
-    const cutoffBefore=await h.state(cutoffWorker.cookie)
-    assert.equal(cutoffBefore.cutoffcases[0].status,'awaiting_approval')
     const journal=await h.cmd('import.journal',{jobId:imported.job.id}),original=await h.state()
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
@@ -164,10 +151,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     await h.state(identity.owner,401)
     assert.equal((await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${agentKey.token}`})).status,401)
     const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
-    assert.deepEqual(back.cutoffcases,[],'the restored owner has no access to the employee inbox')
-    const cutoffSession=await h.signIn(cutoffWorker.email),cutoffBack=await h.state(cutoffSession)
-    assert.deepEqual(cutoffBack.cutoffcases,cutoffBefore.cutoffcases)
-    assert.deepEqual(cutoffBack.timesheets,cutoffBefore.timesheets)
     assert.deepEqual(back.agentKeys,[])
     assert.equal((await h.send(calendarPath)).status,404,'archived calendar credentials grant no restored authority')
     const restoredAlex=await h.signIn(alex.email),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)
@@ -217,8 +200,6 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.equal((await h.send(`/api/lanyard/handover/${answer.id}/files/${answer.attachment.id}`,undefined,owner)).text,'Retained blocker file')
     for(const [i,file] of logged.attachments.entries())assert.equal((await h.send(`/api/lanyard/logbook/${logged.id}/files/${file.id}`,undefined,owner)).text,['floor inspection','incident report'][i])
     for(const kind of ['staff','rosters','shifts','timesheets','batches','paygroups','periods','holidays','holidayrules','holidaypay','premiumrules','premiuminputs'])assert.deepEqual(back[kind],original[kind],kind)
-    await h.cmd('time.approve',{id:cutoffReply.timesheet.id,revision:cutoffReply.timesheet.revision},owner)
-    assert.equal((await h.state(cutoffSession)).cutoffcases[0].status,'approved')
     assert.deepEqual(back.events.map(e=>e.id),original.events.map(e=>e.id))
     assert.equal((await h.send('/api/lanyard/audit-packets/'+retainedAudit.id+'.csv',undefined,owner)).text,retainedAudit.csv)
     for(const [id,text] of Object.entries(files))assert.equal((await h.send(`/api/lanyard/batches/${id}.csv`,undefined,owner)).text,text)
@@ -330,4 +311,46 @@ test('LINK-001: public CLI archive round trip preserves a partner draft and repl
   assert.equal((await h.send('/api/lanyard/partner/v1/roster-drafts',input,'',freshHeaders)).status,409,'another credential cannot inherit an archived replay identity')
   const after=await h.state(owner);assert.deepEqual(after.rosters,back.rosters);assert.deepEqual(after.shifts,back.shifts)
  }finally{if(h)await h.close();await rm(temporary,{recursive:true,force:true})}
+})
+
+test('CUTOFF-001: public CLI archive preserves the pending private follow-up and its attested reply for manager approval', {timeout:300_000}, async()=>{
+ const temporary=await mkdtemp(join(tmpdir(),'lanyard-cutoff-archive-')),source=join(temporary,'source'),restored=join(temporary,'restored')
+ let h
+ try{
+  await checkout(source);await checkout(restored)
+  await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
+  h=await harness({root:source})
+  const employee=await h.person('ArchiveCutoff'),manager=await h.person('ArchiveReviewer','manager')
+  const start='2026-09-29T16:00:00Z',end='2026-09-30T00:00:00Z'
+  const period=await h.cmd('period.save',{start:'2026-09-29',end:'2026-09-29'})
+  const template=await h.cmd('payroll.template.save',{name:'Archive hours',approved:true,header:true,columns:[{field:'employee',header:'Employee'},{field:'minutes',header:'Minutes'}],groupBy:[],employees:{},codes:{},jobs:{},locations:{}})
+  const now=Date.now()
+  await h.cmd('cutoff.save',{periodId:period.id,periodRevision:period.revision,templateId:template.id,templateRevision:template.revision,revision:0,cutoffAt:new Date(now+3600000).toISOString(),reason:'Reviewed payroll cutoff for archive',reviewed:true})
+  await h.cmd('clock.in',{commandId:crypto.randomUUID(),capturedAt:start},employee.cookie)
+  const cron=await (await h.mf.getWorker()).scheduled({scheduledTime:new Date(now),cron:'*/15 * * * *'})
+  assert.equal(cron.outcome,'ok')
+  const [prompt]=(await h.state(employee.cookie)).cutoffcases
+  const {timesheet}=await h.cmd('time.cutoff.reply',{id:prompt.id,revision:prompt.revision,end,breakMinutes:27,attest:true},employee.cookie)
+  const before=await h.state(employee.cookie)
+  assert.equal(before.cutoffcases[0].status,'awaiting_approval')
+  const identity={auth:h.auth,owner:h.owner}
+  await h.close();h=null
+
+  const archive=join(temporary,'cutoff.rer'),exportedAgain=join(temporary,'restored.rer')
+  await command(source,['export','--output',archive,'--no-queue'])
+  await command(restored,['import','--input',archive,'--yes','--no-queue'])
+  await command(restored,['export','--output',exportedAgain,'--no-queue'])
+  const parts=async path=>(await readFile(path,'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(row=>row.kind==='part')
+  assert.deepEqual(await parts(exportedAgain),await parts(archive))
+
+  h=await harness({root:restored,...identity})
+  await h.state(employee.cookie,401)
+  const employeeSession=await h.signIn(employee.email),managerSession=await h.signIn(manager.email)
+  const after=await h.state(employeeSession)
+  assert.deepEqual(after.cutoffcases,before.cutoffcases)
+  assert.deepEqual(after.timesheets,before.timesheets)
+  assert.deepEqual((await h.state(managerSession)).cutoffcases,[])
+  await h.cmd('time.approve',{id:timesheet.id,revision:timesheet.revision},managerSession)
+  assert.equal((await h.state(employeeSession)).cutoffcases[0].status,'approved')
+ }finally{await h?.close();await rm(temporary,{recursive:true,force:true})}
 })
