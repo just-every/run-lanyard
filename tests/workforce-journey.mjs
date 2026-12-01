@@ -106,6 +106,44 @@ export async function workforceApi(h) {
  const key=await h.cmd('agent.create',{label:'Workforce preparation'}),agent=await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${key.token}`})
  const proposed=await h.send('/api/lanyard/agent/command',{name:'roster.prepare',input:{week,shifts:[shift(week)]}},'',{authorization:`Bearer ${key.token}`});assert.equal(proposed.status,200);assert.ok(proposed.value.result.shifts.every(x=>!x.rateBasis))
  assert.equal(agent.status,200);assert.deepEqual(agent.value.workforce,[]);assert.ok(agent.value.shifts.every(x=>!x.rateBasis));assert.ok(agent.value.timesheets.every(x=>!x.rateBasis));assert.ok(agent.value.batches.every(b=>b.lines.every(x=>!x.rateBasis)))
+
+ // Use the People forms as a native manager, both with and without a workforce profile.
+ await h.finishSetup()
+ const page=await h.send('/app/people?site=Ocean%20Beach',undefined,manager.cookie)
+ assert.equal(page.status,200);assert.match(page.text,/<h2>Certifications<\/h2>/);assert.match(page.text,/New expiry for food safety/)
+ const other=await h.send('/app/people',undefined,foreign.cookie)
+ assert.equal(other.status,200);assert.doesNotMatch(other.text,/New expiry for food safety/)
+ const post=async(name,input)=>{
+  const actions=[...page.text.matchAll(/<form method="post" action="([^"]+)"/g)].map(([,url])=>url.replaceAll('&amp;','&'))
+  const action=actions.find(url=>{
+   const q=new URL(url,h.origin).searchParams
+   return q.get('name')===name&&new URL(q.get('returnTo'),h.origin).searchParams.get('certifications')===input.staffId
+  })
+  assert.ok(action,`People renders ${name} for the selected person`)
+  const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:manager.cookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(input)})
+  const html=await response.text();assert.equal(response.status,200);assert.match(html,/role="status">Saved\./)
+  return html
+ }
+ const firstCertificate={staffId:manager.id,name:'Allergen awareness',expires:days(week,120)}
+ await h.cmd('workforce.certification.record',firstCertificate,alex.cookie,403)
+ await h.cmd('workforce.certification.record',firstCertificate,foreign.cookie,403)
+ assert.match(await post('workforce.certification.record',firstCertificate),/New expiry for Allergen awareness/)
+ const newProfile=(await h.state()).workforce.find(r=>r.staffId===manager.id)
+ assert.deepEqual(newProfile.certifications,[{name:firstCertificate.name,expires:firstCertificate.expires}])
+ assert.deepEqual(newProfile.jobs,[]);assert.deepEqual(newProfile.sites,[]);assert.deepEqual(newProfile.rates,[])
+
+ const renewal={...pin(changed),staffId:alex.id,name:'food safety',expires:days(week,10)}
+ await h.cmd('workforce.certification.renew',{...renewal,expires:expiry},manager.cookie,400)
+ assert.match(await post('workforce.certification.renew',renewal),new RegExp(`Expires <time datetime="${renewal.expires}"`))
+ await h.cmd('workforce.certification.renew',{...renewal,expires:days(week,11)},manager.cookie,409)
+ const renewed=(await h.state()).workforce.find(r=>r.staffId===alex.id)
+ assert.deepEqual(renewed.versions.at(-1).certifications,changed.certifications)
+ assert.deepEqual(renewed.rates,changed.rates);assert.deepEqual(renewed.jobs,changed.jobs);assert.deepEqual(renewed.sites,changed.sites)
+ const onRenewed=await h.cmd('roster.prepare',{week:days(week,7),shifts:[shift(renewal.expires)]})
+ assert.deepEqual(onRenewed.conflicts,[])
+ const afterRenewed=await h.cmd('roster.prepare',{week:days(week,7),shifts:[shift(days(renewal.expires,1))]})
+ assert.ok(afterRenewed.conflicts.some(c=>c.reason==='Certification missing or expired'))
+ await h.cmd('roster.publish',pin(afterRenewed),h.owner,409)
  return f
 }
 export async function workforceBrowser() {
@@ -140,6 +178,25 @@ export async function workforceBrowser() {
    const editor=page.locator('[data-roster-form]');await editor.locator('[data-shift=label]').first().fill('Updated service label')
    const [saved]=await Promise.all([page.waitForResponse(r=>r.url().includes('/app/action?name=roster.prepare')),editor.getByRole('button',{name:'Prepare draft',exact:true}).click()]);assert.equal(saved.status(),200)
    const state=await h.state(),prepared=state.rosters.find(r=>r.week===f.week&&r.status==='draft');assert.ok(state.shifts.filter(x=>x.rosterId===prepared.id&&x.status==='draft').every(x=>x.job===f.bar.id),'PEOPLE-002: visual edits preserve assigned jobs through the real form door');assert.equal(await page.locator('.notice.error').count(),0)
+
+   const [managerCookie,...managerValue]=f.manager.cookie.split('=')
+   await context.addCookies([{name:managerCookie,value:managerValue.join('='),url:h.origin}])
+   await page.goto(h.origin+'/app/people?site=Ocean%20Beach',{waitUntil:'networkidle'})
+   const certifications=page.locator('#certifications'),person=certifications.locator('details').filter({has:page.getByText('Alex',{exact:true})})
+   await person.locator('summary').click()
+   const certificate=`Allergen awareness ${width}`
+   await person.getByLabel('Certification name').fill(certificate)
+   await person.getByLabel('Expiry date',{exact:true}).fill(days(f.week,35))
+   const record=page.waitForResponse(r=>r.url().includes('/app/action?name=workforce.certification.record'))
+   await person.getByRole('button',{name:'Record certification'}).click()
+   assert.equal((await record).status(),200)
+   const expiry=days(f.week,63),renewal=person.locator('li').filter({has:page.getByText(certificate,{exact:true})})
+   await renewal.getByLabel(`New expiry for ${certificate}`).fill(expiry)
+   const renew=page.waitForResponse(r=>r.url().includes('/app/action?name=workforce.certification.renew'))
+   await renewal.getByRole('button',{name:'Renew certification'}).click()
+   assert.equal((await renew).status(),200)
+   await renewal.locator(`time[datetime="${expiry}"]`).waitFor()
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'People certifications fit the viewport')
    assert.deepEqual(errors,[]);await context.close()
   }
   assert.equal(draft.shifts.length,2)

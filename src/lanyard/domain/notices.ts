@@ -19,6 +19,11 @@ function managers(s:State,site:string,employee:string|undefined,owner:Actor) {
  return [...s.staff.filter(p=>p.active&&!p.erased_at&&p.role==='manager'&&(p.site??'')===site&&p.id!==employee&&p.id!==owner.staffId).map(p=>p.id),...(owner.staffId!==employee||!employee?[owner.id]:[])]
 }
 function withdrawal(s:State,r:Row,now:string) {
+ if(r.kind==='certification-expiry') {
+  if(r.expires&&r.expires<=now)return 'certification expired'
+  if(s.staff.some(p=>p.id===r.staffId&&!p.active&&!p.erased_at))return 'recipient inactive'
+  return 'certification renewed or no longer current'
+ }
  if(r.expires&&r.expires<=now)return 'shift started or offer expired'
  if(['shift','acknowledgment','late','no-show'].includes(r.kind)) {
   const x=s.shifts.find(x=>x.id===r.subject)
@@ -36,22 +41,28 @@ export async function reconcileNotices(c:Context,owner:Actor) {
  for(const x of noticeSubjects(c.s,c.now)) {
   const people=x.employee?(c.s.staff.some(p=>p.id===x.staffId&&p.active&&!p.erased_at)?[x.staffId!]:[]):managers(c.s,x.site,x.staffId,owner)
   const rule=c.s.noticerules.find(r=>r.site===x.site),higher=people.some(id=>id!==owner.id)
+  const certification=x.kind==='certification-expiry'
   const add=async(recipient:string,due:string,escalation=false)=>{
-   const id=await sha(JSON.stringify([x.kind,x.subject,x.basis,recipient,due]))
+   const id=await sha(JSON.stringify([x.kind,x.subject,x.basis,recipient,...(certification?[]:[due])]))
    desired.set(id,{...x,recipient,due,escalation,escalationState:!higher&&!x.employee?'no higher manager':null})
   }
   for(const recipient of people)await add(recipient,x.due)
   // One escalation per item, irrespective of how many cafe managers received it.
-  if(rule?.escalationMinutes!==null&&rule?.escalationMinutes!==undefined&&(x.employee||higher)&&(!x.staffId||owner.staffId!==x.staffId))
+  if(!certification&&rule?.escalationMinutes!==null&&rule?.escalationMinutes!==undefined&&(x.employee||higher)&&(!x.staffId||owner.staffId!==x.staffId))
    await add(owner.id,new Date(Date.parse(x.due)+rule.escalationMinutes*60000).toISOString(),true)
  }
+ const entity=c.entity
  for(const r of c.s.notices)if(r.status!=='withdrawn'&&!desired.has(r.id))put(c,'notices',{...r,status:'withdrawn',withdrawnAt:c.now,withdrawalReason:withdrawal(c.s,r,c.now)},r)
+ c.entity=entity
  for(const [id,x] of desired) {
   const old=c.s.notices.find(r=>r.id===id)
-  if(old?.status==='withdrawn')continue // A completed purpose never resurrects on replay.
+  // An inactive employee can return to the same certificate. Reuse that reminder's
+  // identity and first display time. Completed reminders stay withdrawn.
+  if(old?.status==='withdrawn'&&!(x.kind==='certification-expiry'&&old.withdrawalReason==='recipient inactive'))continue
   const status=x.due<=c.now?'active':'pending'
   if(old&&old.status===status&&Object.entries(x).every(([k,v])=>canonical(old[k])===canonical(v)))continue
-  const r={...x,id,revision:(old?.revision??0)+1,status,createdAt:old?.createdAt??c.now,...(status==='active'?{shownAt:old?.shownAt??c.now}:{})} as Row
+  const shownAt=status==='active'?old?.shownAt??c.now:x.kind==='certification-expiry'?old?.shownAt:undefined
+  const r={...x,id,revision:(old?.revision??0)+1,status,createdAt:old?.createdAt??c.now,...(shownAt?{shownAt}:{})} as Row
   if(old)c.s.notices=c.s.notices.map(v=>v.id===id?r:v);else c.s.notices.push(r)
   if(x.escalation&&status==='active'&&old?.status!=='active')c.sql.push(c.db.prepare('INSERT INTO l_events(id,actor_id,actor_role,action,entity_id,at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),owner.id,'owner','notice.escalate',id,c.now))
  }

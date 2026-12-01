@@ -27,6 +27,47 @@ async function checkout(root) {
   for (const name of ['package.json','pnpm-lock.yaml','OPERATIONS.json','RUN-LOCALLY.md','ACCEPTANCE.md','SEED-COMMAND-CONTRACT.md','OPERATIONS.md','.node-version','wrangler.jsonc','deploy.json','rer-setup.json','scripts','src','migrations']) await cp(name, join(root,name), { recursive: true })
   await symlink(resolve('node_modules'), join(root,'node_modules'), 'dir')
 }
+test('PEOPLE-002: public CLI archive retains certificate revisions and private reminder history', { timeout: 120_000 }, async () => {
+  const temporary=await mkdtemp(join(tmpdir(),'lanyard-certification-archive-'))
+  const source=join(temporary,'source'),restored=join(temporary,'restored')
+  let h
+  try {
+    await checkout(source);await checkout(restored)
+    await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:2e6})
+    h=await harness({root:source})
+    const employee=await h.person('Alex')
+    const certificate={staffId:employee.id,name:'Food handling',expires:new Date(Date.now()+7*86400000).toISOString().slice(0,10)}
+    await h.cmd('workforce.certification.record',certificate)
+    const profile=(await h.state()).workforce.find(r=>r.staffId===employee.id)
+    const reminders=async cookie=>(await h.state(cookie)).notices.filter(n=>n.kind==='certification-expiry')
+    const [firstReminder]=await reminders(employee.cookie)
+    assert.ok(firstReminder)
+    const renewedExpiry=new Date(Date.now()+14*86400000).toISOString().slice(0,10)
+    await h.cmd('workforce.certification.renew',{...certificate,expires:renewedExpiry,id:profile.id,revision:profile.revision})
+    const currentReminders=await reminders(employee.cookie)
+    assert.equal(currentReminders.length,1)
+    assert.equal(currentReminders[0].label,`Food handling expires on ${renewedExpiry}`)
+    const workforce=(await h.state()).workforce,identity={auth:h.auth,owner:h.owner}
+    await h.close();h=null
+
+    const archive=join(temporary,'certifications.rer'),reexport=join(temporary,'restored.rer')
+    await command(source,['export','--output',archive,'--no-queue'])
+    await command(restored,['import','--input',archive,'--yes','--no-queue'])
+    await command(restored,['export','--output',reexport,'--no-queue'])
+    const parts=async path=>(await readFile(path,'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(row=>row.kind==='part')
+    assert.deepEqual(await parts(reexport),await parts(archive),'every archived record survives import')
+
+    h=await harness({root:restored,...identity})
+    await h.state(identity.owner,401)
+    const owner=await h.signIn(h.auth.OWNER_EMAIL)
+    assert.deepEqual((await h.state(owner)).workforce,workforce,'current certificates and prior profile revisions survive restore')
+    assert.deepEqual(await reminders(owner),[])
+    const restoredEmployee=await h.signIn(employee.email)
+    assert.deepEqual(await reminders(restoredEmployee),currentReminders,'only the current expiry reminder is visible after restore')
+    const withdrawnReminder=await h.db.prepare("SELECT json_extract(data,'$.status') AS status FROM l_records WHERE kind='notices' AND id=?").bind(firstReminder.id).first()
+    assert.equal(withdrawnReminder?.status,'withdrawn')
+  } finally { if(h)await h.close();await rm(temporary,{recursive:true,force:true}) }
+})
 // Pacific Monday Oct 12, 2026, 7:00 am – 3:00 pm PDT; the 45-minute break is a later agreed correction.
 const work = staffId => ({ staffId, start: '2026-10-12T14:00:00Z', end: '2026-10-12T22:00:00Z', breakMinutes: 30 })
 test('MIGRATE-003: the public CLI archive restores the When I Work journal and original workbook', { timeout: 300_000 }, async () => {

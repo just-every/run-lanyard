@@ -6,6 +6,11 @@ Use a current native owner or manager session and the installation's Origin.
 An agent cannot edit these records. The owner acts as payroll administrator;
 a manager edits a profile only for a person in their home cafe.
 
+In **People → Certifications**, open a person to record a certificate or enter
+a later date to renew it. The employee's **Reminder inbox** on Schedule and
+Time shows one reminder beginning 30 venue calendar days before the expiry.
+Renewal withdraws the old reminder and schedules one for the new expiry.
+
 1. `job.save`: provide `name`, `skills` (names) and `certifications` (names).
    It returns the job `id` and `revision`. To edit, send both back with the
    complete new definition. Earlier definitions remain in `versions`.

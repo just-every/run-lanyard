@@ -106,7 +106,7 @@ function fresh(a:Actor,s:State) {
  need(person,'Staff access revoked',403);return {...a,role:person.role}
 }
 export async function command(db:D1Database,identity:Actor,name:string,input:unknown,secret?:string,net?:Context['net'],files?:R2Bucket,kiosk?:Context['kiosk'],aiConfig?:AiConfiguration,partnerRequest?:PartnerRequest,afterScheduleNotices?:(at:string)=>void):Promise<object> {
- need(commands.includes(name)||['aca.plan.save','aca.credit.save','job.save','workforce.save','shiftwork.save','shiftwork.respond'].includes(name),'Unknown command',404);const a=await live(db,identity),p=object(input)
+ need(commands.includes(name)||['aca.plan.save','aca.credit.save','job.save','workforce.save','workforce.certification.record','workforce.certification.renew','shiftwork.save','shiftwork.respond'].includes(name),'Unknown command',404);const a=await live(db,identity),p=object(input)
  if(a.partner){need(name==='roster.prepare'&&partnerRequest,'Partner credentials prepare roster drafts only',403);await currentPartner(db,a)}
  if(a.role==='agent')need(['roster.prepare','time.prepare','payroll.prepare','learn.propose'].includes(name),'Agents may prepare drafts only; a human manager must approve',403)
  need(!auditRestricted(await load(db),a),'Audit readers cannot perform operational mutations',403)

@@ -76,6 +76,35 @@ export async function noticesApi(h) {
  const key=await h.cmd('agent.create',{label:'Preparation only'})
  await h.cmd('noticerule.save',f.settings,'',401,{authorization:`Bearer ${key.token}`})
  const agent=await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${key.token}`});assert.equal(agent.status,200);assert.deepEqual(agent.value.notices,[],'agents never receive reminders')
+ // An existing workforce profile schedules a private reminder 30 venue days before expiry.
+ const expiry=new Date(midnight+30*86400000).toISOString().slice(0,10)
+ const input={staffId:f.alex.id,jobs:[],skills:[],certifications:[{name:'Food handler card',expires:expiry}],sites:['Cafe'],preferences:[],minHours:0,maxHours:168,classification:'hourly employee',rates:[]}
+ let profile=await f.cmd('workforce.save',input,f.manager.cookie,200,cutoff-1)
+ const reminders=async(cookie,m=cutoff)=>(await f.state(cookie,m)).notices.filter(n=>n.kind==='certification-expiry')
+ assert.deepEqual(await reminders(f.alex.cookie,cutoff-1),[])
+ const staffEdit={id:f.alex.id,name:f.alex.name,email:f.alex.email,payrollId:f.alex.payrollId,role:'staff'}
+ const inactive=await f.cmd('staff.save',{...staffEdit,revision:f.alex.revision,active:false},h.owner,200,cutoff-1)
+ await f.tick(cutoff)
+ assert.equal((await h.send('/api/lanyard/state',undefined,f.alex.cookie,f.head(cutoff))).status,403)
+ await f.cmd('staff.save',{...staffEdit,revision:inactive.revision,active:true},h.owner,200,cutoff+1)
+ await f.tick(cutoff+1)
+ const first=await reminders(f.alex.cookie,cutoff+1)
+ assert.equal(first.length,1);assert.equal(first[0].due,iso(midnight));assert.equal(first[0].label,`Food handler card expires on ${expiry}`)
+ for(const cookie of [h.owner,f.ben.cookie,f.manager.cookie,f.foreign.cookie])assert.deepEqual(await reminders(cookie,cutoff+11),[])
+ profile=await f.cmd('workforce.save',{...input,...pin(profile),preferences:['Mornings']},f.manager.cookie,200,cutoff+1)
+ await h.restart();await f.tick(cutoff+11);await f.tick(cutoff+11)
+ assert.deepEqual(await reminders(f.alex.cookie,cutoff+11),first,'revisions unrelated to the certificate and repeated ticks do not resend the reminder')
+ assert.equal((await stored()).filter(n=>n.kind==='certification-expiry'&&n.subject===profile.id).length,1)
+ await h.finishSetup()
+ const schedule=async m=>h.send('/app/schedule',undefined,f.alex.cookie,f.head(m))
+ const duePage=await schedule(cutoff+11);assert.equal(duePage.status,200);assert.match(duePage.text,/Food handler card expires on/)
+ const renewedExpiry=new Date(midnight+90*86400000).toISOString().slice(0,10)
+ await f.cmd('workforce.certification.renew',{...pin(profile),staffId:f.alex.id,name:'Food handler card',expires:renewedExpiry},f.manager.cookie,200,cutoff+11)
+ assert.deepEqual(await reminders(f.alex.cookie,cutoff+11),[])
+ assert.doesNotMatch((await schedule(cutoff+11)).text,/Food handler card expires on/)
+ assert.equal((await stored()).find(n=>n.id===first[0].id).status,'withdrawn')
+ const event=(await f.state(f.alex.cookie,cutoff+11)).events.find(e=>e.action==='workforce.certification.renew')
+ assert.equal(event?.entityId,profile.id,'renewal audit is attributed to the workforce profile')
  return f
 }
 export async function noticesCases(h) {

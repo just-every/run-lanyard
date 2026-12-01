@@ -18,6 +18,8 @@ import {roundRulesCard} from './rounding'
 import {feedbackSettingsCard} from './feedback'
 import {journalCard} from './journal'
 import {offerRulesCard,hireFlags} from './offerorder'
+import {certificationReminderDays} from '../domain/workforce'
+import {localDate} from '../domain/settings'
 
 function editor(s:any,p:any={}) {
  const lists=`<datalist id="positions">${[...new Set(rows(s,'staff').map(v=>v.position).filter(Boolean))].map(v=>`<option value="${h(v)}">`).join('')}</datalist><datalist id="sites">${[...new Set(rows(s,'staff').map(v=>v.site).filter(Boolean))].map(v=>`<option value="${h(v)}">`).join('')}</datalist>`
@@ -36,6 +38,22 @@ function personRow(s:any,p:any,canEdit:boolean) {
  const edit=editable?`<div class="edit-panel"><div class="card-head"><h2>Edit ${h(p.name)}</h2><a class="text-link" href="#team">Close</a></div>${form('staff.save','people',editor(s,p),'Save person','','primary')}<div class="split">${disclosure('Invite to Lanyard',`<p class="note">Sends a sign-in link to ${h(p.email)}.</p>${form('staff.invite','people',hidden('id',p.id),'Send invitation','','secondary')}`)}${disclosure('Erase unused staff',`<p class="note">Only people added by hand who were never invited or scheduled can be erased. For anyone with history, clear Active instead.</p>${form('staff.erase','people',exact(p),'Erase unused staff','','secondary')}`)}</div></div>`:''
  return `<tbody class="person"><tr><td class="who">${avatar(p.name)}<span><strong>${h(p.name)}</strong><small>${h(p.email)}</small>${contactLink(s,p.id)?`<small>${contactLink(s,p.id)}</small>`:''}</span></td><td class="pos" data-label="Position">${h(p.position??'—')}${(()=>{const e=rows(s,'employment').find(r=>r.staffId===p.id);return e?.type?`<small>${h(e.type==='part-time'?'Part-time':'Full-time')}</small>`:''})()}${hireFlags(s,p.id).map(o=>`<small class="warning">Flag: added while access-to-hours offers for ${h(o.site)} on ${h(o.start.slice(0,10))} were still owed</small>`).join('')}</td><td class="num rate" data-label="Rate">${typeof p.hourlyRateCents==='number'?h(money(p.hourlyRateCents)):'—'}</td><td class="site" data-label="Home cafe">${h(p.site??'—')}</td><td class="pid" data-label="Payroll ID">${p.payrollId?`<code>${h(p.payrollId)}</code>`:'<span class="quiet">Not set</span>'}</td><td class="role" data-label="Role">${status(p.role)}</td><td class="st" data-label="Status">${status(p.active?'Active':'Inactive')}</td><td class="edit">${editable?`<a class="text-link" href="#${h(anchor)}">Edit</a>`:''}</td></tr>${edit?`<tr class="edit-row" id="${h(anchor)}"><td colspan="8">${edit}</td></tr>`:''}</tbody>`
 }
+function certificationsCard(s:any,team:any[],now:number,q:URLSearchParams) {
+ if(!manager(s)||!team.length)return ''
+ const home=rows(s,'staff').find(p=>p.id===s.actor.staffId)?.site
+ const people=team.filter(p=>p.active&&!p.erasedAt&&(owner(s)||p.site===home))
+ if(!people.length)return ''
+ const today=localDate(new Date(now).toISOString(),venue(s)),profiles=rows(s,'workforce')
+ const editors=people.map(p=>{
+  const profile=profiles.find(v=>v.staffId===p.id),certifications=profile?.certifications??[]
+  const target=new URLSearchParams(q);target.set('certifications',p.id)
+  const back=`/app/people?${target}`,personFields=hidden('staffId',p.id)+(profile?exact(profile):'')
+  const renewals=certifications.map((cert:any)=>`<li><p><strong>${h(cert.name)}</strong> · ${cert.expires<today?'Expired':'Expires'} <time datetime="${h(cert.expires)}">${h(cert.expires)}</time></p>${form('workforce.certification.renew',back,personFields+hidden('name',cert.name)+field('expires',`New expiry for ${cert.name}`,'','date','required'),'Renew certification','','secondary')}</li>`).join('')
+  const add=form('workforce.certification.record',back,personFields+`<div class="fields">${field('name','Certification name','','text','required maxlength="80"')}${field('expires','Expiry date','','date','required')}</div>`,'Record certification','','secondary')
+  return disclosure(p.name,(renewals?`<ul>${renewals}</ul>`:'<p>No certifications recorded.</p>')+add,q.get('certifications')===p.id)
+ }).join('')
+ return card('Certifications',`<p class="note">Employees get a reminder in Lanyard ${certificationReminderDays} days before a certification expires.</p>${editors}`,'','certifications')
+}
 export function people(s:any,now:number,site:string,q:URLSearchParams) {
  const canEdit=owner(s),find=(q.get('q')??'').trim().toLowerCase()
  const team=rows(s,'staff').filter(p=>(!site||p.site===site)&&(!find||[p.name,p.email,p.position,p.site,p.payrollId].some(v=>String(v??'').toLowerCase().includes(find))))
@@ -43,5 +61,5 @@ export function people(s:any,now:number,site:string,q:URLSearchParams) {
  const search=`<form class="filter" method="get" action="/app/people" role="search"><input type="hidden" name="site" value="${h(site||'all')}"><label><span class="sr-only">Find a person</span><input type="search" name="q" value="${h(q.get('q')??'')}" placeholder="Find by name, email or position"></label>${find?'<a class="text-link" href="/app/people">Clear</a>':''}</form>`
  const table=team.length?`<table class="list stack people"><thead><tr><th>Person</th><th>Position</th><th class="num">Rate</th><th>Home cafe</th><th>Payroll ID</th><th>Role</th><th>Status</th><th><span class="sr-only">Edit</span></th></tr></thead>${team.map(p=>personRow(s,p,canEdit)).join('')}</table>`:empty(find?`No one matches “${q.get('q')}”.`:'No staff yet. Add your first person to build a schedule.')
  const add=canEdit?card('Add a person',form('staff.save','people',editor(s),'Add person','class="person-form"','primary'),`<a class="text-link" href="/app/import">Import a staff CSV</a>`,'add'):''
- return `${titleRow(`${site||'All cafes'} · ${active} active`,s,now)}${card('Team',search+table,`<p class="card-note">${h(team.length)} ${team.length===1?'person':'people'}${manager(s)&&!canEdit?' · only the owner edits':''}</p>`,'team')}${add}${minorsCard(s)}${photoSettings(s)}${teamViewCard(s,site)}${manager(s)?journalCard(s)+offerRulesCard(s):''}${canEdit?clockRulesCard(s)+closeRulesCard(s)+clockNetsCard(s)+roundRulesCard(s)+mealRulesCard(s)+breakRulesCard(s)+questionsCard(s)+attendRulesCard(s)+earningsSettingsCard(s)+feedbackSettingsCard(s)+zoneCard(s):''}`
+ return `${titleRow(`${site||'All cafes'} · ${active} active`,s,now)}${card('Team',search+table,`<p class="card-note">${h(team.length)} ${team.length===1?'person':'people'}</p>`,'team')}${add}${certificationsCard(s,team,now,q)}${minorsCard(s)}${photoSettings(s)}${teamViewCard(s,site)}${manager(s)?journalCard(s)+offerRulesCard(s):''}${canEdit?clockRulesCard(s)+closeRulesCard(s)+clockNetsCard(s)+roundRulesCard(s)+mealRulesCard(s)+breakRulesCard(s)+questionsCard(s)+attendRulesCard(s)+earningsSettingsCard(s)+feedbackSettingsCard(s)+zoneCard(s):''}`
 }
