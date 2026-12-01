@@ -4950,7 +4950,7 @@
       "executable": false
     },
     "tests/notices-journey.mjs": {
-      "sha256": "25c97f101a30271c4081e684b7d272a89eb9fd679d4487ac1baee0c10187d778",
+      "sha256": "98347916e499d02b95d34fbf850684869245c6888a4b33f8e2b4dbfb962fdb3c",
       "executable": false
     },
     "tests/open-template-journey.mjs": {
