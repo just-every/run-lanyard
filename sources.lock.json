@@ -4818,7 +4818,7 @@
       "executable": false
     },
     "tests/cost-journey.mjs": {
-      "sha256": "f8fe44d6858dd9b6030c60ecd5789a2d755378727109d742a563015f37a24e20",
+      "sha256": "d7c2b05cbcfd8290606da184bf29d9a8425193f6a4ae8f04e977043a43302b93",
       "executable": false
     },
     "tests/coverage.test.mjs": {
