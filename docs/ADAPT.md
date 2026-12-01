@@ -1,25 +1,28 @@
 # Adapt Lanyard for your business
 
-Start with the [local launch](../README.md#run-from-a-fresh-clone) in a disposable
-checkout. Finish setup with the temporary local owner and open **People** and
-**Time**. Keep your company configuration in your own branch or in a reusable
+Start from a fresh checkout with the [local launcher](../README.md#run-from-a-fresh-clone)
+installed. Keep your company configuration in your own branch or in a reusable
 example directory. The [Fernleaf example](../examples/fernleaf-field-services/README.md)
 applies all three changes below.
 
 ## Set the installed name and colour
 
-Stop the running app. In the checkout root, make a private answers file under
+If the app is running, stop it with `rer dev --stop`. In the checkout root, make a private answers file under
 `.seed/` with mode 0600. Supply the keys in
 [`rer-setup.json`](../rer-setup.json) as a flat JSON object. The name and colour
 keys are `APP_NAME` and `PRIMARY_COLOR` (six-digit hex, including `#`).
 Run `rer setup --answers .seed/business-answers.json --owner-email you@example.com --non-interactive`
-using the installation's owner email, then `rer dev`.
+using the saved owner email for an existing installation. For a fresh
+installation, run `rer install` before setup. Then run `rer dev`, open the
+private sign-in link and finish setup.
 
 Setup writes the selected name and colour to `src/branding.json`. The installed
 Lobby, sign-in, first-run screen and app use the name and primary controls use
 the chosen colour. The bundled mark and the rest of the palette are seed assets.
-Runtime and deployment identities have their own declarations. Back up your
-selected branding and customization alongside a data archive.
+Runtime and deployment identities have their own declarations. Keep your
+private answers and source customization alongside a data archive. To restore
+into a fresh checkout, copy the customization, import the archive, then run
+setup with the saved answers and the archived owner's email.
 
 ## Name the places where people work
 
@@ -30,7 +33,7 @@ directory, Logbook and Clock-in rules. Supply all three strings. For example,
 Use the existing `site` key in API requests and staff imports.
 
 A person's **Home cafe** (or the customized label) is entered in **People**.
-Use the same spelling for everyone who shares a place. For a field business,
+Use the same spelling for every active person who shares a place. For a field business,
 this can represent an operational crew, with the customer address kept in the
 shift details. Managers' logbook access is scoped by that home assignment.
 
@@ -43,18 +46,21 @@ characters), a single-line `label` up to 80 characters and an optional
 before starting the app.
 
 1. As an owner or manager, open **Time → Logbook → Write an entry**. Select
-   the new category and save.
+   the new category, fill in the date and entry, and save.
 2. Find the entry on the list. Select the category in the search controls,
    optionally choose a month, then select **Search**.
 3. For a category with `exportable: true`, select **Export entry** on a result.
-   Its text report includes the category and any earlier versions or links.
-   It follows the same owner and home-site manager permissions as the entry.
+   Its text report includes earlier versions, links and attachment metadata.
+   Use the attachment links to download the files, or `rer export` to back up
+   the complete records and files. The report follows the entry's owner and
+   home-site manager permissions.
 
 The native read endpoint is `GET /api/lanyard/logbook?category=ID`. A reader can
 download an enabled entry from `GET /api/lanyard/logbook/ENTRY_ID/export`.
-Keep category IDs stable once saved. The ID is stored on each entry. Removing
-the definition leaves old entries readable and searchable by ID, while new
-entries and text export require the definition.
+Keep category IDs stable once saved. The ID is stored on each entry and
+survives archive restore. Without a definition, existing entries can still be
+read, corrected and searched by ID. Restore the definition to create new
+entries in that category and enable its text export again.
 
 ## Change a clock-in rule
 

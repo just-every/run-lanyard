@@ -69,6 +69,8 @@ test('LOG-001: a cafe manager writes a closing entry and an incident with five 1
   for (const line of ['Cafe: Ocean Beach', 'Person: Alex', 'Attachment: floor.jpg', 'Read by Omar', 'Earlier version', 'not sent anywhere']) assert.ok(exported.text.includes(line), line)
   const replaced = await h.cmd('log.save',{id:found[0].id,revision:found[0].revision,date:logDate,category:'incident',text:found[0].text,attachments:[small]},priya.cookie)
   assert.equal(replaced.attachments.length,1);assert.equal(replaced.versions.length,2)
+  const replacedExport = await h.send(`/api/lanyard/logbook/${incident.id}/export`, undefined, omar.cookie)
+  assert.ok(replacedExport.text.includes(`Attachment: floor.jpg (10000000 bytes, SHA-256 ${incident.attachments[0].sha256})`))
   const historicalFile=await h.mf.dispatchFetch(h.origin+`/api/lanyard/logbook/${incident.id}/files/${incident.attachments[0].id}`,{headers:{cookie:omar.cookie}})
   assert.equal(historicalFile.status,200)
   assert.equal(createHash('sha256').update(new Uint8Array(await historicalFile.arrayBuffer())).digest('hex'),incident.attachments[0].sha256)
@@ -108,28 +110,40 @@ test('Fernleaf adoption: installed branding, crew logbook search and export, and
   })
   const lead = await h.person('Morgan', 'manager')
   const otherLead = await h.person('Riley', 'manager')
+  const responseLead = await h.person('Skyler', 'manager')
   const staff = await h.person('Casey')
   await assign(lead, crews[0])
   await assign(otherLead, crews[1])
-  await assign(staff, crews[2])
-  const people = await h.send('/app/people', undefined, h.owner)
+  await assign(responseLead, crews[2])
+  await assign(staff, crews[0])
+  const people = await h.send('/app/people?site=all', undefined, h.owner)
   assert.match(people.text, /Home crew/)
   assert.match(people.text, /All crews/)
   const app = await h.send('/app/time', undefined, lead.cookie)
   assert.match(app.text, /<title>Time · Fernleaf Field Services<\/title>/)
   assert.match(app.text, /--rer-brand-accent:#254D3A/i)
-  assert.match(app.text, /<label>Crew<select name="site">/)
+  assert.match(app.text, /<label>Crew<select name="site"><option value="North Portland Grounds">North Portland Grounds<\/option><\/select>/)
   assert.match(app.text, /<option value="site-access"[^>]*>Site access<\/option>/)
 
   const date = '2026-10-13'
   const input = {site: crews[0], date, category: 'site-access', text: 'West gate locked at Riverside Office Park'}
-  const saved = await h.mf.dispatchFetch(h.origin + '/app/action?name=log.save&returnTo=%2Fapp%2Ftime', {
-    method: 'POST', headers: {origin: h.origin, cookie: lead.cookie, 'x-test-now': String(Date.parse(fernleafNow))},
-    body: new URLSearchParams(input),
-  })
-  assert.match(await saved.text(), /Saved\./)
+  const submit = async (name, tab, cookie, fields) => {
+    const encoded = new Response(fields)
+    const response = await h.mf.dispatchFetch(h.origin + `/app/action?name=${name}&returnTo=%2Fapp%2F${tab}`, {
+      method: 'POST', headers: {origin: h.origin, cookie, 'x-test-now': String(Date.parse(fernleafNow)), 'content-type': encoded.headers.get('content-type')},
+      body: await encoded.arrayBuffer(),
+    })
+    const html = await response.text()
+    assert.equal(response.status, 200)
+    assert.match(html.match(/role="(?:alert|status)">([^<]*)/)?.[1] ?? '', /Saved\./)
+  }
+  const form = new FormData()
+  for (const [key, value] of Object.entries({...input, staffId: staff.id})) form.append(key, value)
+  form.append('attachments', new Blob(['gate inspection'], {type: 'text/plain'}), 'gate.txt')
+  await submit('log.save', 'time', lead.cookie, form)
   await h.cmd('log.save', {...input, category: 'maintenance', text: 'Blade replaced'}, lead.cookie)
   await h.cmd('log.save', {...input, category: 'unknown'}, lead.cookie, 400)
+  await h.cmd('log.save', {...input, date: '2026-99-13'}, lead.cookie, 400)
 
   const result = await h.send('/api/lanyard/logbook?category=site-access&month=2026-10', undefined, lead.cookie)
   assert.deepEqual(result.value.map(r => r.text), [input.text])
@@ -147,16 +161,44 @@ test('Fernleaf adoption: installed branding, crew logbook search and export, and
   assert.match(exported.text, /West gate locked/)
   assert.equal((await h.send(exportPath, undefined, otherLead.cookie)).status, 404)
   assert.equal((await h.send(exportPath, undefined, staff.cookie)).status, 404)
+  assert.equal((await h.send(exportPath)).status, 401)
   assert.deepEqual((await h.send('/api/lanyard/logbook?category=site-access', undefined, otherLead.cookie)).value, [])
+  const correction = await h.cmd('log.save', {id: entry.id, revision: entry.revision, date, category: 'site-access',
+    text: 'Property manager opened the gate', attachments: []}, lead.cookie)
+  assert.equal(correction.versions[0].text, input.text)
+  const correctedExport = (await h.send(exportPath, undefined, lead.cookie)).text
+  assert.match(correctedExport, /Entry: Property manager opened the gate/)
+  assert.match(correctedExport, /Earlier version 1[^\r\n]*West gate locked/)
+  assert.match(correctedExport, /Person: Casey/)
+  assert.match(correctedExport, /Attachment: gate\.txt \(15 bytes, SHA-256 [a-f0-9]{64}\)/)
 
   for (const site of crews) {
-    await h.cmd('clockrule.save', {site, position: '', early: 'flag', earlyMinutes: 30, unscheduled: 'pending'})
+    await submit('clockrule.save', 'people', h.owner, new URLSearchParams({site, position: '', early: 'flag', earlyMinutes: '30', unscheduled: 'pending'}))
   }
+  const rules = (await h.state()).clockrules
+  assert.deepEqual(rules.map(r => [r.site, r.position, r.early, r.earlyMinutes, r.unscheduled]).sort(),
+    crews.map(site => [site, '', 'flag', 30, 'pending']).sort())
+  await h.cmd('availability.save', {staffId: staff.id, start: '2026-10-12T07:00:00Z', end: '2026-10-13T07:00:00Z'})
+  const roster = await h.cmd('roster.prepare', {week: '2026-10-12', shifts: [
+    {staffId: staff.id, site: crews[0], start: '2026-10-12T15:00:00Z', end: '2026-10-12T19:00:00Z', breakMinutes: 0, label: 'Equipment and first stop'},
+  ]})
+  await h.cmd('roster.publish', {id: roster.id, revision: roster.revision}, lead.cookie)
   const clock = (name, capturedAt, input = {}) => h.cmd(name, {commandId: crypto.randomUUID(), capturedAt, ...input}, staff.cookie)
+  await clock('clock.in', '2026-10-12T14:15:00Z')
+  const {timesheet: early} = await clock('clock.out', '2026-10-12T19:00:00Z', {breakMinutes: 0})
   await clock('clock.in', date + 'T15:00:00Z')
   const {timesheet} = await clock('clock.out', date + 'T19:00:00Z', {breakMinutes: 0})
+  assert.deepEqual([early.start, early.exceptions], ['2026-10-12T14:15:00.000Z', ['early clock-in']])
   assert.deepEqual(timesheet.exceptions, ['unscheduled punch'])
-  const bulk = await h.cmd('time.approveMany', {items: [{id: timesheet.id, revision: timesheet.revision}]})
+  const approvals = [early, timesheet].map(({id, revision}) => ({id, revision}))
+  const review = await h.send('/app/time?week=2026-10-12', undefined, lead.cookie)
+  assert.match(review.text, /Flagged: early clock-in/)
+  assert.match(review.text, /Flagged: unscheduled punch/)
+  const bulk = await h.cmd('time.approveMany', {items: approvals}, lead.cookie)
   assert.deepEqual(bulk.approved, [])
-  assert.deepEqual(bulk.skipped.map(x => x.reason), ['Exception: unscheduled punch'])
-}, {now: fernleafNow, customization: {branding: {name: setup.APP_NAME, primaryColor: setup.PRIMARY_COLOR}, lanyard}}))
+  assert.deepEqual(bulk.skipped.map(x => x.reason), ['Exception: early clock-in', 'Exception: unscheduled punch'])
+  await h.cmd('payroll.prepare', {ids: [early.id, timesheet.id]}, h.owner, 409)
+  for (const item of approvals) assert.equal((await h.cmd('time.approve', item, lead.cookie)).status, 'approved')
+  const payroll = await h.cmd('payroll.prepare', {ids: [early.id, timesheet.id]})
+  assert.deepEqual(payroll.lines.map(r => [r.timeId, r.minutes]), [[early.id, 285], [timesheet.id, 240]])
+}, {now: fernleafNow, auth: {VENUE_TIMEZONE: setup.VENUE_TIMEZONE}, customization: {branding: {name: setup.APP_NAME, primaryColor: setup.PRIMARY_COLOR}, lanyard}}))

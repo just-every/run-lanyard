@@ -2,7 +2,7 @@
 // supplied by the pinned foundation; the approved landing is edition-owned.
 import { contractPageHtml } from '../base/contract-page'
 import { runPageHtml, siteNotFoundHtml, type RunData, type SiteBuild, type SiteContext } from '../base/run-site'
-import { identity } from '../identity'
+import { runIdentity as identity } from '../identity'
 import { docsPages } from './docs'
 import { homePageHtml } from './home'
 import run from './run.json'

@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
 import { auditLargeQuarter } from './audit-report-journey.mjs'
+import lanyard from '../examples/fernleaf-field-services/customization.json' with {type:'json'}
 const exec = promisify(execFile)
 const cli = resolve('node_modules/@runeditrun/rer/global/rer.mjs')
 const command = async (cwd, args, expected = 0) => {
@@ -275,6 +276,46 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     try { assert.equal((await proxy.env.DB.prepare('SELECT name FROM l_staff WHERE id=?').bind(p.id).first()).name,'Erased staff') }
     finally { await proxy.dispose() }
   } finally { if(h)await h.close();await rm(temporary,{recursive:true,force:true}) }
+})
+
+test('ARCHIVE-001 LOG-001: custom logbook entries retain their category, versions, receipts and files without the edition configuration', {timeout:300_000}, async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'lanyard-custom-log-'))
+  const source = join(temporary, 'source'), restored = join(temporary, 'restored'), archive = join(temporary, 'data.rer')
+  let h
+  try {
+    await checkout(source)
+    await checkout(restored)
+    await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'), 'd1', 'migrations', 'apply', 'foundation', '--local'],
+      {cwd:source, env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}, maxBuffer:2e6})
+    h = await harness({root:source, customization:{lanyard}})
+    const lead = await h.person('OpeningLead', 'manager')
+    const input = {site:'', date:'2026-10-12', category:'site-access', text:'Gate locked', mentions:[lead.id], staffId:lead.id,
+      attachments:[{name:'gate.txt', type:'text/plain', data:btoa('Gate inspection')}]}
+    const entry = await h.cmd('log.save', input)
+    const read = await h.cmd('log.read', {id:entry.id, revision:entry.revision}, lead.cookie)
+    const corrected = await h.cmd('log.save', {...input, id:read.id, revision:read.revision, text:'Gate opened', attachments:[]})
+    const before = (await h.state()).logbook
+    assert.deepEqual(before, [corrected])
+    const identity = {auth:h.auth, owner:h.owner}
+    await h.close(); h = null
+
+    await command(source, ['export', '--output', archive, '--no-queue'])
+    await command(restored, ['import', '--input', archive, '--yes', '--no-queue'])
+    h = await harness({root:restored, ...identity})
+    const owner = await h.signIn(h.auth.OWNER_EMAIL)
+    const search = '/api/lanyard/logbook?category=site-access'
+    assert.deepEqual((await h.send(search, undefined, owner)).value, before)
+    const path = `/api/lanyard/logbook/${entry.id}`
+    const file = await h.send(`${path}/files/${entry.attachments[0].id}`, undefined, owner)
+    assert.equal(file.status, 200)
+    assert.equal(file.text, 'Gate inspection')
+    assert.equal((await h.send(`${path}/export`, undefined, owner)).status, 409)
+    await h.cmd('log.save', input, owner, 400)
+    await h.cmd('log.save', {...input, id:corrected.id, revision:corrected.revision, text:'Gate issue closed', attachments:[]}, owner)
+  } finally {
+    await h?.close()
+    await rm(temporary, {recursive:true, force:true})
+  }
 })
 
 test('LINK-001: public CLI archive round trip preserves a partner draft and replay data while excluding partner credential authority', {timeout:300_000}, async()=>{

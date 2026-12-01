@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2caf3d13adb269f47dc44807729aba86e761cf8f2c6aaf3a85ef2d323ac47b7b",
+      "sha256": "d22c1ebd5309201a14d8c74c0730b6dacbeb864d7bc32411eb662d47b242e294",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38a905987575fade2d11f4ddabfb3f6be89044d86d57c5a47c33977847d92269",
+      "sha256": "e77ae6d01bc77274aa6eaa2f5da555006eb29e59bd87ca3056bdb1c4d19ace0e",
       "executable": false
     },
     "DEMO.md": {
@@ -402,7 +402,7 @@
       "executable": false
     },
     "docs/ADAPT.md": {
-      "sha256": "0aced606bea61f42b5baebea4d129a78dedbd26b7ab2f8b4d341201ecb9f8469",
+      "sha256": "d0e35134b6766cda0dcef46b9a7365a3aa36f1168e562e8386f4ddc5882d30c7",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -446,7 +446,7 @@
       "executable": false
     },
     "docs/README.md": {
-      "sha256": "42033813c92cc1a4c42b8c9af0783d3dc8e2bafb6c8a3b1f3ad7b9ff126a56b7",
+      "sha256": "3e5efe2ede194e14ba53d5b92719b794ef28b16627533e95a1b920da57668782",
       "executable": false
     },
     "docs/REPORTS.md": {
@@ -466,7 +466,7 @@
       "executable": false
     },
     "docs/TIME.md": {
-      "sha256": "6d95ad12b1f89036309cd9e75d53984c96183485640f38992816165d36064824",
+      "sha256": "eafbebdab089169a523e542fdf41070c16e89129a388e74e4e69dcf0313c1de4",
       "executable": false
     },
     "docs/WORKFORCE.md": {
@@ -482,7 +482,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "7aa54faf4f071b6cec792da964b8e9d58c7849583ca6c1fbb98439c9b2a2e042",
+      "sha256": "8edf16c9c0a95bbcc608857231331b94532fea7e674b610abf6bf4f68f55ab4c",
       "executable": false
     },
     "examples/fernleaf-field-services/setup-answers.json": {
@@ -694,7 +694,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "74658a949ddd2a031a50ec19da7fec24d975801701e6cab522d8f837d59614a5",
+      "sha256": "03e109f7f13087d8f1090f9971a0d4841a5c4fbbea53e798053f7ba01310b15c",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1346,7 +1346,7 @@
       "executable": false
     },
     "src/branding.json": {
-      "sha256": "0fa82f30bf3828e0fbbe387d8d345007f75bf6df4a0d4996a98e8e1332bcb385",
+      "sha256": "5ef9ad0946ae5735e38d278071034bcb52aa8b158983a541126aea5471315b01",
       "executable": false
     },
     "src/client.tsx": {
@@ -1378,7 +1378,7 @@
       "executable": false
     },
     "src/identity.ts": {
-      "sha256": "2ff10cffa521667461ab1bdd2aaa305e7cfddd2861d31cf35ff8f4e01fb5cfef",
+      "sha256": "0a4c6a4517880e6244b4a44c3ee26af609b308d85b75bd7e90f7684d70fb8810",
       "executable": false
     },
     "src/installed-home.ts": {
@@ -1450,7 +1450,7 @@
       "executable": false
     },
     "src/lanyard/customization.ts": {
-      "sha256": "790dfb1fdeeb2756166a9644e7d96a210bd0ad0c1285cbe30027f9674270d545",
+      "sha256": "85b6739be0c43220d2e1d85bca59139a5f2e4590a18bef23157bb95cc5cf54f1",
       "executable": false
     },
     "src/lanyard/domain/aca-report.ts": {
@@ -1678,7 +1678,7 @@
       "executable": false
     },
     "src/lanyard/domain/logbook.ts": {
-      "sha256": "bb9f2bb9911ed075b956e26630afa798be1f2f18f57e7419487a8a4d58d288ce",
+      "sha256": "f454ec35cce223bd3e0289e026b6fc91079f7a17e53d2edd2470b1309bcb93ef",
       "executable": false
     },
     "src/lanyard/domain/logfiles.ts": {
@@ -2238,7 +2238,7 @@
       "executable": false
     },
     "src/lanyard/ui/logbook.ts": {
-      "sha256": "92b7b5799aa5e9060b98be6b2bbf5531395d4d52f194977e3244f1e7e9c4102b",
+      "sha256": "c49d01fe49b2d3f19818de66c5ed60a8a21ff0487fdd98e3553e0ca70eda5ae3",
       "executable": false
     },
     "src/lanyard/ui/mealrules.ts": {
@@ -4658,7 +4658,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "5d7752253dc05fb886e688ac19461eb0228c5c465f20b985dc2b428da611a9d3",
+      "sha256": "f5bac461b4cdaef61c249a0eeb08e9b696f3abc923a150c801ceadfcb9ff1b20",
       "executable": false
     },
     "src/routeTree.gen.ts": {
@@ -4674,7 +4674,7 @@
       "executable": false
     },
     "src/site/docs.ts": {
-      "sha256": "29d1a753fdbba5e6022c9c773937c3cd016a1c7e8ff915b8354c8e7f1275829a",
+      "sha256": "0d33631b78351d304652f9aede272a5c1ba01579e86395ba714c7bd8fba5dd72",
       "executable": false
     },
     "src/site/home.ts": {
@@ -4738,7 +4738,7 @@
       "executable": false
     },
     "src/site/pages.ts": {
-      "sha256": "e94b67cb6ef554dd18acd0dc0bc8c233481eacada53931c2403640e1183132ce",
+      "sha256": "d3e260299e0a277a51c81725b7d99cdf3329e804baa9e749346afa6a3f035978",
       "executable": false
     },
     "src/site/run.json": {
@@ -4798,7 +4798,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "198c09510b378edf15e0fcf1d032d835cd0bfd70b44cce4cd6a4a2631fc89b31",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4898,7 +4898,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "af89d2436f298ca35f8f9d8852501981909b4e7883bed9bfe1637d576fd311ae",
+      "sha256": "dec0d9be4b65325db0191a1a8fda3e7109366c3e77b6190bcd59dd35be7a0340",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4966,7 +4966,7 @@
       "executable": false
     },
     "tests/logbook.test.mjs": {
-      "sha256": "5f4a3e7f2468f5ea309c5498169a5c593477f102a8d9fe540dd58a1a41f3d737",
+      "sha256": "499c95fa55791eb2678561aed85def038ed891c69de4695442245e31db0c4a25",
       "executable": false
     },
     "tests/minors-journey.mjs": {
@@ -5138,7 +5138,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "f4ca9a7d2eb223e1e9b8b8deea2ab2b85f89949b7925e65d139a25d82219f76c",
+      "sha256": "c3aa20d5c4df2c9f8023f79437cc6b47bb0fbe1078b01c3203d2a8d2361a062c",
       "executable": false
     },
     "tests/tipcredit-journey.mjs": {

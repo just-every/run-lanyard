@@ -14,10 +14,10 @@ export async function harness(options = {}) {
   const worker = options.customization ? await buildWorker([{
     name: 'installed-business-files',
     setup(builder) {
-      builder.onLoad({filter: /[\/]src[\/](?:branding|lanyard[\/]customization)\.json$/}, ({path}) => ({
-        contents: JSON.stringify(path.endsWith('branding.json') ? options.customization.branding : options.customization.lanyard),
-        loader: 'json',
-      }))
+      builder.onLoad({filter: /[\/]src[\/](?:branding|lanyard[\/]customization)\.json$/}, ({path}) => {
+        const config = path.endsWith('branding.json') ? options.customization.branding : options.customization.lanyard
+        if (config !== undefined) return {contents: JSON.stringify(config), loader: 'json'}
+      })
     },
   }]) : (bundle ??= await buildWorker())
   const socket = createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r)); const port = socket.address().port; await new Promise(r => socket.close(r))

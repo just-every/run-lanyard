@@ -12,10 +12,15 @@ const categoryOptions=(selected:string)=>logCategories.map(({id,label})=>categor
 const logForm=(content:string,button:string)=>`<form method="post" enctype="multipart/form-data" action="/app/action?name=log.save&amp;returnTo=%2Fapp%2Ftime">${content}<button type="submit" class="secondary">${h(button)}</button></form>`
 const ack=(r:any)=>`<form method="post" action="/app/action?name=log.read&amp;returnTo=%2Fapp%2Ftime">${exact(r)}<button type="submit" class="secondary small">Mark read</button></form>`
 function fields(s:any,r:any={}) {
- const managers=rows(s,'staff').filter(p=>p.active&&p.role==='manager'&&(!r.site||p.site===r.site))
+ const staff=rows(s,'staff')
+ const site=r.id?r.site:s.actor.role==='manager'?staff.find(p=>p.id===s.actor.staffId)?.site??'':undefined
+ const atSite=(value:string|undefined)=>site===undefined||(value??'')===site
+ const home=(id:string)=>staff.find(p=>p.id===id)?.site
+ const managers=staff.filter(p=>p.active&&p.role==='manager'&&atSite(p.site))
  const link=(key:string,label:string,list:any[],name:(x:any)=>string)=>`<label>${label} (optional)<select name="${key}"><option value="">None</option>${list.map(x=>`<option value="${h(x.id)}" ${r.links?.[key]===x.id?'selected':''}>${h(name(x))}</option>`).join('')}</select></label>`
- const links=link('staffId','Person',rows(s,'staff'),p=>p.name)+link('shiftId','Shift',rows(s,'shifts').filter(x=>x.status==='published'),x=>`${person(s,x.staffId)} · ${x.start}`)+link('timesheetId','Attendance exception',rows(s,'timesheets').filter(x=>x.exceptions?.length),x=>`${person(s,x.staffId)} · ${x.start}`)
- const where=r.id?'':`<label>${h(workplace.singular)}<select name="site">${(sitesOf(s).length?sitesOf(s):['']).map(v=>`<option value="${h(v)}">${h(v||workplace.unassigned)}</option>`).join('')}</select></label>`
+ const links=link('staffId','Person',staff.filter(p=>!p.erasedAt&&(p.id===r.links?.staffId||atSite(p.site))),p=>p.name)+link('shiftId','Shift',rows(s,'shifts').filter(x=>x.id===r.links?.shiftId||(x.status==='published'&&atSite(x.site||home(x.staffId)))),x=>`${person(s,x.staffId)} · ${x.start}`)+link('timesheetId','Attendance exception',rows(s,'timesheets').filter(x=>x.id===r.links?.timesheetId||(x.exceptions?.length&&atSite(home(x.staffId)))),x=>`${person(s,x.staffId)} · ${x.start}`)
+ const sites=site===undefined?sitesOf(s):[site]
+ const where=r.id?'':`<label>${h(workplace.singular)}<select name="site">${(sites.length?sites:['']).map(v=>`<option value="${h(v)}">${h(v||workplace.unassigned)}</option>`).join('')}</select></label>`
  return `<div class="fields">${where}${field('date','Date',r.date??'','date','required')}<label>Category<select name="category">${r.category&&!logCategory(r.category)?categoryOption(r.category,r.category,r.category):''}${categoryOptions(r.category)}</select></label><label>Mention (optional)<select name="mentions" multiple>${managers.map(p=>`<option value="${h(p.id)}" ${(r.mentions??[]).includes(p.id)?'selected':''}>${h(p.name)}</option>`).join('')}</select></label><label>Attachments (up to 5, 10 MB each)<input type="file" name="attachments" multiple></label>${links}</div>${textarea('text','Entry',r.text??'','required maxlength="4000" rows="3"')}`
 }
 function entry(s:any,r:any) {

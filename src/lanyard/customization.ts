@@ -7,12 +7,19 @@ type Customization = {
 }
 
 const config: Customization = configured
-export const workplace = config.workplace ?? { singular: 'Cafe', all: 'All cafes', unassigned: 'Your cafe' }
+if (!config || typeof config !== 'object' || Array.isArray(config) || Object.keys(config).some(key => key !== 'workplace' && key !== 'logCategories')) {
+ throw new Error('Lanyard customization must be an object with optional workplace and logCategories fields.')
+}
+
 export const hasCustomWorkplace = config.workplace !== undefined
-for (const key of ['singular', 'all', 'unassigned'] as const) {
- if (typeof workplace[key] !== 'string' || !workplace[key].trim() || /[\r\n]/.test(workplace[key])) {
-  throw new Error('Workplace wording needs single-line singular, all and unassigned labels.')
- }
+const singleLine = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim()) && !/[\r\n\u2028\u2029]/.test(value)
+if (hasCustomWorkplace && (!config.workplace || ![config.workplace.singular, config.workplace.all, config.workplace.unassigned].every(singleLine))) {
+ throw new Error('Workplace wording needs single-line singular, all and unassigned labels.')
+}
+export const workplace = config.workplace ?? { singular: 'Cafe', all: 'All cafes', unassigned: 'Your cafe' }
+
+if (config.logCategories !== undefined && !Array.isArray(config.logCategories)) {
+ throw new Error('Logbook categories must be an array.')
 }
 
 export const logCategories: readonly LogCategory[] = [
@@ -25,11 +32,12 @@ export const logCategories: readonly LogCategory[] = [
 ]
 
 const ids = new Set<string>()
-for (const { id, label } of logCategories) {
- if (!/^[a-z][a-z0-9-]{0,39}$/.test(id) || ids.has(id) || !label.trim() || label.length > 80 || /[\r\n]/.test(label)) {
-  throw new Error('Logbook categories need unique lowercase IDs and single-line labels of up to 80 characters.')
+for (const category of logCategories) {
+ if (!category || typeof category.id !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(category.id) || ids.has(category.id)
+     || !singleLine(category.label) || category.label.length > 80 || (category.exportable !== undefined && typeof category.exportable !== 'boolean')) {
+  throw new Error('Logbook categories need unique lowercase IDs, single-line labels of up to 80 characters and an optional boolean exportable flag.')
  }
- ids.add(id)
+ ids.add(category.id)
 }
 
 export const logCategory = (id: unknown) => logCategories.find(category => category.id === id)
