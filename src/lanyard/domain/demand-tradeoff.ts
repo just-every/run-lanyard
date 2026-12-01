@@ -6,7 +6,7 @@ import {projectedPreferenceReport} from './fairness'
 
 const controls=['minShiftMinutes','maxShiftMinutes','breakAfterMinutes','breakMinutes'] as const
 export function demandComparisonInputs(p:Record<string,any>){
- const candidate=(prefix:string)=>generationInput({...p,...Object.fromEntries(controls.map(k=>[k,p[prefix+k[0].toUpperCase()+k.slice(1)]]))})
+ const candidate=(prefix:string)=>generationInput({...p,...Object.fromEntries(controls.map(k=>[k,p[prefix+k[0].toUpperCase()+k.slice(1)]])),mode:undefined})
  return {a:candidate('a'),b:candidate('b')}
 }
 export async function compareDemand(s:State,a:Actor,p:Record<string,any>){

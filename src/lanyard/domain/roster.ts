@@ -33,6 +33,15 @@ export function conflicts(c:Context,shifts:Row[],week:string) {
  errors.push(...weeklyMaximumConflicts(c.s,shifts,week))
  return errors
 }
+export function draftAssignedShift(c:Context,roster:Row,value:Record<string,any>) {
+ need(value&&typeof value==='object'&&!Array.isArray(value),'Invalid shift')
+ keys(value,['staffId','start','end','breakMinutes','label','site','job'])
+ const w=work(value),date=localDate(w.start,c.s.timezone),person=staff(c,value.staffId)
+ const weekEnd=new Date(Date.parse(roster.week+'T00:00:00Z')+7*86400000).toISOString().slice(0,10)
+ need(date>=roster.week&&date<weekEnd,'Shift must start in the selected venue week')
+ const job=text(value.job,'job',80,true),site=text(value.site,'site',80,true)||person.site||''
+ return put(c,'shifts',{rateBasis:rateBasis(c.s,person.id,{...w,job,site}),job,rosterId:roster.id,staffId:person.id,...w,label:text(value.label,'label',120,true),site,status:'draft'})
+}
 /** A new draft revision of a week from shift rows (each checked), listing conflicts; nothing reaches staff until roster.publish. */
 export function draftWeek(c:Context,weekInput:unknown,inputs:any,openInputs?:Record<string,any>[]) {
  const week=text(weekInput,'week',10),monday=new Date(week+'T00:00:00Z');need(/^\d{4}-\d{2}-\d{2}$/.test(week)&&Number.isFinite(monday.getTime())&&monday.toISOString().slice(0,10)===week&&monday.getUTCDay()===1,'Week must be a Monday YYYY-MM-DD')
@@ -43,7 +52,7 @@ export function draftWeek(c:Context,weekInput:unknown,inputs:any,openInputs?:Rec
  const prior=c.s.rosters.find(r=>r.week===week&&r.status==='draft');if(prior){for(const s of c.s.shifts.filter(s=>s.rosterId===prior.id&&s.status!=='replaced-draft'))put(c,'shifts',{...s,status:'replaced-draft'},s);for(const o of c.s.openshifts.filter(o=>o.rosterId===prior.id&&o.status==='draft'))put(c,'openshifts',{...o,status:'replaced-draft'},o)}
  // Ordinary editing must retain the generated draft's publication review fence.
  const r=put(c,'rosters',{week,timezone:c.s.timezone,status:'draft',preparedBy:c.a.id,preparedAt:c.now,...(prior?.generationReview?{generationReview:prior.generationReview}:{})},prior)
- const shifts=inputs.map((value:any)=>{need(value&&typeof value==='object'&&!Array.isArray(value),'Invalid shift');keys(value,['staffId','start','end','breakMinutes','label','site','job']);const w=work(value),date=localDate(w.start,c.s.timezone),person=staff(c,value.staffId);need(date>=week&&date<weekEnd,'Shift must start in the selected venue week');const job=text(value.job,'job',80,true),site=text(value.site,'site',80,true)||person.site||'';return put(c,'shifts',{rateBasis:rateBasis(c.s,person.id,{...w,job,site}),job,rosterId:r.id,staffId:person.id,...w,label:text(value.label,'label',120,true),site:text(value.site,'site',80,true)||person.site||'',status:'draft'})})
+ const shifts=inputs.map((value:any)=>draftAssignedShift(c,r,value))
  const openShifts=openInputs.map(value=>{const date=localDate(value.start,c.s.timezone);need(date>=week&&date<weekEnd,'Shift must start in the selected venue week');return draftOpenShift(c,r.id,week,value as any)})
  c.entity=r.id;return {...r,shifts,openShifts,conflicts:conflicts(c,shifts,week),policyWarnings:policyWarnings(c.s,shifts,week),approvalRequired:'roster.publish',approval:{id:r.id,revision:r.revision}}
 }

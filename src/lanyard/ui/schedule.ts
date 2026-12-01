@@ -26,8 +26,9 @@ function draftBanner(s:any,w:Week,back:string,extras:any) {
  const result=outcome(extras),conflicts=result?.conflicts?.length?conflictList(s,result.conflicts,w.tz,result.shifts??[]):''
  if(!w.draft)return ''
  const publish=manager(s)?form('roster.publish',back,exact(w.draft),tr(s,'Publish this revision'),'','primary'):''
+ const fill=manager(s)&&w.site?html(s)`<p><a href="${h(link(w,{view:'draft',mode:'fill-gaps'}))}#demand-generation">Fill draft gaps from forecast</a></p>`:''
  const text=w.view==='draft'?html(s)`Draft revision ${h(w.draft.revision)} of the week of ${h(localDay(s,w.week))}${w.published?html(s)` · <a href="${h(link(w,{view:null}))}">Show the published week</a>`:''}`:html(s)`A new draft of this week is ready · <a href="${h(link(w,{view:'draft'}))}">Review draft revision ${h(w.draft.revision)}</a>`
- return html(s)`<div class="banner${conflicts?' warn':''}"><div><p>${text}</p>${conflicts?html(s)`<p class="banner-sub">Review these before publishing:</p>${conflicts}`:''}</div>${w.view==='draft'?publish:''}</div>`
+ return html(s)`<div class="banner${conflicts?' warn':''}"><div><p>${text}</p>${fill}${conflicts?html(s)`<p class="banner-sub">Review these before publishing:</p>${conflicts}`:''}</div>${w.view==='draft'?publish:''}</div>`
 }
 export function schedule(s:any,w:Week,extras:any,now:number,back:string,q:URLSearchParams) {
  const home=w.site||staffOf(s,s.actor.staffId)?.site,title=manager(s)?`${w.site||tr(s,'All cafes')} · ${w.headcount} staff`:html(s)`${home?home+' · ':''}My shifts`
