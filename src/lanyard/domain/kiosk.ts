@@ -1,8 +1,27 @@
-import {type Context,need,keys,self,put,sha,text} from './model'
+import {type Actor,type Context,type Staff,type State,need,keys,self,put,sha,text} from './model'
+import {allowed,restricted} from './access'
 import {checkClockIn} from './clockrules'
 import {siteOf} from './team'
 import {currentOf} from './transfers'
-export function clockLanguage(c:Context,name:string,p:Record<string,any>){if(name!=='clocklanguage.save')return;keys(p,['language']);need(['en','es'].includes(p.language),'Choose English or Spanish');const staffId=self(c.a)!,old=c.s.clocklanguages.find(x=>x.staffId===staffId);return put(c,'clocklanguages',{staffId,language:p.language},old)}
+export function canSetStaffLanguage(s:State,a:Actor,person:Staff){
+ if(person.erased_at)return false
+ if(a.role==='owner')return true
+ if(a.role!=='manager'||!person.site)return false
+ return restricted(s,a)?allowed(s,a,'people.manage',person.site,person.id):s.staff.find(x=>x.id===a.staffId)?.site===person.site
+}
+export function clockLanguage(c:Context,name:string,p:Record<string,any>){
+ if(name!=='clocklanguage.save'&&name!=='clocklanguage.assign')return
+ keys(p,name==='clocklanguage.assign'?['staffId','language']:['language'])
+ need(['en','es'].includes(p.language),'Choose English or Spanish')
+ let staffId
+ if(name==='clocklanguage.assign'){
+  const targetId=text(p.staffId,'staffId'),person=c.s.staff.find(x=>x.id===targetId)
+  need(person&&canSetStaffLanguage(c.s,c.a,person),'You cannot set the language for this person',403)
+  staffId=person.id
+ }else staffId=self(c.a)
+ const old=c.s.clocklanguages.find(x=>x.staffId===staffId)
+ return put(c,'clocklanguages',{staffId,language:p.language},old)
+}
 /** This runs before saved-command lookup, so a revoked device cannot replay even an old result. */
 export async function kioskCheck(c:Context,name:string,p:Record<string,any>){
  const k=c.kiosk;if(!k)return

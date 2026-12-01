@@ -12,6 +12,10 @@ export async function languageJourney(){
  try{
   await h.cmd('settings.save',{timezone:'UTC'})
   const spanish=await h.person('Synthetices'),english=await h.person('Syntheticen')
+  const manager=await h.person('Syntheticmanager','manager'),otherManager=await h.person('Syntheticother','manager')
+  for(const [person,home] of [[manager,site],[otherManager,'Other synthetic cafe']]){
+   await h.cmd('staff.save',{...pin(person),name:person.name,email:person.email,payrollId:person.payrollId,role:'manager',active:true,site:home})
+  }
   for(const p of [spanish,english]){
    await h.cmd('staff.save',{...pin(p),name:p.name,email:p.email,payrollId:p.payrollId,role:'staff',active:true,site,position:'Counter',hourlyRate:'20.00'})
    await h.cmd('availability.save',{start:week+'T00:00:00Z',end:'2026-11-09T00:00:00Z'},p.cookie)
@@ -38,11 +42,38 @@ export async function languageJourney(){
   const open=async path=>{await page.goto(h.origin+path);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)}
   const shot=async name=>{if(process.env.LANGUAGE_SCREENS){await mkdir(process.env.LANGUAGE_SCREENS,{recursive:true});for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.screenshot({path:join(process.env.LANGUAGE_SCREENS,`${name}-${width}.png`),fullPage:true})}await page.setViewportSize({width:1440,height:1000});await writeFile(join(process.env.LANGUAGE_SCREENS,name+'.txt'),await page.locator('body').innerText())}}
   const submit=async(button,command)=>{await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/app/action'&&new URL(r.url()).searchParams.get('name')===command),button.click()]);await page.waitForFunction(()=>Boolean(document.querySelector('.notice[role]')))}
-  await identity(spanish.cookie);await open('/app/schedule?week='+week);await page.getByLabel('Account',{exact:true}).click();await page.getByRole('link',{name:'Settings',exact:true}).click()
-  await page.getByLabel('My language').selectOption('es');await submit(page.getByRole('button',{name:'Save language',exact:true}),'clocklanguage.save')
-  assert.equal(await page.locator('html').getAttribute('lang'),'es-US');assert.equal((await h.state(spanish.cookie)).clocklanguages[0].language,'es')
+  const openStaffLanguage=async person=>{
+   await page.getByRole('link',{name:'Language for '+person.name,exact:true}).click()
+   return page.locator('form[action*="name=clocklanguage.assign"]').filter({visible:true})
+  }
+  const setStaffLanguage=async(person,language,previous)=>{
+   const form=await openStaffLanguage(person)
+   assert.equal(await form.getByLabel('Staff language').inputValue(),previous)
+   await form.getByLabel('Staff language').selectOption(language)
+   await submit(form.getByRole('button',{name:'Save language'}),'clocklanguage.assign')
+   assert.equal(await page.getByRole('status').innerText(),'Saved.')
+  }
+  // Enroll PINs in English before any People change.
+  await h.cmd('kiosk.pin',{pin:'123456',language:'en',consent:true},spanish.cookie)
+  await h.cmd('kiosk.pin',{pin:'234567',language:'en',consent:true},english.cookie)
+  await identity(h.owner);await open('/app/people?site=all');await setStaffLanguage(english,'es','en')
+  await identity(english.cookie);await open('/app/schedule?week='+week);assert.equal(await page.locator('html').getAttribute('lang'),'es-US')
+  await page.getByLabel('Cuenta',{exact:true}).click();await page.getByRole('link',{name:'Configuración',exact:true}).click()
+  await page.getByLabel('Mi idioma').selectOption('en');await submit(page.getByRole('button',{name:'Guardar idioma',exact:true}),'clocklanguage.save')
+  assert.equal(await page.locator('html').getAttribute('lang'),'en-US')
+  await open('/app/schedule?week='+week);assert.equal(await page.locator('html').getAttribute('lang'),'en-US')
+
+  await identity(otherManager.cookie);await open('/app/people?site=all')
+  assert.equal(await page.getByRole('link',{name:'Language for '+spanish.name,exact:true}).count(),0)
+  const beforeRefusal=await h.state(spanish.cookie)
+  await h.cmd('clocklanguage.assign',{staffId:spanish.id,language:'es'},otherManager.cookie,403)
+  await h.cmd('clocklanguage.assign',{staffId:spanish.id,language:'es'},english.cookie,403)
+  assert.deepEqual((await h.state(spanish.cookie)).clocklanguages,beforeRefusal.clocklanguages)
+  await identity(manager.cookie);await open('/app/people?site=all');await setStaffLanguage(spanish,'es','en')
+  assert.equal((await h.state(spanish.cookie)).clocklanguages[0].language,'es')
+  await identity(spanish.cookie);await open('/app/settings/language')
+  assert.equal(await page.getByLabel('Mi idioma').inputValue(),'es')
   await shot('spanish-settings')
-  await h.cmd('clocklanguage.save',{language:'en'},english.cookie)
   assert.match((await h.send('/app/access',undefined,spanish.cookie)).text,/value="es" selected>Español/,'changing a PIN starts with the same personal language preference')
   const beforePrefs=await Promise.all([h.state(spanish.cookie),h.state(english.cookie)]).then(states=>states.map(s=>s.clocklanguages))
   await h.cmd('clocklanguage.save',{language:'es',staffId:english.id},spanish.cookie,400)
@@ -102,7 +133,6 @@ export async function languageJourney(){
   assert.equal((await h.state(spanish.cookie)).timesheets.find(t=>t.id===own.id).answers.find(a=>a.questionId===q.id).version,1)
 
   // Shared kiosk proof continues in the same native implementation, without provider or hardware claims.
-  for(const [p,language,pinValue]of [[spanish,'es','123456'],[english,'en','234567']])await h.cmd('kiosk.pin',{pin:pinValue,language,consent:true},p.cookie)
   const enrolled=await h.send('/api/lanyard/command',{name:'kiosk.enroll',input:{site,label:'Synthetic kiosk',photo:true,consent:true}},h.owner)
   assert.equal(enrolled.status,200,enrolled.text);await identity(enrolled.cookie);await open('/app/kiosk')
   const signin=async(p,pinValue)=>{await page.locator('#kiosk-signin [name=email]').fill(p.email);await page.locator('#kiosk-signin [name=pin]').fill(pinValue);await page.getByRole('button',{name:'Verify employee',exact:true}).click();await page.locator('#kiosk-person').waitFor({state:'visible'})}
