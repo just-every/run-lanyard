@@ -482,7 +482,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "8a6c1938ed4f375ef23ecf21550b63e25f54220043c9ca1af92f9f3f67137b0a",
+      "sha256": "7aa54faf4f071b6cec792da964b8e9d58c7849583ca6c1fbb98439c9b2a2e042",
       "executable": false
     },
     "examples/fernleaf-field-services/setup-answers.json": {
@@ -5138,7 +5138,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "d85223bf7930f2c45b4cf3289a5320028b286da604bdab727d3f41a4ce31ef79",
+      "sha256": "f4ca9a7d2eb223e1e9b8b8deea2ab2b85f89949b7925e65d139a25d82219f76c",
       "executable": false
     },
     "tests/tipcredit-journey.mjs": {

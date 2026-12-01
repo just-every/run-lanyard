@@ -26,8 +26,9 @@ Use the checkout's saved owner email if you already installed it. On a Linux
 container without a reaping init, use the [subreaper commands](../../RUN-LOCALLY.md#recover-pinned-downloads)
 for setup and dev. Open the
 private `RER_OPEN` link and finish setup. Check the forest-green primary buttons
-on the Lobby and app, and the Fernleaf name on the sign-in screen and app
-header. The staff directory reads **Home crew** and the place picker reads
+on the Lobby and app, and the Fernleaf name in the app header. Visit `/signin`
+in the same browser after opening the private link to see the local sign-in
+screen. The staff directory reads **Home crew** and the place picker reads
 **All crews** when several crews are present.
 
 ## Record a customer access issue

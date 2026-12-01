@@ -55,6 +55,9 @@ test('PUBLIC-001: the run site leads to installation and readable owner guides a
       if(width===390)await page.getByText('Browse the guide',{exact:true}).click()
       await page.getByRole('navigation',{name:'Documentation',exact:true}).filter({visible:true}).getByRole('link',{name:'Agent API',exact:true}).click()
       assert.equal(new URL(page.url()).pathname,'/docs/agents','the guide navigation exposes the contracted agent route')
+      // Measure the navigated document after its styles and fonts settle.
+      await page.waitForLoadState('networkidle')
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
       if(width===1440){
         const documentedVersions=await page.locator('#protocol-negotiation').evaluate(h=>{
           let list=h.nextElementSibling
