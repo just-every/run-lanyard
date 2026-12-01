@@ -413,11 +413,14 @@ test('TIME-008: a manager filters a 60-person week to clean timesheets and appro
   }
   const sheets = []; for (const [i, p] of team.entries()) sheets.push(await clocked(p, 12 + (i % 7)))
   const own = await clocked(priya, 13), foreign = await clocked(lee, 13), cover = await clocked(morgan, 14)
-  // A manager's cafe still applies when the command omits the site or asks for another cafe.
+  const foreignEntered = await h.cmd('time.prepare', { staffId: lee.id, start: '2026-10-12T14:00:00Z', end: '2026-10-12T22:00:00Z', breakMinutes: 30, reason: 'Missed clock-in' })
+  const foreignTimes = [foreign, foreignEntered]
+  const foreignItems = foreignTimes.map(({ id, revision }) => ({ id, revision }))
+  // Neither a foreign filter nor an omitted one can approve or identify the employees on foreign time.
   for (const filter of [{ site: 'North Park' }, {}]) {
-    const result = await h.cmd('time.approveMany', { ...filter, items: [{ id: foreign.id, revision: foreign.revision }] }, priya.cookie)
+    const result = await h.cmd('time.approveMany', { ...filter, items: foreignItems }, priya.cookie)
     assert.deepEqual(result.approved, [])
-    assert.equal(result.skipped[0].reason, 'Outside your cafe')
+    assert.deepEqual(result.skipped, foreignItems.map(({ id }) => ({ id, reason: 'Outside your cafe' })))
   }
   // Priya filters Ocean Beach to clean time: 26 of the 58 waiting at her cafe (not her own or the hand-entered time).
   const page = await h.send('/app/time?week=2026-10-12&cafe=Ocean%20Beach&state=clean', undefined, priya.cookie)
@@ -436,7 +439,7 @@ test('TIME-008: a manager filters a 60-person week to clean timesheets and appro
   const approved = [...sheets.filter((_, i) => i !== 5), cover].map(t => t.id)
   for (const id of approved) { const t = byId.get(id); assert.deepEqual([t.status, t.revision, t.approvedBy], ['approved', 2, me]) }
   assert.equal(byId.get(sheets[5].id).approvedBy, (await h.state(morgan.cookie)).actor.id)
-  for (const t of [own, foreign, ...entered]) assert.deepEqual([byId.get(t.id).status, byId.get(t.id).revision], ['submitted', 1])
+  for (const t of [own, ...foreignTimes, ...entered]) assert.deepEqual([byId.get(t.id).status, byId.get(t.id).revision], ['submitted', 1])
   // Audit: one time.approve decision by Priya per approved revision, at the approval time, and nothing for the skipped ones.
   const decisions = s.events.filter(e => e.action === 'time.approve' && e.actorId === me)
   assert.deepEqual(decisions.map(e => e.entityId).sort(), [...approved].sort())

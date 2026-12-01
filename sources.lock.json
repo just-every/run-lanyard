@@ -1458,7 +1458,7 @@
       "executable": false
     },
     "src/lanyard/domain/approvals.ts": {
-      "sha256": "06ee52a4f8e0ff60aee7c9681b456f048135816ae3db74071d99af0a3ffeac61",
+      "sha256": "dd832e297111f721abb082203f5061791a16dfefbe3f9b114bd714cb399c709e",
       "executable": false
     },
     "src/lanyard/domain/attendance.ts": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "c2237df606136bfdac6558267c0bbeb121df3a29b1337f064b56f63bac383892",
+      "sha256": "1fdebde0fa0a9b290ae43cf3af315710fb9cb5d85287a7ea5e9785a4c4ed9d65",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
