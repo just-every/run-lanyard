@@ -39,7 +39,7 @@ export const percent=(part:number,whole:number)=>whole>0?(part/whole*100).toFixe
 /** The short zone name, such as "PT". */
 export const zoneName=(tz:string)=>parts(tz,Date.now(),{timeZoneName:'shortGeneric'}).timeZoneName??tz
 /** US venue zones as People offers them: [IANA zone, region, city]. */
-export const ZONES:[string,string,string][]=[['America/Los_Angeles','Pacific','Los Angeles'],['America/Denver','Mountain','Denver'],['America/Phoenix','Arizona','Phoenix'],['America/Chicago','Central','Chicago'],['America/New_York','Eastern','New York'],['America/Anchorage','Alaska','Anchorage'],['Pacific/Honolulu','Hawaii','Honolulu']]
+export const ZONES:[string,string,string][]=[['America/Los_Angeles','Pacific','Los Angeles'],['America/Denver','Mountain','Denver'],['America/Phoenix','Arizona','Phoenix'],['America/Chicago','Central','Chicago'],['America/New_York','Eastern','New York'],['America/Toronto','Eastern','Toronto'],['America/Anchorage','Alaska','Anchorage'],['Pacific/Honolulu','Hawaii','Honolulu']]
 const longZone=(tz:string)=>parts(tz,Date.now(),{timeZoneName:'longGeneric'}).timeZoneName??tz
 /** A venue zone as People labels it, "Pacific (Los Angeles)". */
 export function zoneLabel(tz:string) { const z=ZONES.find(([id])=>id===tz);return z?`${z[1]} (${z[2]})`:longZone(tz) }

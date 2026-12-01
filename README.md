@@ -57,7 +57,9 @@ The [Lanyard guide](docs/README.md) is built into the public site's `/docs` page
 Follow the [adoption guide](docs/ADAPT.md) to set installed branding, add a
 searchable logbook category and configure clock-in rules. The
 [Fernleaf Field Services example](examples/fernleaf-field-services/README.md)
-shows those steps for three landscaping crews.
+shows those steps for three landscaping crews. The
+[Juniper Legal example](examples/juniper-legal/README.md) uses an office handover
+logbook and an owner-set clock rule. See its [adaptation guide](docs/ADAPTING.md).
 
 ## First week
 

@@ -163,7 +163,17 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const {historyPreview}=await h.cmd('import.history.preview',historicalSource)
     const historicalInput={...historicalSource,fingerprint:historyPreview.fingerprint,reconciled:true}
     const historical=await h.cmd('import.history.apply',historicalInput)
-    const logged=await h.cmd('log.save',{site:'',date:'2026-10-12',category:'incident',text:'Dish pit floor',attachments:[{name:'floor.txt',type:'text/plain',data:Buffer.from('floor inspection').toString('base64')},{name:'report.txt',type:'text/plain',data:Buffer.from('incident report').toString('base64')}]})
+    const {customCategories}=JSON.parse(await readFile('src/lanyard/logbook.config.json','utf8'))
+    const logCategory=customCategories.find(category=>category.exportable)?.id??'incident'
+    const firstLog=await h.cmd('log.save',{site:'',date:'2026-10-12',category:logCategory,text:'Initial floor report',attachments:[{name:'initial.txt',type:'text/plain',data:btoa('historical file')}]})
+    const reader=await h.person('Logreader','manager')
+    const readLog=await h.cmd('log.read',{id:firstLog.id,revision:firstLog.revision},reader.cookie)
+    const logged=await h.cmd('log.save',{id:readLog.id,revision:readLog.revision,date:firstLog.date,category:logCategory,text:'Dish pit floor',attachments:[{name:'floor.txt',type:'text/plain',data:Buffer.from('floor inspection').toString('base64')},{name:'report.txt',type:'text/plain',data:Buffer.from('incident report').toString('base64')}]})
+    const logExportPath=`/api/lanyard/logbook/${logged.id}/export`
+    const logExport=await h.send(logExportPath,undefined,h.owner)
+    assert.equal(logExport.status,200)
+    assert.ok(logExport.text.includes(`Attachment: initial.txt (15 bytes, SHA-256 ${firstLog.attachments[0].sha256})`))
+    await h.cmd('clockrule.save',{site:'Toronto Office',position:'',early:'any',unscheduled:'pending'})
     // PAY-009: schedules and generated period dates survive the public CLI door.
     const calendarPerson=await h.person('Calendar')
     const paygroup=await h.cmd('paygroup.save',{name:'Archive monthly',cadence:'monthly',from:'2026-10-01',payDays:5,workweekStart:0,staffIds:[calendarPerson.id]})
@@ -346,6 +356,11 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
       assert.equal((await h.send('/api/lanyard/audit-packets/'+packet.id+'.csv',undefined,owner)).text,packet.csv)
     }
     assert.deepEqual(back.logbook,original.logbook)
+    assert.deepEqual(back.clockrules,original.clockrules)
+    const restoredLog=await h.send(logExportPath,undefined,owner)
+    assert.equal(restoredLog.status,200)
+    assert.equal(restoredLog.text.split('\r\nExported ')[0],logExport.text.split('\r\nExported ')[0])
+    assert.equal((await h.send(`/api/lanyard/logbook/${logged.id}/files/${firstLog.attachments[0].id}`,undefined,owner)).text,'historical file')
     assert.deepEqual(back.shiftwork,original.shiftwork);assert.deepEqual(back.taskanswers,original.taskanswers)
     assert.equal((await h.send(`/api/lanyard/handover/${answer.id}/files/${answer.attachment.id}`,undefined,owner)).text,'Retained blocker file')
     for(const [i,file] of logged.attachments.entries())assert.equal((await h.send(`/api/lanyard/logbook/${logged.id}/files/${file.id}`,undefined,owner)).text,['floor inspection','incident report'][i])

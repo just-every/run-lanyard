@@ -29,7 +29,8 @@ cannot download their pins or the container cannot reap exited processes.
 ## Work on Lanyard
 
 Read README.md and ACCEPTANCE.md. For a business adaptation, use
-[docs/ADAPT.md](docs/ADAPT.md). This is package mode: use the exact pinned
+[docs/ADAPT.md](docs/ADAPT.md) for Fernleaf or [docs/ADAPTING.md](docs/ADAPTING.md)
+for Juniper. This is package mode: use the exact pinned
 @runeditrun/rer and its exports. Do not add vendored CLI copies.
 
 For a real owner installation: `rer install`, `rer setup --owner-email EMAIL`,
@@ -57,7 +58,8 @@ on the exact tree before every public push; no exclusions or force pushes.
 From a clean checkout with the pinned package installed, run
 `node node_modules/@runeditrun/rer/scripts/publish-check.mjs --repo . --ref HEAD --public-base 'https://github.com/just-every/run-lanyard.git#main'`.
 The scanner needs its pinned Gitleaks and uses the GitHub CLI for repository
-visibility checks.
+visibility checks. Treat `INCOMPLETE` as a partial result and report the
+missing check.
 
 ## Contract documents
 

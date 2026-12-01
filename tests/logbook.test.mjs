@@ -89,6 +89,15 @@ test('LOG-001: a cafe manager writes a closing entry and an incident with five 1
   assert.deepEqual((await h.send('/api/lanyard/logbook?site=Mission',undefined,h.owner)).value,[])
   const sales = found.length && (await h.state(priya.cookie)).logbook.find(r => r.category === 'sales')
   assert.equal((await h.send(`/api/lanyard/logbook/${sales.id}/export`, undefined, priya.cookie)).status, 409)
+  await h.cmd('log.save', {...input,date:'2026-13-10'},priya.cookie,400)
+  await h.finishSetup()
+  const allSites = (await h.send('/app/time?logsite=',undefined,h.owner)).text
+  const otherSite = await h.cmd('log.save',{...input,site:'Mission',text:'Mission inventory',mentions:[],shiftId:'',staffId:''})
+  assert.ok(otherSite.id)
+  const siteFiltered = (await h.send('/app/time?logsite=%3AMission',undefined,h.owner)).text
+  assert.match(allSites,/Next day incident/)
+  assert.match(siteFiltered,/Mission inventory/)
+  assert.doesNotMatch(siteFiltered,/Next day incident/)
 }))
 
 
@@ -123,7 +132,7 @@ test('Fernleaf adoption: installed branding, crew logbook search and export, and
   const app = await h.send('/app/time', undefined, lead.cookie)
   assert.match(app.text, /<title>Time · Fernleaf Field Services<\/title>/)
   assert.match(app.text, /--rer-brand-accent:#254D3A/i)
-  assert.match(app.text, /<label>Crew<select name="site"><option value="North Portland Grounds">North Portland Grounds<\/option><\/select>/)
+  assert.match(app.text, /<label>Crew<select name="site"><option value="North Portland Grounds"(?: selected)?>North Portland Grounds<\/option><\/select>/)
   assert.match(app.text, /<option value="site-access"[^>]*>Site access<\/option>/)
 
   const date = '2026-10-13'

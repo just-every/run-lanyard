@@ -8,7 +8,8 @@ import {entryFiles,normalizeLog} from './logformat'
 import {prepareLogFiles} from './logfiles'
 import {siteOf} from './team'
 import branding from '../../branding.json'
-import {logCategory,workplace} from '../customization'
+import {logCategory,logbookWorkplace} from '../customization'
+import {logbookCustomCategories,title} from '../logbook-config'
 
 const DATE=/^\d{4}-\d{2}-\d{2}$/
 const homeOf=(s:State,staffId?:string)=>s.staff.find(p=>p.id===staffId)?.site??''
@@ -73,16 +74,19 @@ export function logEntryText(s:State,a:Actor,id:string) {
  const r=logFor(s,a).find(x=>x.id===id);if(!r)fail('Not found',404)
  const category=logCategory(r.category);need(category?.exportable,'This logbook category cannot be exported',409)
  const incident=category.id==='incident'
- const lines=[`${branding.name} logbook ${incident?'incident':'entry'}`,`${workplace.singular}: ${r.site||workplace.unassigned}`,
-  ...(!incident?[`Category: ${category.label}`]:[]),`Date: ${r.date}`,`Written by: ${r.byName} at ${r.at}`,`Entry: ${r.text}`,
+ const namedLogbook=logbookCustomCategories.includes(category)
+ const heading=incident?`${branding.name} logbook incident`:namedLogbook?`${branding.name} · ${title}`:`${branding.name} logbook entry`
+ const location=`${logbookWorkplace.singular}: ${r.site||logbookWorkplace.unassigned}`
+ const categoryLine=`Category: ${category.label}`
+ const lines=[heading,...(incident?[location]:namedLogbook?[categoryLine,location]:[location,categoryLine]),`Date: ${r.date}`,`Written by: ${r.byName} at ${r.at}`,`Entry: ${r.text}`,
   ...logDetails(s,r),
-  ...r.reads.map((x:any)=>`Read by ${name(s,x.staffId)} at ${x.at} (revision ${x.revision})`),
+  ...r.reads.map((x:any)=>`Read by ${x.staffId?name(s,x.staffId):'Owner'} at ${x.at} (revision ${x.revision})`),
   ...r.versions.flatMap((v:any)=>[
    `Earlier version ${v.contentRevision??v.revision} by ${v.byName} at ${v.at}: ${v.text}`,
    `Category: ${logCategory(v.category)?.label??v.category}`,`Date: ${v.date}`,...logDetails(s,v),
   ]),
   `Exported ${new Date().toISOString()} for ${incident?'insurance or HR follow-up':'follow-up'}; this file was not sent anywhere.`]
- return {name:`lanyard-${incident?'incident':`logbook-${category.id}`}-${r.date}-${r.id.slice(0,8)}.txt`,body:lines.join('\r\n')+'\r\n'}
+ return {name:`lanyard-${incident?'incident':namedLogbook?category.id:`logbook-${category.id}`}-${r.date}-${r.id.slice(0,8)}.txt`,body:lines.join('\r\n')+'\r\n'}
 }
 /** A logbook attachment, for a reader of its entry. */
 export async function logFile(db:D1Database,s:State,a:Actor,entryId:string,fileId:string,files?:R2Bucket) {

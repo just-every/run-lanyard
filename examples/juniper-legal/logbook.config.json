@@ -1,0 +1,12 @@
+{
+  "title": "Office handover log",
+  "siteLabel": "Office",
+  "entryHint": "Record office coverage and operational follow-up. Leave client names and case details in the practice management system.",
+  "customCategories": [
+    {
+      "id": "hearing-coverage",
+      "label": "Hearing coverage",
+      "exportable": true
+    }
+  ]
+}

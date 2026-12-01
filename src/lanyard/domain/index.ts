@@ -449,7 +449,7 @@ export async function scheduleHistory(db:D1Database,identity:Actor,kind:'shift'|
 export async function noteAttachment(db:D1Database,identity:Actor,noteId:string,fileId:string) {
  const a=await live(db,identity),s=await load(db);return noteFile(db,s,fresh(a,s),noteId,fileId)
 }
-/** LOG-001 reads: a logbook search, an incident's text export and an entry's attachment, for the owner and that cafe's managers. */
+/** LOG-001 reads: scoped logbook search, text exports and entry attachments. */
 export async function logbookRead(db:D1Database,identity:Actor,kind:'search'|'export'|'file',id='',q:{site?:string;category?:string;month?:string;fileId?:string}={},files?:R2Bucket) {
  const a=await live(db,identity),s=await load(db),f=fresh(a,s)
  if(kind==='search')return searchLog(s,f,q)

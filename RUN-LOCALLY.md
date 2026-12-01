@@ -43,36 +43,6 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
-## Recover pinned downloads
-
-On a container that reaches the npm registry but cannot download pnpm or Node
-through rer's automatic fetch, install the exact tools declared in
-`package.json` from npm. From the checkout root, with the launcher installed:
-
-```sh
-npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
-export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
-npm exec --yes --package=node@22.20.0 -- rer dev
-```
-
-If only one download failed, use the corresponding recovery. Keep the tools on
-PATH for subsequent project commands in that shell. The npm execution wrapper
-applies the Node version to the launcher and its child processes together.
-
-On Linux, if setup reports `Your application is running locally failed (Error)`
-after it claimed the owner, check whether the container's PID 1 reaps exited
-children. With a non-reaping PID 1, run launch under a subreaper and keep it
-in the foreground:
-
-```sh
-tini -s -- npm exec --yes --package=node@22.20.0 -- rer dev --foreground
-```
-
-Use `docker-init` in place of `tini` if your container includes Docker's init
-binary. Leave this shell running and use `rer dev --stop` from another shell.
-This preserves the existing owner and data. In the same kind of container,
-run explicit `rer setup` and `rer verify` under the subreaper too.
-
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -85,8 +55,9 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-The installed launcher dispatches project work to the exact package pin in
-`package.json`. Backup and restore commands below preserve the original owner.
+`rer update` updates the user launcher. The checkout's own `package.json` pin
+controls project operations. Backup and restore commands below preserve the
+original owner.
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
@@ -105,10 +76,11 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
-After `RER_READY`, Lanyard prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
-Open that private link on this computer. It signs you in as owner and sends
-you to **Finish setup** until first-run confirmation is stored. Local
-development suppresses outbound mail.
+After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
+and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
+as the owner, at `/setup` until first-run is finished. Keep `RER_OPEN` private.
+Complete **Finish setup** to open the app. Once this decision is saved, `/setup`
+opens the app or settings. Lanyard suppresses local email.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -157,12 +129,15 @@ settings are preserved on a repeated setup.
 
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
 after the application health check. With dev identity it then prints
-`RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. The `RER_OPEN` URL carries a local credential. Opening it signs the browser
-in through a real dev session and removes the credential from the address bar.
-Treat that link as private. A dev-only badge switches between the owner,
-signed out and the seed's personas. Open it as a particular invited person
-with `rer dev --as EMAIL`. Development invitations update real account access
-and suppress mail delivery.
+`RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. The `RER_OPEN` URL carries this
+checkout's dev key in its fragment: opening it signs the browser in through a
+real dev session, and the key is removed from the address bar and kept only as a
+host-only cookie. Treat that line as a credential and open it only on this
+computer. A dev-only badge switches between the owner, signed out and the
+seed's personas (`admin@dev.localhost` and so on). `rer dev --as PERSONA` starts as
+another persona or `signed-out`. To open the app as an invited or active local
+user, use `rer dev --as EMAIL`. The legacy `--login` flag uses the same automatic
+sign-in in this edition.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
@@ -224,6 +199,12 @@ the archive. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
+If the product or site tests report a missing Chromium executable, run
+`pnpm exec playwright install chromium` from the checkout with the pinned
+Node and pnpm, then repeat the check. This installs the browser revision that
+the checkout's `@playwright/test` expects. RER's own readiness check can use a
+different browser revision.
+
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
 `rer verify`, `rer reset` and data transfer. Reset removes only the
 declared local inventory: local database/storage state, owner and sessions,
@@ -257,7 +238,8 @@ Local durable state is `.wrangler/state`; CLI bookkeeping is `.rer/local`,
 installer state is `.seed/installer`, and the default private settings file is
 `.dev.vars` with mode 0600. Setup writes this checkout's dev key to
 `.rer/local/dev-key.env` (mode 0600); a repeat setup keeps it and reset removes
-it, which also ends every browser's earlier dev cookie. Dev sign-in and persona controls require the local credential, so
+it, which also ends every browser's earlier dev cookie. Dev sign-in and personas
+answer only requests holding that key's cookie, so
 a tunnel or local proxy to the app cannot reach them; anything else returns 404.
 Any local user or process that can read the checkout can read the key and sign
 in as the owner. `rer deploy` refuses the key, and `rer build` refuses output
@@ -267,6 +249,51 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases, outbox or state layout.
+
+## Recover pinned downloads
+
+RER prints the exact version and a recovery command when it cannot fetch a
+tool. If you can reach your npm registry, install the checkout's pinned pnpm in
+a user-owned directory and prepend it to `PATH`. From the checkout root:
+
+```sh
+pnpm_version=$(node -p 'require("./package.json").packageManager.split("@").at(-1)')
+pnpm_dir="$HOME/.rer/pnpm/manual-$pnpm_version"
+npm install --prefix "$pnpm_dir" --no-save "pnpm@$pnpm_version"
+export PATH="$pnpm_dir/node_modules/.bin:$HOME/.local/bin:$PATH"
+rer dev
+```
+
+If the official Node release download also fails, run RER with the exact Node
+version from `package.json` on `PATH` via npm:
+
+```sh
+node_version=$(node -p 'require("./package.json").engines.node')
+npm exec --yes --package="node@$node_version" -- rer dev
+```
+
+Use the same `npm exec` prefix for later RER or pnpm commands in a shell that
+still has a different system Node. These commands reuse the checkout's saved
+setup and keep the lockfile in effect.
+
+## Launch inside a Linux container without an init process
+
+If setup reaches “Your application is running locally” and then exits with
+`command_failed`, check the container's PID 1 and its unreaped child processes.
+Some job containers use `tail` as PID 1. RER can finish migrating and creating
+the owner there, then time out while waiting for the stopped helpers to be
+reaped. Use the container runtime's init option, or use Tini from your Linux
+distribution as a subreaper in the existing container:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+If using the npm Node recovery above, put `tini -s --` before `npm exec` and add
+`--foreground` after `rer dev`. The next launch resumes the saved local setup.
+Use `docker-init` in place of `tini` if your container includes it. Stop from
+a second shell with `rer dev --stop` before running verification. In a container
+that requires a subreaper, also run explicit setup and verification under it.
 
 ## The front door (opt-in)
 

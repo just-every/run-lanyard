@@ -14,8 +14,9 @@ export async function harness(options = {}) {
   const worker = options.customization ? await buildWorker([{
     name: 'installed-business-files',
     setup(builder) {
-      builder.onLoad({filter: /[\/]src[\/](?:branding|lanyard[\/]customization)\.json$/}, ({path}) => {
-        const config = path.endsWith('branding.json') ? options.customization.branding : options.customization.lanyard
+      builder.onLoad({filter: /[\/]src[\/](?:branding|lanyard[\/](?:customization|logbook\.config))\.json$/}, ({path}) => {
+        const { branding, lanyard, logbook } = options.customization
+        const config = path.endsWith('branding.json') ? branding : path.endsWith('logbook.config.json') ? logbook : lanyard
         if (config !== undefined) return {contents: JSON.stringify(config), loader: 'json'}
       })
     },

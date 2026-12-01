@@ -1,4 +1,5 @@
 import {h,disclosure,card} from './shared'
+import {logCategories} from '../customization'
 const preparation = [
  ['roster.prepare','week: Monday YYYY-MM-DD; shifts: array of {staffId, start, end, breakMinutes, label?, site?}'],
  ['time.prepare','staffId, start, end, breakMinutes, reason; corrects?: approved timesheet ID'],
@@ -65,7 +66,7 @@ const human = [
  ['autorule.revoke','Owner','id, revision: final'],
  ['daypart.save','Owner or cafe manager','site, name, start, end (HH:MM), targetPercent; revision when editing; removed: true to remove'],
  ['contact.save','Linked staff or manager','contacts: up to 3 of { name, relationship, phone (US, with area code) } (your own; replaces the list); revision when editing'],
- ['log.save','Owner or cafe manager','site, date, category (sales, incident, maintenance, staffing or menu), text, mentions?: that cafe\'s managers, shiftId?, staffId?, timesheetId? (an attendance exception), attachments?: up to 5 files, 10 MB each (multipart attachments or JSON {name,type,data: base64}); id + revision to correct (keeps the earlier version)'],
+ ['log.save','Owner or cafe manager',`site, date, category (${logCategories.map(category=>category.id).join(', ')}), text, mentions?: that site's managers, shiftId?, staffId?, timesheetId? (an attendance exception), attachments?: up to 5 files, 10 MB each (multipart attachments or JSON {name,type,data: base64}); id + revision to correct (keeps the earlier version)`],
  ['log.read','Owner or cafe manager','id, revision: acknowledges a logbook entry you did not write (read receipt)'],
  ['period.save','Owner','start, end (YYYY-MM-DD, inclusive venue dates, up to 31 days, no overlap): defines a pay period'],
  ['period.signoff','Linked staff or manager','id, revision, optional role and sources: employee signs only own hours; manager reviews the whole period; explicit role requires the reviewed source revisions'],
@@ -76,6 +77,7 @@ const human = [
  ['openshift.request','Linked staff','id, revision: an open shift offered to you'],
  ['openshift.approve','Manager','id, revision: a pickup request; assigns the shift and closes other requests'],
  ['clocknet.save','Owner','site, mode (off, refuse or flag), ranges: approved IPv4/IPv6 CIDR ranges; revision when editing'],
+ ['clockrule.save','Owner','site, position (blank for the entire site), early (any, refuse or flag), earlyMinutes for refuse or flag, unscheduled (allow, pending or refuse); revision when editing'],
  ['clockbrowser.enroll / clockbrowser.revoke','Owner','site and label to enrol this browser (sets its clock cookie); id to revoke'],
  ['swap.propose','Linked staff','shiftId, revision, to (coworker staffId) and/or theirShiftId (exchange), note?'],
  ['swap.respond','Linked staff','id, revision, decision (accepted or declined), note?: a swap offered to you'],
