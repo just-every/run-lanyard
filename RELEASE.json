@@ -1,10 +1,8 @@
 {
-  "version": "0.1.8",
-  "publicReleaseNotes": "Fixes two faults in 0.1.7's country and currency. Changing a company's country no longer reverses overtime already paid: a change starts the day it is saved, and workweeks that ended earlier keep the pay rules they were exported under. Setup's country and currency now seed a new installation only, setup offers ISO codes only, and an answer that is no country or currency (USA, Australia, JPY) no longer takes Lanyard down: the owner reads it on the People card. US owners: since 0.1.7 a pay export with money columns ends with a currency column (USD).",
-  "migrations": [
-    "0039_lanyard_region_history.sql"
-  ],
+  "version": "0.1.9",
+  "publicReleaseNotes": "The reserved rer operator member opens Schedule, People, Time, Payroll and Settings with read-only staff access. The account cannot change product records, receive mail, download payroll or approve work.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.8 with the pinned RER CLI and rebuild with your existing setup. Migration 0039_lanyard_region_history.sql adds one column to the company settings (the earlier regions and the day each stopped). BUSINESS_COUNTRY and BUSINESS_CURRENCY are now choices: a two-letter ISO 3166 country code and a three-letter ISO 4217 currency code with two decimal places; correct an answer such as USA or Australia to US or AU. On an installation already in use the answers no longer change the country or currency: tell the owner to open People and save Country and currency there. Pay already exported keeps its rules; if a file exported under 0.1.7 carried a negative weekly overtime premium line after a country change, the next export restores it.",
-  "previousVersion": "0.1.7"
+  "agentUpdateInstructions": "Install v0.1.9 with the pinned RER CLI and rebuild with your existing setup. For operator access, use rer 0.2.179 or later and run rer signin --as operator. Confirm the member sign-in link to open the read-only workspace. No migration is required.",
+  "previousVersion": "0.1.8"
 }
