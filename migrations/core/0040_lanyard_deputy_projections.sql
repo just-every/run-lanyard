@@ -10,6 +10,10 @@ INSERT INTO l_deputy_supervisor_notes(time_id, comment)
 UPDATE l_records SET data=json_remove(data,'$.sourceSupervisorComment')
  WHERE kind='timesheets' AND json_type(data,'$.sourceSupervisorComment') IS NOT NULL;
 
+-- Earlier employee acknowledgements cached a copy of the timesheet in their replay receipt.
+UPDATE l_commands SET result=json_remove(result,'$.result.sourceSupervisorComment')
+ WHERE json_type(result,'$.result.sourceSupervisorComment') IS NOT NULL;
+
 -- Backfill assignments imported before the calendar projection was written.
 INSERT INTO l_calendar_events(staff_id,lineage,sequence,data,updated_at)
  SELECT json_extract(x.data,'$.staffId'),coalesce(json_extract(x.data,'$.lineage'),x.id),0,

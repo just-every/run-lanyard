@@ -486,7 +486,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d4c317a5a04ba51ac9f1d4923bb7701855d4b801adac8ccccb0ee8970511f25b",
+      "sha256": "1c3d022effa3d4850bdd169d12281da713c7406e0ce6f4df974e85b4143d70df",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -646,7 +646,7 @@
       "executable": false
     },
     "migrations/core/0040_lanyard_deputy_projections.sql": {
-      "sha256": "70488d7eb71bf89683c784915003300dbb0565149ba67f983257f8219c4301cb",
+      "sha256": "1af9591eec4cb13f9fa5cd7a98fe8696e5e3330089ac36fe9ae85f9c7e82f9a0",
       "executable": false
     },
     "ONBOARDING.md": {
