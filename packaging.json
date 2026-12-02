@@ -42,6 +42,8 @@
         "MAIL_ACCOUNT_ID",
         "IDENTITY_PROVIDER",
         "VENUE_TIMEZONE",
+        "BUSINESS_COUNTRY",
+        "BUSINESS_CURRENCY",
         "OWNER_EMAIL"
       ],
       "secretNames": [

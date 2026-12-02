@@ -1,6 +1,7 @@
 import {regionalConfiguration} from './policy-alternate-regional'
 import {type Context,type Row,keys,text,need,integer,put,exact,canonical} from './model'
 import {date} from './aca'
+import {needUsRules} from './region'
 import {workweek} from './payschedules'
 import {BREAK_VERSION,BREAK_VERSIONS,breakSources} from './policy-breaks'
 import {VERSION,POLICY_VERSIONS,sources} from './policy-catalog'
@@ -21,6 +22,7 @@ export async function policyCommand(c:Context,name:string,p:Record<string,any>){
  if(old){need(p.id===old.id,'Reload the existing policy',409);exact(old,p)}else need(!p.id,'Policy not found',404)
  const from=date(p.from,'effective date'),preset=text(p.preset,'preset',20)
  need(preset==='custom'||Object.hasOwn(sources,preset),'Choose a shipped preset or custom')
+ if(preset!=='custom')needUsRules(c.s,'Maintained overtime presets')
  if(old)need(from>=old.from,'A policy revision cannot precede its previous effective date',409)
  need(!c.s.periods.some(r=>['locked','closed'].includes(r.status)&&r.end>=from),'Policy changes cannot reach locked or closed payroll; choose a later effective date',409)
  const reviewReason=text(p.reviewReason,old?'reviewed recalculation reason':'review reason',500)

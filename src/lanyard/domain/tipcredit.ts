@@ -10,6 +10,7 @@ import {approvedTipPools,pooledDeclarations,tipPoolCurrent} from './tip-pools'
 // other jobs are reported as non-tipped duty time for the employer's own dual-jobs treatment.
 import {type Actor,type Context,type Row,type State,keys,text,need,exact,put} from './model'
 import {date,dayAfter,mayReadPerson} from './aca'
+import {needUsRules} from './region'
 import {cents} from './people'
 import {workweek} from './payschedules'
 import {tipPieces} from './tip-work'
@@ -30,6 +31,7 @@ export function tipCredit(c:Context,name:string,p:Record<string,any>) {
  if(name!=='tipcredit.save')return undefined
  need(c.a.role==='owner','Only the payroll administrator (the owner) can do this',403)
  keys(p,['id','revision','site','state','minimumWage','from','tippedJobs'])
+ needUsRules(c.s,'Tip credits')
  const site=text(p.site,'cafe',80),state=text(p.state,'state',2).toUpperCase()
  need(Object.hasOwn(STATES,state),'Choose a US state or DC')
  need(!NO_TIP_CREDIT.includes(state),`${STATES[state]} bars a tip credit: pay tipped employees there at least the full minimum wage in cash`,409)

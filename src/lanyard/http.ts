@@ -26,6 +26,7 @@ import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
 import { timezone as zone } from './domain/settings'
+import { applySetupRegion } from './domain/region'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin' }
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers })
@@ -169,6 +170,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
     if(path.startsWith('/api/lanyard/partner/'))return json(await partnerApi(request,env.DB))
     const feed=path.match(/^\/api\/lanyard\/calendar\/([^/]+)\.ics$/)
     if(feed&&request.method==='GET')return calendarFeed(request,env,feed[1])
+    await applySetupRegion(env.DB, env)
     const kiosk=await kioskResponse(request,env);if(kiosk)return kiosk
     who = await principal(request, env)
     auditOnly=auditRestricted(await load(env.DB),who)

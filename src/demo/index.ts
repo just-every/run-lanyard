@@ -30,7 +30,7 @@ export async function seedDemo(env: Bindings, { ownerEmail, now }: { ownerEmail:
  const week = at > wall(addDays(current, 5), '15:00') ? addDays(current, 7) : current, last = addDays(week, -7), earliest = addDays(week, -14), next = addDays(week, 7)
  const staff: Staff[] = [{ id: 'demo-staff-ana', name: 'Ana Reyes', email: ownerEmail, payroll_id: 'TH-1001', role: 'manager', active: 1, version: 1, erased_at: null, position: null, rate_cents: null, site: null },
   ...team.map((m, i) => ({ id: `demo-staff-${i + 1}`, name: m.name, email: email(m.name), payroll_id: `TH-${1002 + i}`, role: m.role, active: 1, version: 1, erased_at: null, position: m.position, rate_cents: m.rate, site: m.site }))]
- const s = { version: 1, timezone: TZ, staff, claims: [] } as unknown as State
+ const s = { version: 1, timezone: TZ, country: 'US', currency: 'USD', staff, claims: [] } as unknown as State
  const records: { kind: Kind; row: Row }[] = []
  const add = (kind: Kind, id: string, data: Record<string, unknown>, revision = 1): Row => { const row = { ...data, id, revision } as Row; records.push({ kind, row }); (s[kind] ??= []).push(row); return row }
  for (const k of kinds) s[k] = []
@@ -85,7 +85,7 @@ export async function seedDemo(env: Bindings, { ownerEmail, now }: { ownerEmail:
  // The earliest week's approved hours went to payroll and the provider acknowledged them.
  const sent = timesheets.filter(t => t.status === 'approved' && dateKey(t.start, TZ) < last)
  if (sent.length) {
-  const lines = sent.map(t => ({ timeId: t.id, revision: t.revision, staffId: t.staffId, payrollId: staff.find(p => p.id === t.staffId)!.payroll_id, start: t.start, end: t.end, minutes: t.minutes, corrects: null, rootId: t.rootId })), preview = csv(lines)
+  const lines = sent.map(t => ({ timeId: t.id, revision: t.revision, staffId: t.staffId, payrollId: staff.find(p => p.id === t.staffId)!.payroll_id, start: t.start, end: t.end, minutes: t.minutes, corrects: null, rootId: t.rootId })), preview = csv(lines, s.currency)
   add('batches', crypto.randomUUID(), { status: 'acknowledged', lines, csvPreview: preview, csv: preview, sha256: await sha(preview), preparedBy: owner.id, preparedAt: minus(at, 150), exportedBy: owner.id, exportedAt: minus(at, 120), reference: `Payroll run ${day(earliest)} – ${day(addDays(earliest, 6))}`, acknowledgedBy: owner.id, acknowledgedAt: minus(at, 60) }, 3)
  }
  const sql: D1PreparedStatement[] = [db.prepare('INSERT INTO oa_first_run(singleton,completed_by,completed_at) VALUES(1,?,?) ON CONFLICT DO NOTHING').bind(owner.id, now.getTime()), db.prepare('UPDATE l_meta SET timezone=?,version=version+1 WHERE id=1').bind(TZ)]

@@ -2246,6 +2246,25 @@ test('TIPS-002: a tipped server’s low-tip week raises a make-up pay input and 
 test('TIPS-002: the owner is refused a California tip credit, sets one up for a Texas cafe and reads each week’s make-up pay input and non-tipped duty time with the cafe manager at 1440 and 390',async()=>{const {tipCreditBrowser}=await import('./tipcredit-journey.mjs');await tipCreditBrowser()})
 
 test('PAY-009: independent pay groups recur on all four schedules; a whole Sunday workweek crossing the fifteenth carries traced once-only overtime to the second locked period, late signed corrections skip intervening open periods, and EARN-001 shows scheduled dates',()=>run(async h=>{const {payScheduleApi}=await import('./payschedules-journey.mjs');await payScheduleApi(h)},{now:'2026-10-19T12:00:00Z'}))
+// A company outside the US: setup fills BUSINESS_COUNTRY/BUSINESS_CURRENCY from the business profile.
+for(const [country,currency,sign,us] of [['AU','AUD','A$',false],['US','USD','$',true]])test(`PAY-001 and POLICY-001 for a ${country} company: ${currency} money on People, payroll and the pay export; ${us?'federal weekly overtime and US presets apply':'no US weekly overtime and US presets refused'}`,()=>run(async h=>{
+ const {payFixture,pin}=await import('./payschedules-journey.mjs')
+ await h.cmd('differential.save',{name:'All hours',from:'2025-01-01',days:[0,1,2,3,4,5,6],startMinute:0,endMinute:1440,mode:'added',value:150,order:0,code:'ALLHRS'})
+ const {alex,first,second,enter,signLock}=await payFixture(h);await h.finishSetup()
+ assert.deepEqual([(await h.state()).settings.country,(await h.state()).settings.currency],[country,currency])
+ assert.ok((await h.send('/app/people',undefined,h.owner)).text.includes(`data-label="Rate">${sign}20.00<`))
+ const roster=(await h.send('/app/schedule?week=2026-10-12',undefined,h.owner)).text
+ assert.match(roster,/<label>Location<input data-shift="site"/);assert.match(roster,/<label>Location<input data-bulk="site"/)
+ await h.cmd('policy.preview',{site:'',from:'2026-10-01',preset:'federal',reviewReason:'Federal overtime'},h.owner,us?200:409)
+ const p1=await signLock(first,alex);await h.cmd('payroll.export',pin(await h.cmd('payroll.prepare',{})))
+ await h.cmd('period.close',{...pin(p1),reference:'First run'})
+ await enter(alex,16,5);await signLock(second,alex)
+ const batch=await h.cmd('payroll.prepare',{})
+ assert.deepEqual(batch.lines.filter(l=>l.overtimeKey).map(l=>l.minutes),us?[300]:[],'45-hour workweek')
+ const [header,...rows]=batch.csvPreview.trim().split('\r\n')
+ assert.ok(header.endsWith(',currency'));assert.ok(rows.find(r=>r.includes(',ALLHRS,')).endsWith(','+currency))
+ assert.ok((await h.send('/app/payroll',undefined,h.owner)).text.includes(`ALLHRS · ${sign}7.50`))
+},{now:'2026-10-19T12:00:00Z',...(us?{}:{auth:{BUSINESS_COUNTRY:country,BUSINESS_CURRENCY:currency}})}))
 test('TIME-004 and PAY-009: distinct manager own-hours and review signoffs, owner locking and reopening, pay schedules and traced overtime at 1440 and 390',async()=>{const {payScheduleBrowser,periodSignoffBrowser}=await import('./payschedules-journey.mjs');await payScheduleBrowser();await periodSignoffBrowser()})
 
 

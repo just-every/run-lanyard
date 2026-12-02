@@ -3,6 +3,7 @@ import {sickEligibility,sickWorkCovered,sickWorkerCommand,sickBankRule} from './
 import {sickReasons} from './sick-purposes'
 import {sickPreset,sickCoverage} from './sick-presets'
 import {date,dayAfter} from './aca'
+import {needUsRules} from './region'
 import {localDate} from './settings'
 import {priced,rateAt} from './workforce'
 import {sickTransferCommand} from './sick-transfers'
@@ -73,6 +74,7 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
   const normalDayMinutes=integer(Number(p.normalDayMinutes??480),'longest normal workday minutes',1,1440)
   const preset=sickPreset(p.preset,normalDayMinutes)
   need(preset||p.preset==='employer','Choose a listed preset or employer-configured')
+  if(p.preset!=='employer')needUsRules(c.s,'State and city sick-leave presets')
   const cap=(v:any,label:string)=>v===''||v===null||v===undefined?null:integer(Number(v),label,0,60000)
   const custom=preset??{denominator:integer(Number(p.denominator),'worked minutes per leave minute',1,840),annualAccrual:cap(p.annualAccrual,'annual accrual cap'),bankCap:cap(p.bankCap,'bank cap'),carry:cap(p.carry,'carryover cap'),annualUse:cap(p.annualUse,'annual use cap'),wait:integer(Number(p.wait),'waiting days',0,365),increment:integer(Number(p.increment),'usage increment',1,480),reasons:['employer-approved'],source:'Employer configuration',version:'employer',paid:true,label:'Employer-configured, unmaintained'}
   const coverage=sickCoverage(p.preset,p,need,integer)

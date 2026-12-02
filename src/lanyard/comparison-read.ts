@@ -2,6 +2,7 @@
 // Construct a separate allowlisted projection; never redact by guessing secret names.
 import {type Actor,need} from './domain/model'
 import {load} from './domain/storage'
+import {currencyCode} from './money'
 import {compareFairness} from './domain/fairness-optimizer'
 
 import {comparisonGrant,recordComparisonRead} from './comparison-scope'
@@ -31,7 +32,7 @@ function projection(c:Awaited<ReturnType<typeof compareFairness>>,person:(id:str
  const nonzeroCost=(a:typeof c.low)=>new Set(a.cost.inputs.filter(x=>(x.basis.costCents??0)+(x.holiday.costCents??0)!==0).map(x=>x.staffId)).size
  const nonzeroPremium=(a:typeof c.low)=>new Set(a.scheduledOvertime.groups.filter(x=>x.premiumCents!==null&&x.premiumCents!==0).map(x=>x.staffId)).size
  const alt=(a:typeof c.low)=>({priority:a.priority,assignments:a.assignments.map(x=>({slotId:x.slotId,staffId:person(x.staffId)})),measures:fairness(a.measures,person),coverage:{shifts:a.coverage.shifts,minutes:a.coverage.minutes,slots:a.coverage.slots.map(x=>({id:x.id,start:x.start,end:x.end,site:x.site,job:x.job,breakMinutes:x.breakMinutes,minutes:x.minutes}))},
-  cost:{currency:'USD',total:money(a.cost.costCents,nonzeroCost(a)),label:a.cost.label},
+  cost:{currency:currencyCode(),total:money(a.cost.costCents,nonzeroCost(a)),label:a.cost.label},
   scheduledOvertime:{label:a.scheduledOvertime.label,definition:a.scheduledOvertime.definition,overtimeMinutes:a.scheduledOvertime.overtimeMinutes,
    premium:money(a.scheduledOvertime.premiumCents,nonzeroPremium(a),a.scheduledOvertime.groups.flatMap(x=>x.reasons)),
    groups:a.scheduledOvertime.groups.map(x=>({staffId:person(x.staffId),week:x.week,end:x.end,knownMinutes:x.knownMinutes,minutes:x.minutes,overtimeMinutes:x.overtimeMinutes,missingWeeks:x.missingWeeks,reasons:x.reasons}))}})

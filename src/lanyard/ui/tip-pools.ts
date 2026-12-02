@@ -1,8 +1,8 @@
 import {h,rows,owner,card,field,hidden,textarea,person,status,disclosure} from './shared'
-import {money,dateKey,addDays} from './format'
+import {money,dateKey,addDays,currencyCode} from './format'
 
 const link=(site:string,date:string,choice:Record<string,string>={})=>'/app/payroll?'+new URLSearchParams({tipSite:site,tipDate:date,...choice})+'#tip-pools'
-const inputRow=(v:any={})=>`<fieldset data-tip-input><legend>Manual cash or card input</legend><div class="fields">${field('reference','Source reference',v.reference??'','text','maxlength="200"')}${field('cents','Amount (USD cents)',v.cents??'','number','min="0" max="99999999" step="1"')}</div><button type="button" class="secondary" data-remove-tip-input>Remove input</button></fieldset>`
+const inputRow=(v:any={})=>`<fieldset data-tip-input><legend>Manual cash or card input</legend><div class="fields">${field('reference','Source reference',v.reference??'','text','maxlength="200"')}${field('cents',`Amount (${currencyCode()} cents)`,v.cents??'','number','min="0" max="99999999" step="1"')}</div><button type="button" class="secondary" data-remove-tip-input>Remove input</button></fieldset>`
 function review(s:any,p:any) {
  const job=(id:string)=>rows(s,'jobs').find(j=>j.id===id)?.name??id
  const table=(heads:string[],body:string)=>`<table class="list stack"><thead><tr>${heads.map(v=>`<th>${h(v)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`

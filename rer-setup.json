@@ -43,6 +43,24 @@
       "group": "application"
     },
     {
+      "name": "BUSINESS_COUNTRY",
+      "label": "Country",
+      "help": "Two-letter country code, such as US or AU. Lanyard's maintained pay rules (federal weekly overtime and the state presets) are United States law and apply only to US; elsewhere you set your own rules. You can change it in People.",
+      "kind": "text",
+      "required": true,
+      "default": "US",
+      "group": "application"
+    },
+    {
+      "name": "BUSINESS_CURRENCY",
+      "label": "Currency",
+      "help": "Three-letter currency code, such as USD or AUD. Pay, rates and pay exports show this currency. You can change it in People.",
+      "kind": "text",
+      "required": true,
+      "default": "USD",
+      "group": "application"
+    },
+    {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
       "help": "The first owner receives hosted sign-in links through the configured mail provider. Local development uses a private sign-in link and sends no email.",

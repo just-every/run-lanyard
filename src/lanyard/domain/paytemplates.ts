@@ -3,7 +3,7 @@ import {xlsx,base64} from './payxlsx'
 // PAY-002: retained, explicitly mapped files over approved payroll sources.
 import {type Context,type Row,keys,text,need,object,get,exact,put,canonical} from './model'
 import {localDate} from './settings'
-const fields=['periodId','week','rateCents','multiplier','employee','workflow','code','date','start','end','minutes','hours','amount','job','location','timeId','revision']
+const fields=['periodId','week','rateCents','multiplier','employee','workflow','code','date','start','end','minutes','hours','amount','currency','job','location','timeId','revision']
 const own=(map:any,key:string)=>Object.hasOwn(map,key)?map[key]:undefined
 const mapping=(v:unknown,label:string)=>Object.fromEntries(Object.entries(object(v)).map(([k,x])=>[k,text(x,label,120)]))
 export function templateCommand(c:Context,name:string,p:Record<string,any>){
@@ -88,7 +88,7 @@ function mappedTable(c:Context,lines:any[],t:Row){
   const amount=l.costCents??(known&&total?Math.round(l.minutes*rates.reduce((n:number,r:any)=>n+r.minutes*r.cents,0)/total/60):null)
   need(!columns.includes('amount')||amount!==null,'Missing retained earnings amount',409)
   const time=(v:string)=>t.timeFormat==='utc-minute'?v.slice(0,16).replace('T',' '):t.timeFormat==='utc-time'?v.slice(11,19):v
-  const r={periodId:l.periodId??'',week:l.week??'',rateCents:l.rateCents??'',multiplier:l.multiplier??'',employee:employee.id,workflow:employee.workflow,code,date:formatted,start:time(l.sourceStart??l.start),end:time(l.sourceEnd??l.end),minutes:l.minutes,amount,job:mappedJob,location:mappedLocation,timeId:l.timeId,revision:l.revision}
+  const r={periodId:l.periodId??'',week:l.week??'',rateCents:l.rateCents??'',multiplier:l.multiplier??'',employee:employee.id,workflow:employee.workflow,code,date:formatted,start:time(l.sourceStart??l.start),end:time(l.sourceEnd??l.end),minutes:l.minutes,amount,currency:c.s.currency,job:mappedJob,location:mappedLocation,timeId:l.timeId,revision:l.revision}
   const key=canonical([r.employee,r.workflow,sourceCode,...t.groupBy.map((k:string)=>k==='date'?date:r[k as keyof typeof r]),...columns.filter((k:string)=>!['minutes','hours','amount'].includes(k)).map((k:string)=>r[k as keyof typeof r])])
   const prior=groups.get(key);if(prior){prior.minutes+=r.minutes;prior.amount=prior.amount===null||r.amount===null?null:prior.amount+r.amount}else groups.set(key,r)
  }

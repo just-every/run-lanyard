@@ -2,6 +2,7 @@
 // Source: https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/
 import {type Context,keys,text,need,integer,get,exact,put} from './model'
 import {date,dayAfter} from './aca'
+import {needUsRules} from './region'
 export function federalHolidays(year:number) {
  const fixed=(month:number,day:number)=>`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`
  const nth=(month:number,weekday:number,n:number)=>{const first=fixed(month,1);return dayAfter(first,(weekday-new Date(first+'T12:00Z').getUTCDay()+7)%7+(n-1)*7)}
@@ -14,7 +15,7 @@ export function holidayCalendar(c:Context,name:string,p:Record<string,any>) {
  need(c.a.role==='owner','Only the payroll administrator (the owner) can do this',403)
  const site=text(p.site,'site',80,true)
  if(name==='holiday.seed') {
-  keys(p,['site','year']);const year=integer(Number(p.year),'year',1971,9998),created=[]
+  keys(p,['site','year']);needUsRules(c.s,'Observed federal holidays');const year=integer(Number(p.year),'year',1971,9998),created=[]
   for(const h of federalHolidays(year))if(!c.s.holidays.some(r=>r.site===site&&r.date===h.date))created.push(put(c,'holidays',{...h,site,enabled:true,source:'federal',by:c.a.id,at:c.now}))
   return {created}
  }

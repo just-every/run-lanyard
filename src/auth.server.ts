@@ -46,6 +46,10 @@ export interface Bindings {
  MAIL_ACCOUNT_ID?: string
  /** The venue's IANA time zone, asked at setup; a new installation starts on it. */
  VENUE_TIMEZONE?: string
+ /** The company's two-letter country, filled from the business profile at setup; US pay rules apply only to US. */
+ BUSINESS_COUNTRY?: string
+ /** The company's three-letter currency, filled from the business profile at setup. */
+ BUSINESS_CURRENCY?: string
 }
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env

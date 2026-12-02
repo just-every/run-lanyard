@@ -24,6 +24,14 @@ Setup asks for the venue time zone and offers US Pacific (Los Angeles). To chang
 
 Dates and time entry use the venue time zone on every device. It becomes fixed once the first schedule is published. If you change it before then, prepare existing drafts again.
 
+## Set the country and currency
+
+Setup asks for the company's country (`BUSINESS_COUNTRY`, two letters such as `US` or `AU`) and currency (`BUSINESS_CURRENCY`, three letters such as `USD` or `AUD`); Run Edit Run fills both from the business profile. Rates, pay, reports and pay exports show that currency (`A$20.00` for AUD), and a pay export with money columns carries a `currency` column.
+
+Lanyard's maintained pay rules are United States law: federal weekly overtime after 40 hours, the state overtime, premium and sick-leave presets, tip credits and the federal holiday calendar. They apply only when the country is `US`. A company elsewhere gets no weekly overtime premium of Lanyard's own and sets its thresholds with the **Custom** overtime policy and the employer-configured premium and leave options.
+
+To change either later, open **People**, edit **Country and currency** and select **Save country and currency**. Once saved there, the setup answers no longer change them.
+
 ## Add and invite people
 
 1. Open **People** and, in **Add a person**, enter a person's full name, unique email, position, hourly rate, home cafe and payroll ID.
