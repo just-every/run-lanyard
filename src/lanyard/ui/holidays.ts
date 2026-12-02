@@ -17,7 +17,7 @@ function ruleForm(r:any={}) {
 function calendar(s:any) {
  const list=[...rows(s,'holidays')].sort((a,b)=>a.date.localeCompare(b.date)||a.site.localeCompare(b.site))
  const items=list.map(r=>`<li><strong>${h(r.date)} · ${h(r.name)}</strong> · ${h(r.site)} · ${h(r.source==='federal'?'Federal observed':'Company')} · ${r.enabled?'Included':'Removed'}${owner(s)?disclosure('Edit holiday',holidayForm(r),false,'inline-menu'):''}</li>`).join('')
- const setup=owner(s)?disclosure('Seed observed US federal holidays',form('holiday.seed',back,`<div class="fields">${cafe()}${field('year','Calendar year','','number','required min="1971" max="9998" step="1"')}</div><p class="note">Seeding the same cafe and year again does not duplicate its federal dates.</p>`,'Seed federal calendar','','secondary'))+disclosure('Add a company holiday',holidayForm()):''
+ const setup=owner(s)&&s.settings?.country==='US'?disclosure('Seed observed US federal holidays',form('holiday.seed',back,`<div class="fields">${cafe()}${field('year','Calendar year','','number','required min="1971" max="9998" step="1"')}</div><p class="note">Seeding the same cafe and year again does not duplicate its federal dates.</p>`,'Seed federal calendar','','secondary'))+disclosure('Add a company holiday',holidayForm()):''
  return disclosure('Holiday calendar',(items?`<ul class="swap-list">${items}</ul>`:empty('No holidays in the calendar.','calendar'))+setup)
 }
 

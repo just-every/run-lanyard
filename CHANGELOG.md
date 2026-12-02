@@ -6,6 +6,8 @@ The staff app, shared clock and report emails use the company name entered durin
 
 The SCHEDULE-001 browser journey reopens a saved draft while its live preview is still loading, and names every request in flight when it times out.
 
+A company outside the United States. Setup asks for the company's country and currency (`BUSINESS_COUNTRY`, `BUSINESS_CURRENCY`, filled from the business profile; defaults `US`, `USD`), and the owner can change them in People. Money everywhere shows in that currency (`A$20.00`), and pay exports with money columns carry a `currency` column (mapped templates offer it as a field). Lanyard's maintained United States pay rules (federal weekly overtime, state overtime, premium and sick-leave presets, tip credits, federal holidays) apply only to a US company; elsewhere no weekly overtime premium is added and those presets are refused. The roster's shift location field is labelled Location, not Cafe. One migration: 0038_lanyard_region.sql adds the country and currency to the company settings; existing installations keep US and USD until setup or the owner says otherwise.
+
 ## 0.1.5
 
 Lanyard 0.1.5 moves the RER CLI pin from 0.2.98 to 0.2.144 so a business can set Lanyard up without a mail provider, and adopts Base's current agent door. **Back up first** (`rer export`, or the authenticated transfer client for a hosted copy), then `pnpm install --frozen-lockfile` and `rer setup` locally or `rer deploy --environment <name>` hosted. One migration: 0037_agent_door_relay_privacy.sql.

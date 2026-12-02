@@ -13,9 +13,10 @@ import {demandOutcome} from './demand-compare'
 import {datePlus,DEMAND_DEFAULTS} from './demand'
 import {learningReport} from './learning'
 import {requireComparison} from '../comparison-scope'
+import {money} from '../money'
 
 export const MIN_PERIODS=3
-const usd=(c:number)=>'$'+(c/100).toFixed(2)
+const usd=(c:number)=>money(c)
 const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v))
 const mean=(v:number[])=>v.reduce((n,x)=>n+x,0)/v.length
 const ruleOf=(s:State,site:string)=>s.demandrules.find(r=>r.site===site)

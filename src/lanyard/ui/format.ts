@@ -1,5 +1,5 @@
 // US formats in the venue's time zone, rendered on the server so every screen reads
-// the same without JavaScript: "Mon Oct 19", "7:00 am – 3:00 pm", "$1,050.00", "30.0".
+// the same without JavaScript: "Mon Oct 19", "7:00 am – 3:00 pm", "30.0"; money in the company's currency.
 const cache=new Map<string,Intl.DateTimeFormat>()
 function fmt(tz:string,options:Intl.DateTimeFormatOptions) {
  const key=tz+JSON.stringify(options);let f=cache.get(key)
@@ -33,8 +33,7 @@ export function stamp(v:string|number|Date,tz:string,year=true) {
 /** An instant as "Wed Oct 14, 4:30 pm" (no year, no zone). */
 export const when=(v:string|number|Date,tz:string)=>`${day(dateKey(v,tz))}, ${clock(v,tz)}`
 export const hours=(minutes:number)=>(minutes/60).toFixed(1)
-export const money=(cents:number)=>'$'+(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
-export const dollars=(whole:number)=>'$'+whole.toLocaleString('en-US')
+export {money,dollars,currencyCode} from '../money'
 export const percent=(part:number,whole:number)=>whole>0?(part/whole*100).toFixed(1)+'%':'—'
 /** The short zone name, such as "PT". */
 export const zoneName=(tz:string)=>parts(tz,Date.now(),{timeZoneName:'shortGeneric'}).timeZoneName??tz

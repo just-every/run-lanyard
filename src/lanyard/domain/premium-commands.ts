@@ -1,6 +1,7 @@
 // PAYRULE-003 commands use the existing owner/home-cafe-manager scope, never self.
 import {type Context,type Row,keys,text,need,integer,get,exact,put,instant} from './model'
 import {date} from './aca'
+import {needUsRules} from './region'
 import {localDate} from './settings'
 import {premiumRule,premiumSources,premiumFacts,premiumCurrent,premiumFingerprint,premiumRecords,previousPremium} from './premiums'
 const bool=(v:any)=>v===true||v==='true'||v==='on'
@@ -15,11 +16,12 @@ export function premiumCommand(c:Context,name:string,p:Record<string,any>) {
   keys(p,['id','revision','site','from','preset','minimumCents','codes','reportingGuaranteeMinutes','splitMinutes','spreadMinutes','spreadThresholdMinutes'])
   const old=p.id?get(c.s,'premiumrules',p.id):undefined;if(old)exact(old,p)
   const site=text(p.site,'site',80,true),from=date(p.from,'effective date');need(['CA','NY-hospitality','employer'].includes(p.preset),'Choose a supported premium preset or employer rule')
+  if(p.preset!=='employer')needUsRules(c.s,'California and New York premium presets')
   need(!c.s.premiumrules.some(r=>r.id!==old?.id&&r.site===site&&r.from===from),'A premium rule already starts on this site/date',409)
   const codes=p.codes??{};need(codes&&typeof codes==='object'&&!Array.isArray(codes),'Provide premium pay codes');keys(codes,['reporting','split','spread'])
   const defaults={reporting:p.preset==='NY-hospitality'?'call-in premium':'reporting premium',split:'split shift premium',spread:'spread of hours premium'}
   const custom=p.preset==='employer'?{reportingGuaranteeMinutes:integer(Number(p.reportingGuaranteeMinutes),'reporting guarantee minutes',0,1440),splitMinutes:integer(Number(p.splitMinutes),'split premium minutes',0,1440),spreadMinutes:integer(Number(p.spreadMinutes),'spread premium minutes',0,1440),spreadThresholdMinutes:integer(Number(p.spreadThresholdMinutes),'spread threshold minutes',1,2880)}:{}
-  return put(c,'premiumrules',{site,from,preset:p.preset,minimumCents:integer(Number(p.minimumCents),'minimum USD cents per hour',1,999999),codes:Object.fromEntries(Object.keys(defaults).map(k=>[k,text(codes[k]??defaults[k as keyof typeof defaults],'pay code',80)])),...custom,maintained:p.preset!=='employer',label:p.preset==='employer'?'Employer-configured, unmaintained':'Employer-reviewed premium input',sources:p.preset==='employer'?[]:premiumSources[p.preset as keyof typeof premiumSources],sourceVersion:'2026-10-21',by:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
+  return put(c,'premiumrules',{site,from,preset:p.preset,minimumCents:integer(Number(p.minimumCents),'minimum cents per hour',1,999999),codes:Object.fromEntries(Object.keys(defaults).map(k=>[k,text(codes[k]??defaults[k as keyof typeof defaults],'pay code',80)])),...custom,maintained:p.preset!=='employer',label:p.preset==='employer'?'Employer-configured, unmaintained':'Employer-reviewed premium input',sources:p.preset==='employer'?[]:premiumSources[p.preset as keyof typeof premiumSources],sourceVersion:'2026-10-21',by:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
  }
  if(name==='premium.decide'){
   keys(p,['id','revision','decision','reason']);const r=get(c.s,'premiuminputs',p.id);exact(r,p);scope(c,r.site,r.staffId)

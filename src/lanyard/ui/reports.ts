@@ -1,9 +1,10 @@
 import {h,card,field,titleRow,empty} from './shared'
 import {reportKinds,type operationalReport,type ReportRow} from '../domain/reports'
+import {money as format} from '../money'
 
 const labels:Record<string,string>={schedule:'Published schedules',attendance:'Attendance',breaks:'Breaks and exceptions',PTO:'Paid non-work',worked:'Approved worked time',labor:'Labor against budget and sales',tips:'Tips',payroll:'Payroll export records'}
 const minutes=(v:number|null)=>v===null?'Unknown':v+' min'
-const money=(v:number|null)=>v===null?'Unknown':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(v/100)
+const money=(v:number|null)=>v===null?'Unknown':format(v)
 function details(row:ReportRow) {
  if(row.kind==='labor'){
   const d=JSON.parse(row.detail)

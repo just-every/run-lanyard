@@ -29,7 +29,7 @@ export function workforce(c:Context,name:string,p:Record<string,any>) {
  const certifications=p.certifications.map((v:any)=>{need(v&&typeof v==='object','Invalid certification');keys(v,['name','expires']);return {name:text(v.name,'certification',80),expires:date(v.expires,'certification expiry')}})
  need(new Set(certifications.map((v:any)=>v.name)).size===certifications.length,'Duplicate certification')
  need(Array.isArray(p.rates)&&p.rates.length<=100,'Provide effective-dated rates')
- const rates=p.rates.map((v:any)=>{need(v&&typeof v==='object','Invalid rate');keys(v,['job','from','cents']);need(v.job===''||jobs.includes(v.job),'Rate job is not granted');return {job:v.job,from:date(v.from,'rate start'),cents:integer(v.cents,'USD cents per hour',0,999999)}}).sort((a:any,b:any)=>a.from.localeCompare(b.from)||a.job.localeCompare(b.job))
+ const rates=p.rates.map((v:any)=>{need(v&&typeof v==='object','Invalid rate');keys(v,['job','from','cents']);need(v.job===''||jobs.includes(v.job),'Rate job is not granted');return {job:v.job,from:date(v.from,'rate start'),cents:integer(v.cents,'cents per hour',0,999999)}}).sort((a:any,b:any)=>a.from.localeCompare(b.from)||a.job.localeCompare(b.job))
  need(new Set(rates.map((v:any)=>v.job+'|'+v.from)).size===rates.length,'Duplicate effective job rate')
  freezeRates(c,person.id)
  employment(c,person.id,false,p)

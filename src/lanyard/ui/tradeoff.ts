@@ -1,10 +1,11 @@
 import {h,disclosure} from './shared'
+import {money} from '../money'
 const number=(n:any)=>typeof n==='number'?String(Math.round(n*100)/100):'unknown'
-const usd=(n:any)=>typeof n==='number'?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100):'unknown'
+const usd=(n:any)=>typeof n==='number'?money(n):'unknown'
 const labels:Record<string,string>={spread:'Undesirable-shift spread',meanGapMinutes:'Mean preference gap (minutes)',maxGapMinutes:'Maximum preference gap (minutes)',violations:'Prefer-not violations'}
 export function tradeoffExplanation(c:any) {
  const x=c.explanation
- const cost=x.costDifferenceCents===null?'The estimated cost difference is unknown.':x.costDifferenceCents===0?'The two alternatives have the same estimated USD cost.':`The high fairness alternative costs ${usd(Math.abs(x.costDifferenceCents))} USD ${x.costDifferenceCents<0?'less':'more'} than the low fairness alternative.`
+ const cost=x.costDifferenceCents===null?'The estimated cost difference is unknown.':x.costDifferenceCents===0?'The two alternatives have the same estimated cost.':`The high fairness alternative costs ${usd(Math.abs(x.costDifferenceCents))} ${x.costDifferenceCents<0?'less':'more'} than the low fairness alternative.`
  const metrics=x.fairness.map((v:any)=>`<li>${h(labels[v.measure])}: ${h(number(v.low))} → ${h(number(v.high))}; high minus low ${h(number(v.difference))}.</li>`).join('')
  const coverage=x.coverage,o=x.weeklyScheduledOvertime
  const service=x.serviceRisk?`<h4>Saved demand requirements</h4><p>${h(x.serviceRisk.low.basis)}</p><p>Observed uncovered staffing: ${h(number(x.serviceRisk.low.observed.uncoveredMinutes))} minutes at low priority; ${h(number(x.serviceRisk.high.observed.uncoveredMinutes))} at high priority. Complete-week gap: ${h(number(x.serviceRisk.low.uncoveredMinutes))} / ${h(number(x.serviceRisk.high.uncoveredMinutes))} minutes.</p><ul>${x.serviceRisk.low.unknown.map((v:any)=>`<li>${h(v.date)}: ${h(v.reason)}</li>`).join('')}</ul>`:''
