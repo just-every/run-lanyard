@@ -1,5 +1,6 @@
 // Native owner review only. Employer-supplied eligibility and cash inputs do
 // not establish legal eligibility, POS intake, provider acceptance or payment.
+import {currencyCode} from '../money'
 import {type Context,type State,type Row,keys,text,integer,need,get,exact,put,canonical,sha} from './model'
 import {date} from './aca'
 import {localDate} from './settings'
@@ -50,7 +51,7 @@ function review(s:State,p:Record<string,any>,ownerEmail:string) {
   return {timeId:t.id,revision:t.revision,staffId:t.staffId,cents:answers.reduce((n:number,a:any)=>n+a.value,0)}
  })
  const totalCents=inputs.reduce((n:number,v:any)=>n+v.cents,0)+declarations.reduce((n:number,v:any)=>n+v.cents,0)
- need(Number.isSafeInteger(totalCents)&&totalCents>0&&totalCents<=99999999,'Pool total must be positive and within the supported USD range')
+ need(Number.isSafeInteger(totalCents)&&totalCents>0&&totalCents<=99999999,`Pool total must be positive and within the supported ${currencyCode()} range`)
  const current=approvedTipPools(s).filter(r=>r.rootId!==p.rootId)
  need(!current.some(r=>r.inputs.some((v:any)=>inputs.some((i:any)=>v.reference===i.reference))||r.declarations.some((d:any)=>declarationIds.includes(d.timeId))),'Tip input already belongs to an approved pool',409)
  const groups=new Map<string,{staffId:string;job:string;minutes:number}>()
