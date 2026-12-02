@@ -37,7 +37,7 @@ export function approve(c:Context,submitted:Row) {
  rated.differentialContext=old?.differentialContext??{role:c.s.staff.find(x=>x.id===r.staffId)?.position??'',tag:(c.s.shifts.find(x=>x.id===rated.segmentPlan?.shiftId)??c.s.shifts.find(x=>x.staffId===r.staffId&&x.status==='published'&&x.start<r.end&&x.end>r.start))?.label??''}
  const rules=differentialRules(c.s,rated)
  const minor=minorAssessment(c.s,rated,c.now)
- const approved={...rated,...minor,exceptions:[...new Set([...(rated.exceptions??[]).filter((x:string)=>!x.startsWith('Minor work rule ')),...minor.exceptions])],differentialRules:rules,differentialBasis:differentialBasis(c.s,rated,rules),holidayBasis:holidayBasis(c.s,rated),status:'approved',exportMinutes:r.minutes-exported,approvedBy:c.a.id,approvedAt:c.now}
+ const approved={...rated,...minor,exceptions:[...new Set([...(rated.exceptions??[]).filter((x:string)=>!x.startsWith('Minor work rule ')),...minor.exceptions])],differentialRules:rules,differentialBasis:differentialBasis(c.s,rated,rules),holidayBasis:holidayBasis(c.s,rated),status:'approved',sourcePayrollHold:undefined,exportMinutes:r.minutes-exported,approvedBy:c.a.id,approvedAt:c.now}
  // A bulk caller may catch a refusal: finish every check and calculation before changing either revision.
  if(old)put(c,'timesheets',{...old,status:'superseded',supersededBy:r.id},old)
  return put(c,'timesheets',approved,r)

@@ -41,7 +41,7 @@ function ledger(s:any,eligible:any[],tz:string) {
 }
 export function payroll(s:any,now:number,q=new URLSearchParams()) {
  const tz=venue(s),canManage=manager(s),claimed=(r:any)=>rows(s,'batches').some(b=>['exported','acknowledged'].includes(b.status)&&(b.lines??[]).some((l:any)=>l.timeId===r.id&&l.revision===r.revision))
- const eligible=rows(s,'timesheets').filter(r=>r.status==='approved'&&!claimed(r))
+ const eligible=rows(s,'timesheets').filter(r=>r.status==='approved'&&!r.sourcePayrollExported&&!r.sourcePayrollHold&&!claimed(r))
  const sickInputs=rows(s,'sickuses').filter(u=>u.status==='approved'&&!rows(s,'batches').some(b=>['exported','acknowledged'].includes(b.status)&&b.lines.some((l:any)=>l.sickUseId===u.id&&l.revision===u.revision)))
  const arrivalInputs=rows(s,'premiuminputs').filter(r=>!r.timeId&&r.status==='approved'&&!rows(s,'batches').some(b=>['exported','acknowledged'].includes(b.status)&&b.lines.some((l:any)=>l.arrivalPremiumId===r.id))),workweekInputs=rows(s,'payOvertime'),holidayInputs=rows(s,'holidaypay').filter(r=>!r.batchId&&(r.minutes||r.versions?.length)),adjustments=[...sickInputs,...arrivalInputs,...workweekInputs,...holidayInputs]
  const templates=owner(s)&&rows(s,'paytemplates').length?`<label>Export template<select name="templateId" aria-label="Export template"><option value="">Hours-only CSV</option>${rows(s,'paytemplates').map(t=>`<option value="${h(t.id)}">${h(t.name)} · revision ${h(t.revision)} · ${t.approved===true?'Owner approved':'Approval required'}</option>`).join('')}</select></label>`:''
