@@ -5,7 +5,7 @@ import {minorsCard} from './minors'
 // edits inline, and the venue time zone, fixed once the first week is published.
 import {contactLink} from './contacts'
 import {h,owner,manager,rows,form,field,hidden,exact,disclosure,card,status,empty,venue,avatar,titleRow} from './shared'
-import {money,currencyCode,ZONES,zoneLabel} from './format'
+import {money,currencyCode,ZONES,zoneLabel,day} from './format'
 import {countryName,currencyName} from '../domain/region'
 import {teamViewCard} from './team'
 import {clockRulesCard} from './clockrules'
@@ -32,10 +32,14 @@ function zoneCard(s:any) {
  const body=locked?`<p><strong>${h(label)}</strong></p><p class="note">The time zone is fixed once the first week is published, so published weeks keep their meaning.</p>`:form('settings.save','people',`<label>Venue time zone<select name="timezone" required>${zones.map(z=>`<option value="${h(z)}" ${z===venue(s)?'selected':''}>${h(zoneLabel(z))}</option>`).join('')}</select></label><p class="note">Shifts and clock times use this zone on every device. Set it before you publish the first week; it is fixed after that.</p>`,'Save time zone','','secondary')
  return card('Venue time zone',body)
 }
-/** The company's country and currency, beside its time zone. Setup fills them from the business profile. */
+/** The company's country and currency, beside its time zone. Setup seeds them on an unused installation. */
 function regionCard(s:any) {
- const {country,currency}=s.settings,us=country==='US'
- const body=form('region.save','people',`<div class="fields"><label>Country<input name="country" required maxlength="2" autocomplete="off" value="${h(country)}"></label><label>Currency<input name="currency" required maxlength="3" autocomplete="off" value="${h(currency)}"></label></div><p class="note">${h(countryName(country))} · ${h(currencyName(currency))}. Pay, rates and pay exports show ${h(currency)}. ${us?'Lanyard\'s maintained United States pay rules are available: federal weekly overtime applies, and state presets are offered.':'Lanyard\'s United States pay rules (federal weekly overtime and the state presets) do not apply; set your own overtime, premium and leave rules with the employer options.'} Use two-letter country and three-letter currency codes, such as AU and AUD.</p>`,'Save country and currency','','secondary')
+ const {country,currency,regions=[],setupRegionNotice}=s.settings,us=country==='US'
+ // Earlier regions that still decide something: a run of the same country reads as its last day, and one that matches today's country says nothing.
+ const earlier=(regions as {country:string;until:string}[]).filter((r,i,all)=>r.country!==(all[i+1]?.country??country))
+ const kept=earlier.length?`<p class="note">A change starts on the day you save it, so pay already exported keeps the rules it had: ${earlier.map(r=>`workweeks that ended before ${h(day(r.until,false))}, ${h(r.until.slice(0,4))} keep ${h(countryName(r.country))} pay rules`).join('; ')}.</p>`:''
+ const refused=setupRegionNotice?`<p class="note warning setup-region" role="alert">${h(setupRegionNotice)}</p>`:''
+ const body=refused+form('region.save','people',`<div class="fields"><label>Country<input name="country" required maxlength="2" autocomplete="off" value="${h(country)}"></label><label>Currency<input name="currency" required maxlength="3" autocomplete="off" value="${h(currency)}"></label></div><p class="note">${h(countryName(country))} · ${h(currencyName(currency))}. Pay, rates and pay exports show ${h(currency)}. ${us?'Lanyard\'s maintained United States pay rules are available: federal weekly overtime applies, and state presets are offered.':'Lanyard\'s United States pay rules (federal weekly overtime and the state presets) do not apply; set your own overtime, premium and leave rules with the employer options.'} Use a two-letter ISO country code and a three-letter ISO currency code that has cents, such as AU and AUD.</p>${kept}`,'Save country and currency','','secondary')
  return card('Country and currency',body)
 }
 // Edit opens in place under the row (a #edit- target, so it works without JavaScript).

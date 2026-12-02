@@ -19,7 +19,7 @@ function trialState(s:State,week:string,slots:Row[],rows:Row[]):State {
 }
 export function scheduledComparisonCost(s:State,rows:Row[]) {
  const inputs=rows.map(x=>{const basis=rateBasis(s,x.staffId,x),holiday=scheduledHolidayCost(s,{...x,rateBasis:basis});return {shiftId:x.id,staffId:x.staffId,basis,holiday}})
- return {currency:'USD',costCents:inputs.some(x=>x.basis.costCents===null||x.holiday.costCents===null)?null:inputs.reduce((n,x)=>n+x.basis.costCents!+x.holiday.costCents,0),inputs,label:'Scheduled wage and employer holiday-rule estimate; excludes unconfigured burden and unapproved premiums'}
+ return {currency:s.currency,costCents:inputs.some(x=>x.basis.costCents===null||x.holiday.costCents===null)?null:inputs.reduce((n,x)=>n+x.basis.costCents!+x.holiday.costCents,0),inputs,label:'Scheduled wage and employer holiday-rule estimate; excludes unconfigured burden and unapproved premiums'}
 }
 function coverage(rows:Row[]) {return {shifts:rows.length,minutes:rows.reduce((n,x)=>n+x.minutes,0),slots:rows.map(x=>({id:x.id,start:x.start,end:x.end,site:x.site,job:x.job,breakMinutes:x.breakMinutes,minutes:x.minutes}))}}
 export async function compareFairness(s:State,a:Actor,week:string,site:string,weeks=8) {

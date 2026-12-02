@@ -26,7 +26,7 @@ import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
 import { timezone as zone } from './domain/settings'
-import { applySetupRegion } from './domain/region'
+import { seedSetupRegion, setupRegionNotice } from './domain/region'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin' }
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers })
@@ -52,7 +52,9 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   const photoDevices=who.role==='agent'?[]:(await networkOf(request,env)).browsers.map(b=>({site:b.site,type:b.type}))
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
-  return { ...snap, ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  // A setup answer Lanyard did not apply (not a country or currency it knows, or the installation is already in use) is the owner's to read on People.
+  const setupNotice=who.role==='owner'?setupRegionNotice(env,(snap as any).settings):undefined
+  return { ...snap, ...(setupNotice?{settings:{...(snap as any).settings,setupRegionNotice:setupNotice}}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {
@@ -170,7 +172,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
     if(path.startsWith('/api/lanyard/partner/'))return json(await partnerApi(request,env.DB))
     const feed=path.match(/^\/api\/lanyard\/calendar\/([^/]+)\.ics$/)
     if(feed&&request.method==='GET')return calendarFeed(request,env,feed[1])
-    await applySetupRegion(env.DB, env)
+    await seedSetupRegion(env.DB, env)
     const kiosk=await kioskResponse(request,env);if(kiosk)return kiosk
     who = await principal(request, env)
     auditOnly=auditRestricted(await load(env.DB),who)

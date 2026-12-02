@@ -1,7 +1,7 @@
 import {localDay,localWeekday,html,t as tr} from '../localization'
 // SCHEDULE-004: operational handover in the existing Schedule cards.
 import {h,rows,manager,card,hidden,form,textarea,field,disclosure,person} from './shared'
-import {day,dateKey,span,hours} from './format'
+import {day,dateKey,span,hours,money} from './format'
 import {type Week} from './week'
 const pin=(x:any,w:any)=>hidden('shiftId',x.id)+hidden('shiftRevision',x.revision)+(w?hidden('revision',w.revision):'')
 const link=(a:any)=>a.attachment?`<a class="text-link" href="/api/lanyard/handover/${h(a.id)}/files/${h(a.attachment.id)}">${h(a.attachment.name)}</a>`:''
@@ -27,7 +27,7 @@ export function shiftworkCard(s:any,w:Week,back:string) {
  return card(tr(s,'Shift handover'),rendered+(prior.length?disclosure(tr(s,'Prior handover responses'),html(s)`<ul class="journal">${prior.map(a=>response(s,a)).join('')}</ul>`):''),'','handover')
 }
 // Each segment's job (and its cafe after a CLOCK-008 change), minutes, pay code and retained rate.
-const rateOf=(b:any)=>{const v=[...new Set((b?.segments??[]).map((x:any)=>x.cents))];return v.length&&v.every(x=>typeof x==='number')?` · ${v.map((x:any)=>`$${(x/100).toFixed(2)}`).join('–')}/hr`:''}
+const rateOf=(b:any)=>{const v=[...new Set((b?.segments??[]).map((x:any)=>x.cents))];return v.length&&v.every(x=>typeof x==='number')?` · ${v.map((x:any)=>money(x)).join('–')}/hr`:''}
 export function segmentTime(s:any,t:any) {
  if(!t.workSegments?.length)return ''
  const moved=t.segmentPlan?.transfers

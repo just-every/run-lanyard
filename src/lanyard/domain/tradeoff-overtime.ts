@@ -7,7 +7,7 @@ import {siteOf} from './team'
 import {federalWeekMinutes} from './region'
 
 export function scheduledOvertime(s:State,site:string,source:Row[],rows:Row[],targetRows:Row[]=rows) {
- const threshold=federalWeekMinutes(s),replaced=new Set(source.map(x=>x.id)),people=new Set(targetRows.map(x=>x.staffId))
+ const replaced=new Set(source.map(x=>x.id)),people=new Set(targetRows.map(x=>x.staffId))
  const published=[...s.shifts.filter(x=>x.status==='published'&&!replaced.has(x.id)),...rows]
  const pieces=(x:Row,trial=false)=>{
   const basis=trial?rateBasis(s,x.staffId,x):priced(s,x.staffId,x)
@@ -17,7 +17,7 @@ export function scheduledOvertime(s:State,site:string,source:Row[],rows:Row[],ta
  for(const x of targetRows)for(const p of pieces(x,true))targets.set(x.staffId+'|'+p.week,{staffId:x.staffId,week:p.week})
  const inputs=published.filter(x=>people.has(x.staffId)&&siteOf(s,x)===site).flatMap(x=>pieces(x,replaced.has(x.id)))
  const groups=[...targets.values()].sort((a,b)=>a.staffId.localeCompare(b.staffId)||a.week.localeCompare(b.week)).map(({staffId,week})=>{
-  const end=dayAfter(week,6),own=inputs.filter((p:any)=>p.staffId===staffId&&p.week===week)
+  const end=dayAfter(week,6),threshold=federalWeekMinutes(s,week),own=inputs.filter((p:any)=>p.staffId===staffId&&p.week===week)
   // Shifts may last 48 elapsed hours. Include possible prior-week carry-in,
   // with a third lookback date for the spring DST boundary.
   const calendarWeeks=[...new Set(Array.from({length:10},(_,i)=>{const d=dayAfter(week,i-3);return dayAfter(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7))}))]

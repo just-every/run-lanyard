@@ -234,7 +234,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  const requested=earningsWeek&&/^\d{4}-\d{2}-\d{2}$/.test(earningsWeek)&&new Date(earningsWeek+'T00:00:00Z').getUTCDay()===1&&new Date(earningsWeek+'T00:00:00Z').toISOString().slice(0,10)===earningsWeek?earningsWeek:undefined
  const today=localDate(new Date().toISOString(),s.timezone),offset=(new Date(today+'T00:00:00Z').getUTCDay()+6)%7
  const shown=requested??new Date(Date.parse(today+'T00:00:00Z')-offset*86400000).toISOString().slice(0,10)
- const result:Record<string,any>={actor:{id:a.id,email:agent?undefined:a.email,name:agent?undefined:identity.name,role:a.role,staffId:a.staffId},version:s.version,settings:{timezone:s.timezone,country:s.country,currency:s.currency},staff}
+ const result:Record<string,any>={actor:{id:a.id,email:agent?undefined:a.email,name:agent?undefined:identity.name,role:a.role,staffId:a.staffId},version:s.version,settings:{timezone:s.timezone,country:s.country,currency:s.currency,regions:s.regions,regionSet:s.regionSet},staff}
  result.ownEarnings=!agent&&a.staffId?{...earningsOf(a.staffId,shown,s.timezone,s.shifts,s.timesheets,s.staff.find(p=>p.id===a.staffId)?.rate_cents??null,earnSettings(s.earnings),s),requestedWeek:shown}:null
  for(const k of kinds)result[k]=s[k]
  for(const k of ['businesses','locations','departments','orgmemberships'] as const)result[k]=a.role==='owner'?s[k]:[]

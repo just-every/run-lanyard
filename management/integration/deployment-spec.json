@@ -238,6 +238,12 @@
       "name": "0038_lanyard_region.sql",
       "sha256": "e03255d08fc6aecb7a791c141f2c3203c34b9c98da99205413ba20289e44dcb0",
       "sql": "-- The company's country and currency. Lanyard's maintained pay rules (federal weekly overtime and the\n-- state presets) apply only to a company in the United States; money shows in the company's currency.\n-- An installation keeps the US and USD it has always had until setup or its owner says otherwise.\n-- region_set records that the owner chose them in Lanyard, after which setup answers no longer change them.\nALTER TABLE l_meta ADD COLUMN country TEXT NOT NULL DEFAULT 'US' CHECK(length(country)=2);\nALTER TABLE l_meta ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD' CHECK(length(currency)=3);\nALTER TABLE l_meta ADD COLUMN region_set INTEGER NOT NULL DEFAULT 0 CHECK(region_set IN (0,1));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0039_lanyard_region_history.sql",
+      "sha256": "66e91b74d729938899f01e1f53852912da41ff2a6a7d25c90d29ac7dc66f4b5c",
+      "sql": "-- A change of country or currency takes effect from a date: pay already exported keeps the rules it was\n-- classified under. region_history lists each earlier region with the day it stopped (\"until\"); a workweek\n-- that ended before that day is still classified under that region. Lanyard had no country before 0.1.7\n-- (2 December 2026) and classified every workweek under United States rules, so every existing installation\n-- starts with that one earlier region. An unused installation seeded from setup's answers starts with none.\nALTER TABLE l_meta ADD COLUMN region_history TEXT NOT NULL DEFAULT '[{\"country\":\"US\",\"currency\":\"USD\",\"until\":\"2026-12-02\"}]' CHECK(json_valid(region_history));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

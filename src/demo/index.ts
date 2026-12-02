@@ -30,7 +30,7 @@ export async function seedDemo(env: Bindings, { ownerEmail, now }: { ownerEmail:
  const week = at > wall(addDays(current, 5), '15:00') ? addDays(current, 7) : current, last = addDays(week, -7), earliest = addDays(week, -14), next = addDays(week, 7)
  const staff: Staff[] = [{ id: 'demo-staff-ana', name: 'Ana Reyes', email: ownerEmail, payroll_id: 'TH-1001', role: 'manager', active: 1, version: 1, erased_at: null, position: null, rate_cents: null, site: null },
   ...team.map((m, i) => ({ id: `demo-staff-${i + 1}`, name: m.name, email: email(m.name), payroll_id: `TH-${1002 + i}`, role: m.role, active: 1, version: 1, erased_at: null, position: m.position, rate_cents: m.rate, site: m.site }))]
- const s = { version: 1, timezone: TZ, country: 'US', currency: 'USD', staff, claims: [] } as unknown as State
+ const s = { version: 1, timezone: TZ, country: 'US', currency: 'USD', regions: [], regionSet: false, staff, claims: [] } as unknown as State
  const records: { kind: Kind; row: Row }[] = []
  const add = (kind: Kind, id: string, data: Record<string, unknown>, revision = 1): Row => { const row = { ...data, id, revision } as Row; records.push({ kind, row }); (s[kind] ??= []).push(row); return row }
  for (const k of kinds) s[k] = []

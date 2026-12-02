@@ -13,7 +13,7 @@ import {workdayBreakReviews} from './policy-workday-breaks'
 import {alternateLimits} from './policy-alternate'
 import {covered,coverageReview} from './policy-coverage'
 import {consecutiveWork} from './policy-consecutive'
-import {usRules} from './region'
+import {usRulesIn} from './region'
 
 const version=(r:Row)=>{const {versions,...v}=r;return v}
 export function policyOn(s:State,site:string,on:string){
@@ -47,7 +47,7 @@ export function policyClassification(s:State,staffId:string,week:string,planned?
   // below 1.5 times that amount. Missing wage evidence never waives the check.
   const dailyLimit=(r:any)=>!covered(r,staffId,'stateDaily')?1440:useConsecutive&&r.preset==='CO'&&r.consecutiveMinutes?1440:r.preset==='NV'&&p.cents!==null&&p.cents>=1800?1440:alternative(r,p)?.dailyMinutes??r.dailyMinutes
   const ca=dayRules.some(r=>r.preset==='CA'&&covered(r,staffId,'stateSeventh')),seventh=ca&&Array.from({length:7},(_,i)=>dayAfter(on(p),-i)).every(d=>d>=week&&workedDays.has(d))
-  const dailyMax=Math.min(1440,...dayRules.map(dailyLimit)),doubleMax=Math.min(1440,...dayRules.map(r=>covered(r,staffId,'stateDaily')?(alternative(r,p)?.doubleMinutes??r.doubleMinutes):1440)),weeklyMax=Math.min(usRules(s)&&parts.some((q:any)=>covered(policyOn(s,q.site,q.date),staffId,'federalOvertime'))?2400:10080,...parts.map((q:any)=>{const rule=policyOn(s,q.site,q.date);return rule&&covered(rule,staffId,'stateWeekly')?rule.weeklyMinutes:10080}))
+  const dailyMax=Math.min(1440,...dayRules.map(dailyLimit)),doubleMax=Math.min(1440,...dayRules.map(r=>covered(r,staffId,'stateDaily')?(alternative(r,p)?.doubleMinutes??r.doubleMinutes):1440)),weeklyMax=Math.min(usRulesIn(s,week)&&parts.some((q:any)=>covered(policyOn(s,q.site,q.date),staffId,'federalOvertime'))?2400:10080,...parts.map((q:any)=>{const rule=policyOn(s,q.site,q.date);return rule&&covered(rule,staffId,'stateWeekly')?rule.weeklyMinutes:10080}))
   const before=daily.get(key(p))??0,after=before+p.minutes;daily.set(key(p),after)
   const over=(bound:number)=>Math.max(0,after-bound)-Math.max(0,before-bound)
   const doubleMinutes=over(seventh?480:doubleMax),dailyOvertime=seventh?p.minutes-doubleMinutes:Math.max(useConsecutive?consecutive.get(p)?.minutes??0:0,Math.max(0,over(dailyMax)-doubleMinutes))

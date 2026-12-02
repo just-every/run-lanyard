@@ -2265,6 +2265,43 @@ for(const [country,currency,sign,us] of [['AU','AUD','A$',false],['US','USD','$'
  assert.ok(header.endsWith(',currency'));assert.ok(rows.find(r=>r.includes(',ALLHRS,')).endsWith(','+currency))
  assert.ok((await h.send('/app/payroll',undefined,h.owner)).text.includes(`ALLHRS · ${sign}7.50`))
 },{now:'2026-10-19T12:00:00Z',...(us?{}:{auth:{BUSINESS_COUNTRY:country,BUSINESS_CURRENCY:currency}})}))
+// A change of country starts the day it is saved: pay already exported keeps the rules it was classified under.
+test('PAY-009 after a US company changes country: the exported weekly overtime premium is never reversed, the paid workweek stays on file, and a later 45-hour workweek has no US premium',()=>run(async h=>{
+ const {payFixture,pin}=await import('./payschedules-journey.mjs')
+ const {alex,manager,semi,first,second,enter,signLock}=await payFixture(h)
+ const p1=await signLock(first,alex);await h.cmd('payroll.export',pin(await h.cmd('payroll.prepare',{})))
+ await h.cmd('period.close',{...pin(p1),reference:'First run'})
+ await enter(alex,16,5);const p2=await signLock(second,alex)
+ const paid=await h.cmd('payroll.export',pin(await h.cmd('payroll.prepare',{})))
+ assert.deepEqual(paid.lines.filter(l=>l.overtimeKey).map(l=>l.minutes),[300],'the US 45-hour workweek')
+ await h.cmd('period.close',{...pin(p2),reference:'Second run'})
+ const open=await h.cmd('paygroup.period',{groupId:semi.id,date:'2026-11-01'})
+ await h.cmd('period.lock',pin(await h.cmd('period.signoff',pin(open),manager.cookie)))
+ const saved=await h.cmd('region.save',{country:'Australia',currency:'aud'})
+ assert.deepEqual([saved.country,saved.currency,saved.earlier.at(-1).country],['AU','AUD','US'])
+ await h.cmd('payroll.prepare',{},h.owner,409)
+ const state=await h.state()
+ assert.deepEqual(state.batches.filter(b=>b.status==='exported').flatMap(b=>b.lines).filter(l=>l.overtimeKey).map(l=>l.minutes),[300],'nothing reverses the paid premium')
+ // Three weeks on, everyone signs in again: the week of 20 December is worked and paid as an Australian week.
+ const later={'x-test-now':String(Date.parse('2027-01-05T12:00:00Z'))},[owner,staff,lead]=[await h.signIn('owner@venue.example',later),await h.signIn(alex.email,later),await h.signIn(manager.email,later)]
+ for(const d of [21,22,23,24,25])await h.cmd('time.approve',pin(await h.cmd('time.prepare',{staffId:alex.id,start:`2026-12-${d}T15:00:00Z`,end:`2026-12-${d+1}T00:00:00Z`,breakMinutes:0,reason:'Agreed paper timesheet'},owner,200,later)),lead,200,later)
+ let p=await h.cmd('paygroup.period',{groupId:semi.id,date:'2026-12-16'},owner,200,later)
+ p=await h.cmd('period.signoff',pin(await h.cmd('period.signoff',pin(p),staff,200,later)),lead,200,later);await h.cmd('period.lock',pin(p),owner,200,later)
+ const batch=await h.cmd('payroll.prepare',{},owner,200,later)
+ assert.deepEqual([batch.lines.filter(l=>!l.payCode).reduce((n,l)=>n+l.minutes,0),batch.lines.filter(l=>l.overtimeKey).length],[2700,0],'45 hours and no weekly premium outside the US')
+},{now:'2026-12-10T12:00:00Z'}))
+test('PAY-001 setup answers that are no country or currency (Atlantis, JPY) are not applied and take nothing down: pages, state and the scheduled run answer, the owner reads why on People and saves the country there',()=>run(async h=>{
+ await h.finishSetup()
+ for(const path of ['/app/people','/app/schedule','/app/payroll','/api/lanyard/state'])assert.equal((await h.send(path,undefined,h.owner)).status,200,path)
+ assert.ok((await h.send('/app/kiosk',undefined,h.owner)).status<500,'the shared clock')
+ assert.equal((await (await h.mf.getWorker()).scheduled({cron:'* * * * *'})).outcome,'ok')
+ const {settings}=await h.state()
+ assert.deepEqual([settings.country,settings.currency],['US','USD']);assert.ok(settings.setupRegionNotice.includes('Atlantis')&&settings.setupRegionNotice.includes('JPY'))
+ assert.ok((await h.send('/app/people',undefined,h.owner)).text.includes('Atlantis'),'the People card says what setup answered')
+ await h.cmd('region.save',{country:'AU',currency:'AUD'})
+ const after=(await h.state()).settings
+ assert.deepEqual([after.country,after.currency,after.setupRegionNotice],['AU','AUD',undefined])
+},{auth:{BUSINESS_COUNTRY:'Atlantis',BUSINESS_CURRENCY:'JPY'}}))
 test('TIME-004 and PAY-009: distinct manager own-hours and review signoffs, owner locking and reopening, pay schedules and traced overtime at 1440 and 390',async()=>{const {payScheduleBrowser,periodSignoffBrowser}=await import('./payschedules-journey.mjs');await payScheduleBrowser();await periodSignoffBrowser()})
 
 
