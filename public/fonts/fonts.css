@@ -8,6 +8,11 @@
   --white:#FFFFFF; --tint:#EEF6F2; --tint-deep:#DDEDE6;
   --claret:#981338; --claret-button:#9B1B3A; --claret-deep:#7D1035; --claret-line:#B23A63;
   --claret-soft:#F6D3DD; --claret-wash:#FBEFF3;
+  /* Main shell accent: brand colour when set (--rer-brand-accent from PRIMARY_COLOR), crimson otherwise. */
+  --accent:var(--rer-brand-accent,var(--claret));
+  --accent-button:var(--rer-brand-accent,var(--claret-button));
+  --accent-deep:color-mix(in srgb,var(--accent-button) 82%,#000);
+  --accent-ink:var(--rer-brand-accent-text,#fff);
   --sea:#4FBFAE; --sea-mid:#61A792; --sea-deep:#3F8A79; --sea-ink:#2F6F61; --sea-pale:#E2F1EC;
   --hibiscus:#E0135A; --marigold:#F9A91B;
   --ink:#22252A; --body:#3D4148; --muted:#5D626B; --faint:#8A8F98;
@@ -45,14 +50,14 @@ html.rer-themed .rer-brand,html.rer-themed .brand,.word{font-family:var(--font-s
 html.rer-themed body:not(.lanyard-app){padding:112px 20px 64px;display:grid;place-items:center;min-height:100dvh;background:var(--tint)}
 html.rer-themed body:not(.lanyard-app)::before{content:'';position:absolute;top:0;left:0;right:0;height:68px;background:var(--white);border-bottom:1px solid var(--rule)}
 html.rer-themed body:not(.lanyard-app) main{max-width:584px;margin:auto;width:100%;padding:40px;border:1px solid var(--rule);border-radius:var(--r-card);box-shadow:var(--shadow-card);background:var(--white)}
-html.rer-themed body:not(.lanyard-app) h1{font-family:var(--font-serif);font-size:46px;line-height:1.05;letter-spacing:-.015em;word-spacing:.04em;font-weight:760;color:var(--claret);margin:0 0 24px;text-wrap:balance}
+html.rer-themed body:not(.lanyard-app) h1{font-family:var(--font-serif);font-size:46px;line-height:1.05;letter-spacing:-.015em;word-spacing:.04em;font-weight:760;color:var(--accent);margin:0 0 24px;text-wrap:balance}
 html.rer-themed body:not(.lanyard-app) .brand,html.rer-themed body:not(.lanyard-app) .rer-brand{font-size:26px;line-height:1.2;margin:0 0 40px;color:var(--ink)}
 html.rer-themed body:not(.lanyard-app) .brand::before,html.rer-themed body:not(.lanyard-app) .rer-brand::before{width:46px;height:36px}
 html.rer-themed body:has(#signin-email) .brand{flex-direction:column;gap:12px;margin-bottom:32px}
 html.rer-themed body:has(#signin-email) .brand::before{width:72px;height:56px}
 html.rer-themed body:has(#signin-email) h1{text-align:center;font-size:44px;margin-bottom:32px}
-html.rer-themed body:not(.lanyard-app) button,html.rer-themed body:not(.lanyard-app) .action{border-radius:var(--r-button);font:600 16px/1.5 var(--font-sans);min-height:48px;background:var(--claret-button);color:#fff;border:1px solid transparent}
-html.rer-themed body:not(.lanyard-app) button:hover{background:var(--claret-deep);box-shadow:none}
+html.rer-themed body:not(.lanyard-app) button,html.rer-themed body:not(.lanyard-app) .action{border-radius:var(--r-button);font:600 16px/1.5 var(--font-sans);min-height:48px;background:var(--accent-button);color:var(--accent-ink);border:1px solid transparent}
+html.rer-themed body:not(.lanyard-app) button:hover{background:var(--accent-deep);box-shadow:none}
 html.rer-themed body:not(.lanyard-app) button.secondary{background:transparent;color:var(--ink);border-color:var(--rule-strong)}
 html.rer-themed body:not(.lanyard-app) input:not([type=checkbox]){border:1px solid var(--rule-strong);border-radius:var(--r-input);min-height:44px;background:var(--white);color:var(--ink)}
 html.rer-themed body:not(.lanyard-app) input:not([type=checkbox]):focus{border-color:var(--sea-deep);outline:2px solid color-mix(in srgb,var(--sea) 45%,transparent);outline-offset:0}
@@ -73,8 +78,8 @@ main.door .door-card{width:100%;max-width:584px;padding:44px 40px 40px;border:1p
 main.door h1{font-size:44px}
 main.door .word{color:var(--ink)}
 main.door .line{margin-top:24px;font-size:20px;color:var(--body)}
-main.door .btn{margin-top:28px;min-height:48px;padding:0 28px;border-radius:var(--r-button);background:var(--claret-button);color:#fff;box-shadow:none;font:600 16px/1.5 var(--font-sans)}
-main.door .btn:hover{background:var(--claret-deep)}
+main.door .btn{margin-top:28px;min-height:48px;padding:0 28px;border-radius:var(--r-button);background:var(--accent-button);color:var(--accent-ink);box-shadow:none;font:600 16px/1.5 var(--font-sans)}
+main.door .btn:hover{background:var(--accent-deep)}
 main.door .credit{margin-top:22px;font-size:14px;color:var(--muted)}
 @media(max-width:600px){
  html.rer-themed body:not(.lanyard-app){padding:88px 16px 40px}

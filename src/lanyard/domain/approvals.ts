@@ -42,7 +42,7 @@ export function approvals(c:Context,name:string,p:Record<string,any>) {
   const id=text(item.id,'id'),revision=integer(item.revision,'revision',1,Number.MAX_SAFE_INTEGER);need(!seen.has(id),'Each timesheet once');seen.add(id)
   const r=c.s.timesheets.find(t=>t.id===id),skip=(reason:string)=>skipped.push({id,staffId:r?.staffId,reason})
   if(!r){skip('Not found');continue}
-  if(restricted(c.s,c.a)){if(!allowed(c.s,c.a,'time.approve',siteOf(c.s,r),r.staffId)){skipped.push({id,reason:'Outside your permissions'});continue}}else if(home!==null&&siteOf(c.s,r)!==home){skip('Outside your cafe');continue}
+  if(restricted(c.s,c.a)){if(!allowed(c.s,c.a,'time.approve',siteOf(c.s,r),r.staffId)){skipped.push({id,reason:'Outside your permissions'});continue}}else if(home!==null&&siteOf(c.s,r)!==home){skip('Outside your location');continue}
   // An exception is named even when it arrived after the manager pinned the revision (BREAK-001).
   if(r.exceptions?.length){skip(`Exception: ${r.exceptions.join(', ')}`);continue}
   if(r.revision!==revision){skip('Changed since you reviewed it');continue}

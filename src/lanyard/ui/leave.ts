@@ -8,7 +8,7 @@ import {leaveConflicts,datesOf,dayLabel} from '../domain/leaverules'
 
 const MODES:[string,string][]=[['refuse','Refuse requests'],['override','Send to a manager for an override']]
 const mode=(value='refuse')=>`<label>When a request hits it<select name="mode">${MODES.map(([v,l])=>`<option value="${v}" ${v===value?'selected':''}>${h(l)}</option>`).join('')}</select></label>`
-const scopeFields=`${field('site','Cafe (blank for every cafe)','','text','maxlength="80" list="cafes"')}${field('position','Position (blank for everyone)','','text','maxlength="80"')}`
+const scopeFields=`${field('site','Location (blank for every location)','','text','maxlength="80" list="cafes"')}${field('position','Position (blank for everyone)','','text','maxlength="80"')}`
 
 /** Approved and pending time off by day of the shown week. */
 export function teamLeave(s:any,w:Week) {

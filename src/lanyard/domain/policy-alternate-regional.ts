@@ -7,8 +7,8 @@ export const REGIONAL_SOURCES={
 } as const
 export const NV_SUPPLEMENT='https://labor.nv.gov/uploadedFiles/labornvgov/content/Employer/AO%204-10%20Supplemental%20Guidance%201%2025%202021.pdf'
 export const REGIONAL_ATTESTATIONS={
- AK:'Employer confirms department approval for this employer, signed and dated voluntary participation by every selected employee after approval, an equivalent ordinary weekly schedule offered with overtime after eight hours, and the approved recurring schedule and employee inclusion at this cafe',
- NV:'Employer confirms a mutual agreement with every selected employee for the recorded recurring four ten-hour days and explicit employee inclusion at this cafe; deviations and employee requests are never inferred from hours alone',
+ AK:'Employer confirms department approval for this employer, signed and dated voluntary participation by every selected employee after approval, an equivalent ordinary weekly schedule offered with overtime after eight hours, and the approved recurring schedule and employee inclusion at this location',
+ NV:'Employer confirms a mutual agreement with every selected employee for the recorded recurring four ten-hour days and explicit employee inclusion at this location; deviations and employee requests are never inferred from hours alone',
 } as const
 export const REGIONAL_UNSUPPORTED={
  AK:['Occasional deviations require employer review of historical weeks and the statutory 20 percent limit; no rolling window or eligibility is inferred',
@@ -36,7 +36,7 @@ export function regionalConfiguration(c:Context,value:unknown,preset:string,from
   ...(ak?['approvalOn','approvalEvidence','participationOn','participationEvidence','ordinaryScheduleOffered']:['agreementOn','agreementEvidence'])])
  need(p.employerAttested===true,'Employer attestation of approval, participation and the recurring schedule is required')
  const workUnit=text(p.workUnit,'identifiable work unit',200)
- need(Array.isArray(p.staffIds)&&p.staffIds.length>0&&p.staffIds.length<=500,'Select the active employees covered at this cafe')
+ need(Array.isArray(p.staffIds)&&p.staffIds.length>0&&p.staffIds.length<=500,'Select the active employees covered at this location')
  const staffIds=p.staffIds.map((id:unknown)=>text(id,'enrolled employee')).sort() as string[]
  need(new Set(staffIds).size===staffIds.length,'Select each enrolled employee once')
  const enrollment=staffIds.map(staffId=>{

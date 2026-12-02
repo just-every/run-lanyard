@@ -29,16 +29,16 @@ export async function chatCommand(c:Context,name:string,p:Record<string,any>){
  if(name==='chat.create'){
   keys(p,['kind','site','title','members','shiftId','shiftRevision'])
   need(['direct','group','site','shift','announcement'].includes(p.kind),'Choose a thread kind')
-  const site=text(p.site,'cafe',80),me=person(c.s,c.a)
-  need(me?.site===site||manages(c.s,c.a,site),'Only your cafe',403)
+  const site=text(p.site,'location',80),me=person(c.s,c.a)
+  need(me?.site===site||manages(c.s,c.a,site),'Only your location',403)
   const members=p.members??[];need(Array.isArray(members)&&members.length<=50&&members.every((id:any)=>typeof id==='string'),'Choose thread members')
   const list=[...new Set([...members,...(me?[me.id]:[])])]
   if(['direct','group'].includes(p.kind)){
    need(me,'Direct and group threads require your own linked employee identity',403)
    need(list.length>1&&(p.kind!=='direct'||list.length===2),'Choose the other thread members')
-   need(list.every(id=>c.s.staff.some(x=>x.id===id&&x.active&&!x.erased_at&&x.site===site)),'Members must be active at the cafe',403)
-  }else need(members.length===0,'This thread uses current cafe or shift membership')
-  if(p.kind==='announcement')need(manages(c.s,c.a,site),'Cafe manager required',403)
+   need(list.every(id=>c.s.staff.some(x=>x.id===id&&x.active&&!x.erased_at&&x.site===site)),'Members must be active at the location',403)
+  }else need(members.length===0,'This thread uses current location or shift membership')
+  if(p.kind==='announcement')need(manages(c.s,c.a,site),'Location manager required',403)
   let shift:any=null
   if(p.kind==='shift'){shift=get(c.s,'shifts',p.shiftId);need(shift.status==='published'&&shift.revision===p.shiftRevision&&shift.site===site,'Choose the current published shift revision',409);need(manages(c.s,c.a,site)||shift.staffId===c.a.staffId,'Only your shift',403)}
   return put(c,'chatthreads',{kind:p.kind,site,title:text(p.title,'title',120),members:['direct','group'].includes(p.kind)?list:[],shiftId:shift?.id??null,shiftRevision:shift?.revision??null,rosterId:shift?.rosterId??null,createdBy:c.a.id,at:c.now})
@@ -80,7 +80,7 @@ export async function chatCommand(c:Context,name:string,p:Record<string,any>){
  }
  if(name==='chat.send'){
   keys(p,['threadId','text','attachment']);const t=get(c.s,'chatthreads',p.threadId);need(chatMayRead(c.s,c.a,t),'Not found',404)
-  if(t.kind==='announcement')need(manages(c.s,c.a,t.site),'Cafe manager required',403)
+  if(t.kind==='announcement')need(manages(c.s,c.a,t.site),'Location manager required',403)
   const attachments=[]
   if(p.attachment){const f=p.attachment;keys(f,['name','type','data']);const name=text(f.name,'file name',100),type=text(f.type,'file type',100);need(typeof f.data==='string'&&f.data.length<=134000&&/^[A-Za-z0-9+/]*={0,2}$/.test(f.data),'File must be at most 100 KB');let bytes;try{bytes=atob(f.data)}catch{need(false,'Invalid attachment')};need(bytes!.length<=100000,'File must be at most 100 KB');attachments.push({id:crypto.randomUUID(),name,type,data:f.data})}
   const m=put(c,'chatmessages',{threadId:t.id,site:t.site,text:text(p.text,'message',4000),by:c.a.id,staffId:c.a.staffId??null,author:person(c.s,c.a)?.name??'Owner',at:c.now,attachments})

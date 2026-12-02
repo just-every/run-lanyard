@@ -24,7 +24,7 @@ export async function shiftWork(c:Context,name:string,p:Record<string,any>) {
  need(x.status==='published','Choose the current published shift',409)
  const lineage=lineageOf(x),site=siteOf(c.s,x),old=c.s.shiftwork.find(r=>r.lineage===lineage)
  if(name==='shiftwork.save') {
-  manager(c.a);need(manages(c.s,c.a,site),'Only this cafe’s managers may write instructions',403)
+  manager(c.a);need(manages(c.s,c.a,site),'Only this location’s managers may write instructions',403)
   keys(p,['shiftId','shiftRevision','revision','notes','tasks','segments'])
   if(old)exact(old,p);else need(p.revision===undefined,'Instructions changed; reload',409)
   const segments=p.segments===undefined?(old?.segments??[]):segmentInput(c.s,x,p.segments)

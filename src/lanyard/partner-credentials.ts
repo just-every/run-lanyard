@@ -43,7 +43,7 @@ export async function partnerCredentialCommand(db:D1Database,a:Actor,name:string
  const previous=await db.prepare('SELECT * FROM l_partner_keys WHERE owner_id=? AND create_request_id=?').bind(a.id,requestId).first<any>()
  if(previous){need(previous.create_digest===digest,'Credential creation request already used for different input',409);return summary(previous)}
  need(!old?.revoked_at,'Credential already revoked; reload before retrying',409)
- need(await db.prepare('SELECT 1 FROM l_staff WHERE site=? AND active=1 AND erased_at IS NULL').bind(site).first(),'Choose an existing cafe with active staff')
+ need(await db.prepare('SELECT 1 FROM l_staff WHERE site=? AND active=1 AND erased_at IS NULL').bind(site).first(),'Choose an existing location with active staff')
  const next=crypto.randomUUID(),token='lanyard_partner_'+crypto.randomUUID()+crypto.randomUUID(),guard=crypto.randomUUID(),expires=now+30*86400_000
  const q=[db.prepare(`INSERT INTO l_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active' AND version=?) THEN 1 ELSE 0 END)`).bind(guard,a.id,a.ownerVersion)]
  if(old)q.push(db.prepare(`INSERT INTO l_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM l_partner_keys WHERE id=? AND owner_id=? AND revoked_at IS NULL) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(),old.id,a.id))

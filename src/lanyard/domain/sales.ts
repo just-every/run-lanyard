@@ -53,7 +53,7 @@ export async function previewOf(s:State,a:Actor,p:Record<string,any>) {
  for(const r of rows.slice(1)) {
   const cell=(f:string)=>f in map?(r.cells[map[f]]??'').trim():''
   try {
-   const site='site' in map?cell('site'):fixed,date=cell('date');need(isDate(date),'Invalid date: use YYYY-MM-DD');need(salesSite(s,a,site),`You do not enter sales for ${site||'this cafe'}`,403)
+   const site='site' in map?cell('site'):fixed,date=cell('date');need(isDate(date),'Invalid date: use YYYY-MM-DD');need(salesSite(s,a,site),`You do not enter sales for ${site||'this location'}`,403)
    const hour=hourOf(cell('hour'))
    for(const f of Object.keys(map).filter(f=>f==='sales'||COUNTS.includes(f)||f.startsWith('metric:'))){const raw=cell(f);if(!raw)continue;const metric=f.startsWith('metric:')?f.slice(7):f
     const e={site,date,hour,metric,value:valueOf(metric,raw)},why=clash([...s.sales,...entries],e);if(why)duplicates.push({line:r.line,reason:why});entries.push({...e,line:r.line})}
@@ -71,14 +71,14 @@ export async function sales(c:Context,name:string,p:Record<string,any>) {
    const value=valueOf(r.metric,p.value);need(value!==r.value,'Nothing to correct')
    return put(c,'sales',{...r,value,source:'form',versions:[...r.versions,{value:r.value,source:r.source,by:r.savedBy,at:r.savedAt}],savedBy:c.a.id,savedAt:c.now},r)
   }
-  const site=text(p.site,'site',80,true),date=text(p.date,'date',10);need(isDate(date),'Invalid date: use YYYY-MM-DD');need(salesSite(c.s,c.a,site),'You do not enter sales for this cafe',403)
+  const site=text(p.site,'site',80,true),date=text(p.date,'date',10);need(isDate(date),'Invalid date: use YYYY-MM-DD');need(salesSite(c.s,c.a,site),'You do not enter sales for this location',403)
   const metric=metricOf(p.metric),e={site,date,hour:hourOf(p.hour),metric,value:valueOf(metric,p.value)},why=clash(c.s.sales,e);need(!why,`${why}; correct it instead`,409)
   return put(c,'sales',{...e,source:'form',versions:[],savedBy:c.a.id,savedAt:c.now})
  }
  if(name==='sales.preview'){manager(c.a);keys(p,['csv','mapping','site']);return previewOf(c.s,c.a,p)}
  if(name==='sales.import') {
   manager(c.a);keys(p,['csv','mapping','site','fingerprint']);const v=await previewOf(c.s,c.a,p)
-  need(v.fingerprint===text(p.fingerprint,'fingerprint',64),'The file or the cafe’s sales changed since the preview; preview again',409)
+  need(v.fingerprint===text(p.fingerprint,'fingerprint',64),'The file or the location’s sales changed since the preview; preview again',409)
   need(!v.errors.length,`Fix rows first: ${v.errors.map(e=>`line ${e.line}`).join(', ')}`)
   need(!v.duplicates.length,`Duplicate rows refused: ${v.duplicates.map(d=>`line ${d.line}`).join(', ')}`,409)
   const ids=v.entries.map(({line,...e})=>put(c,'sales',{...e,source:'csv',versions:[],savedBy:c.a.id,savedAt:c.now}).id)

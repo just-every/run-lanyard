@@ -25,7 +25,7 @@ const unique=(value:unknown,label:string)=>{
  const result=value.map(v=>text(v,label));need(new Set(result).size===result.length,`Duplicate ${label}`);return result
 }
 function review(s:State,p:Record<string,any>,ownerEmail:string) {
- const on=date(p.date,'service date'),site=text(p.site,'cafe',80),jobs=unique(p.jobs,'eligible jobs'),participants=unique(p.participants,'eligible people')
+ const on=date(p.date,'service date'),site=text(p.site,'location',80),jobs=unique(p.jobs,'eligible jobs'),participants=unique(p.participants,'eligible people')
  need(jobs.every(id=>s.jobs.some(j=>j.id===id)),'Job not found',404)
  const people=participants.map(id=>{
   const person=s.staff.find(p=>p.id===id&&p.active&&!p.erased_at),profile=s.workforce.find(w=>w.staffId===id)
@@ -33,7 +33,7 @@ function review(s:State,p:Record<string,any>,ownerEmail:string) {
   return {id,revision:person.version,profileRevision:profile.revision}
  })
  const sources=poolSources(s,{date:on,site,jobs,participants})
- need(participants.every(id=>sources.some(x=>x.staffId===id)),'Every eligible person needs approved work in an eligible job at this cafe on this date',409)
+ need(participants.every(id=>sources.some(x=>x.staffId===id)),'Every eligible person needs approved work in an eligible job at this location on this date',409)
  need(!s.timesheets.some(t=>participants.includes(t.staffId)&&['submitted','returned'].includes(t.status)&&tipPieces(s,t).some(x=>x.site===site&&x.date===on)),'Decide pending time and corrections before approving a pool',409)
  need(!s.clocks.some(k=>participants.includes(k.staffId)&&!k.end&&localDate(k.start,s.timezone)<=on),'Resolve open punches before approving a pool',409)
  need(!s.clockissues.some(i=>i.status==='unresolved'&&participants.includes(i.staffId)&&localDate(i.capture?.input?.capturedAt??i.receivedAt,s.timezone)===on),'Resolve received offline captures before approving a pool',409)
@@ -69,7 +69,7 @@ export async function tipPoolCommand(c:Context,name:string,p:Record<string,any>)
   keys(p,['site','date','jobs','participants','inputs','declarationIds','corrects','reason'])
   need(date(p.date,'service date')<localDate(c.now,c.s.timezone),'Close the service date before reviewing its pool',409)
   const old=p.corrects?get(c.s,'tippools',p.corrects):undefined
-  if(old)need(approvedTipPools(c.s).some(r=>r.id===old.id)&&old.date===p.date&&old.site===p.site,'Correct the latest approved pool at its original cafe and date',409)
+  if(old)need(approvedTipPools(c.s).some(r=>r.id===old.id)&&old.date===p.date&&old.site===p.site,'Correct the latest approved pool at its original location and date',409)
   const rootId=old?.rootId??crypto.randomUUID(),facts=review(c.s,{...p,rootId},c.a.email)
   return put(c,'tippools',{...facts,rootId,corrects:old?.id??null,status:'draft',reason:text(p.reason,'eligibility and source review reason',500),sourceDigest:await sha(canonical(facts)),preparedBy:c.a.id,preparedAt:c.now})
  }

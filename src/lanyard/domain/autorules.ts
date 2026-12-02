@@ -27,7 +27,7 @@ export function reasons(s:State,rule:Row,t:Row,now:string):string[] {
   if(minute(t.start)!==minute(shift.start)||minute(t.end)!==minute(shift.end))out.push('not the scheduled start and end')
   if(t.breakMinutes!==shift.breakMinutes)out.push('breaks differ from the schedule')
  }
- if((shift?siteOf(s,shift):person?.site??'')!==rule.site)out.push('another cafe')
+ if((shift?siteOf(s,shift):person?.site??'')!==rule.site)out.push('another location')
  if(!t.breakAttestation)out.push('no break attestation')
  if(t.exceptions?.length)out.push(...t.exceptions.map((e:string)=>`exception: ${e}`))
  if(holidayBasis(s,t).length)out.push('holiday pay needs human review')
@@ -42,7 +42,7 @@ export function reasons(s:State,rule:Row,t:Row,now:string):string[] {
 }
 export async function preview(s:State,rule:Row,now:string) {
  const items=s.timesheets.filter(t=>t.status==='submitted').map(t=>{const why=reasons(s,rule,t,now);return {timesheetId:t.id,revision:t.revision,staffId:t.staffId,decision:why.length?'human':'approve',reasons:why}})
-  .filter(x=>!x.reasons.includes('another cafe'))
+  .filter(x=>!x.reasons.includes('another location'))
  return {ruleId:rule.id,version:rule.version,status:rule.status,digest:await sha(canonical({rule:[rule.id,rule.revision],items:items.map(x=>[x.timesheetId,x.revision,x.decision])})),items}
 }
 function approveBy(c:Context,rule:Row,t:Row) {
@@ -53,7 +53,7 @@ export async function autoRules(c:Context,name:string,p:Record<string,any>) {
  if(name==='autorule.save') {
   owner(c);keys(p,['id','revision','site'])
   const old=p.id===undefined?undefined:get(c.s,'autorules',p.id);if(old){exact(old,p);need(old.status!=='revoked','A revoked rule stays revoked',409)}
-  const site=text(p.site,'site',80,true);need(!c.s.autorules.some(r=>r!==old&&r.site===site&&r.status!=='revoked'),'This cafe already has a rule',409)
+  const site=text(p.site,'site',80,true);need(!c.s.autorules.some(r=>r!==old&&r.site===site&&r.status!=='revoked'),'This location already has a rule',409)
   // A new version starts paused: it approves nothing until the owner authorizes its preview.
   return put(c,'autorules',{site,status:'draft',version:(old?.version??0)+1,authorizedBy:null,authorizedStaffId:null,authorizedAt:null,history:[...(old?.history??[]),{version:(old?.version??0)+1,status:'draft',by:c.a.id,at:c.now}]},old)
  }

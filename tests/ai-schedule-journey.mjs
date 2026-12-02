@@ -100,7 +100,7 @@ export async function aiScheduleBrowser(){
    await page.goto(h.origin+`/app/schedule?week=${week}&site=${site}&view=draft`,{waitUntil:'networkidle'})
    const card=page.locator('#ai-schedule');if(!(await card.getAttribute('open')))await card.locator(':scope > summary').click()
    const upload=card.locator('[data-ai-upload]');if(!(await upload.isVisible()))await card.getByText('Start a new extraction',{exact:true}).click()
-   await upload.getByLabel('Cafe',{exact:true}).selectOption(site);await upload.getByLabel('Staffing request',{exact:true}).fill(consent().request)
+   await upload.getByLabel('Location',{exact:true}).selectOption(site);await upload.getByLabel('Staffing request',{exact:true}).fill(consent().request)
    await upload.getByLabel('Schedule image',{exact:true}).setInputFiles({name:photo.name,mimeType:photo.type,buffer:Buffer.from(png,'base64')});await upload.locator('[name=consent]').check();const prior=requests.length
    await action(page,upload.getByRole('button',{name:'Save consent and source'}),'ai.consent');assert.equal(requests.length,prior)
    const source=(await h.state()).aischedules.findLast(x=>x.status==='consented'),entry=()=>page.locator(`[data-ai-source="${source.id}"]`)

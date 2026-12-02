@@ -75,7 +75,7 @@ export function offerRules(c:Context,name:string,p:Record<string,any>) {
  // The replacement order: the owner, or a manager at their home cafe; the access-to-hours rule: the owner only.
  need(c.a.role==='owner'||c.a.role==='manager','Manager approval required',403);keys(p,['site','revision','order','rule','size','minutes','ranking','accessToHours'])
  const site=text(p.site,'site',80,true),old=c.s.offerrules.find(r=>r.site===site)
- if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===site,'Only a manager of this cafe can do this',403)
+ if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===site,'Only a manager of this location can do this',403)
  if(old)need(integer(typeof p.revision==='string'?Number(p.revision):p.revision,'revision',1,Number.MAX_SAFE_INTEGER)===old.revision,'Offer rule changed; reload before saving',409)
  const flag=p.accessToHours===undefined?Boolean(old?.accessToHours):p.accessToHours===true||p.accessToHours==='on'
  if(flag!==Boolean(old?.accessToHours))need(c.a.role==='owner','Only the owner sets access to hours',403)

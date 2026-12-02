@@ -14,7 +14,7 @@ export async function offline(c:Context,name:string,p:Record<string,any>) {
   const person=operator&&c.s.staff.find(r=>r.email.toLowerCase()===operator.email.toLowerCase()&&!r.erased_at)
   need(person,'Original employee no longer available for review',409)
   const home=c.s.staff.find(r=>r.id===c.a.staffId)?.site??''
-  need(c.a.role==='owner'||(person.site??'')===home,'Capture is outside your cafe',403)
+  need(c.a.role==='owner'||(person.site??'')===home,'Capture is outside your location',403)
   return report(c,p,person.id,actorId)
  }
  if(name==='clock.report') {
@@ -22,7 +22,7 @@ export async function offline(c:Context,name:string,p:Record<string,any>) {
  }
  if(name==='clockissue.resolve') {
   manager(c.a);keys(p,['commandId','id','revision','reason']);const r=get(c.s,'clockissues',p.id);exact(r,p)
-  need(r.staffId!==c.a.staffId,'You cannot resolve your own capture',403);need(issuesFor(c.s,c.a).some(x=>x.id===r.id),'Capture is outside your cafe',403)
+  need(r.staffId!==c.a.staffId,'You cannot resolve your own capture',403);need(issuesFor(c.s,c.a).some(x=>x.id===r.id),'Capture is outside your location',403)
   need(r.status==='unresolved','Capture is already resolved',409)
   return put(c,'clockissues',{...r,status:'resolved',resolution:{by:c.a.id,at:c.now,reason:text(p.reason,'resolution',500)}},r)
  }

@@ -18,23 +18,23 @@ const list=(v:unknown)=>v===undefined||v===''?[]:Array.isArray(v)?v:[v]
 export async function logbook(c:Context,name:string,p:Record<string,any>) {
  if(name==='log.read') {
   manager(c.a);keys(p,['id','revision']);const r=normalizeLog(get(c.s,'logbook',p.id));exact(r,p)
-  need(logScope(c.s,c.a,r.site),'Only the owner and this cafe’s managers read its logbook',403);need(r.author!==c.a.id,'You wrote this entry',409)
+  need(logScope(c.s,c.a,r.site),'Only the owner and this location’s managers read its logbook',403);need(r.author!==c.a.id,'You wrote this entry',409)
   need(!r.reads.some((x:any)=>x.by===c.a.id&&x.revision===(r.contentRevision??r.revision)),'Already acknowledged',409)
   return put(c,'logbook',{...r,reads:[...r.reads,{by:c.a.id,staffId:c.a.staffId??null,revision:r.contentRevision??r.revision,at:c.now}]},r)
  }
  if(name!=='log.save')return undefined
  manager(c.a);keys(p,['id','revision','site','date','category','text','mentions','shiftId','staffId','timesheetId','attachments'])
  const old=p.id?normalizeLog(get(c.s,'logbook',p.id)):undefined;if(old)exact(old,p)
- const site=old?.site??text(p.site,'cafe',80,true);need(logScope(c.s,c.a,site),'Only the owner and this cafe’s managers keep its logbook',403)
+ const site=old?.site??text(p.site,'location',80,true);need(logScope(c.s,c.a,site),'Only the owner and this location’s managers keep its logbook',403)
  const date=text(p.date,'date',10);need(DATE.test(date)&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date,'Invalid date')
  need(LOG_CATEGORIES.includes(p.category),'Choose sales notes, incident, maintenance, staffing or menu outage')
  const mentions=[...new Set(list(p.mentions).map(v=>text(v,'mention')))]
- for(const id of mentions)need(c.s.staff.some(v=>v.id===id&&v.active&&!v.erased_at&&v.role==='manager'&&(v.site??'')===site),'Mention a manager of this cafe',409)
+ for(const id of mentions)need(c.s.staff.some(v=>v.id===id&&v.active&&!v.erased_at&&v.role==='manager'&&(v.site??'')===site),'Mention a manager of this location',409)
  // Links: a shift at this cafe, a person at it, and an attendance exception (a timesheet with exceptions) at it.
  const links:Record<string,string>={}
- if(p.shiftId){const x=get(c.s,'shifts',p.shiftId);need(siteOf(c.s,x)===site,'Link a shift at this cafe',409);links.shiftId=x.id}
- if(p.staffId){const x=c.s.staff.find(v=>v.id===p.staffId&&!v.erased_at);need(x&&(x.site??'')===site,'Link a person at this cafe',409);links.staffId=x.id}
- if(p.timesheetId){const x=get(c.s,'timesheets',p.timesheetId);need(x.exceptions?.length&&homeOf(c.s,x.staffId)===site,'Link an attendance exception at this cafe',409);links.timesheetId=x.id}
+ if(p.shiftId){const x=get(c.s,'shifts',p.shiftId);need(siteOf(c.s,x)===site,'Link a shift at this location',409);links.shiftId=x.id}
+ if(p.staffId){const x=c.s.staff.find(v=>v.id===p.staffId&&!v.erased_at);need(x&&(x.site??'')===site,'Link a person at this location',409);links.staffId=x.id}
+ if(p.timesheetId){const x=get(c.s,'timesheets',p.timesheetId);need(x.exceptions?.length&&homeOf(c.s,x.staffId)===site,'Link an attendance exception at this location',409);links.timesheetId=x.id}
  const entryText=text(p.text,'entry',4000)
  let attachments=entryFiles(old)
  if(p.attachments!==undefined){
@@ -59,7 +59,7 @@ const name=(s:State,id:string|null|undefined)=>s.staff.find(p=>p.id===id)?.name?
 export function incidentText(s:State,a:Actor,id:string) {
  const r=logFor(s,a).find(x=>x.id===id);if(!r)fail('Not found',404);need(r.category==='incident','Only incident entries export',409)
  const shift=r.links.shiftId?s.shifts.find(x=>x.id===r.links.shiftId):undefined
- const lines=[`Lanyard logbook incident`,`Cafe: ${r.site||'Your cafe'}`,`Date: ${r.date}`,`Written by: ${r.byName} at ${r.at}`,`Entry: ${r.text}`,
+ const lines=[`Lanyard logbook incident`,`Location: ${r.site||'Your location'}`,`Date: ${r.date}`,`Written by: ${r.byName} at ${r.at}`,`Entry: ${r.text}`,
   ...entryFiles(r).map(f=>`Attachment: ${f.name} (${f.size} bytes, SHA-256 ${f.sha256})`),
   ...(r.links.staffId?[`Person: ${name(s,r.links.staffId)}`]:[]),...(shift?[`Shift: ${shift.start} to ${shift.end} (${name(s,shift.staffId)})`]:[]),
   ...(r.links.timesheetId?[`Attendance exception: ${(s.timesheets.find(t=>t.id===r.links.timesheetId)?.exceptions??[]).join(', ')}`]:[]),

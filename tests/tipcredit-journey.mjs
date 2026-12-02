@@ -94,7 +94,7 @@ export async function tipCreditBrowser() {
     const [r]=await Promise.all([page.waitForResponse(r=>r.url().includes('/app/action?name=tipcredit.save')),form.getByRole('button',{name:'Save tip credit',exact:true}).click()]);assert.equal(r.status(),200);await page.waitForLoadState('networkidle')
    }
    await as(h.owner);await page.goto(h.origin+'/app/payroll',{waitUntil:'networkidle'})
-   assert.ok((await card.innerText()).includes('No cafe has a tip-credit setup, so no workweek is checked.'))
+   assert.ok((await card.innerText()).includes('No location has a tip-credit setup, so no workweek is checked.'))
    // A California cafe cannot take a tip credit; the refusal is shown and nothing is saved.
    await setUp('Golden Gate','CA','16.90')
    assert.equal(await page.locator('.notice.error').innerText(),'California bars a tip credit: pay tipped employees there at least the full minimum wage in cash');assert.deepEqual((await h.state()).tipcredits,[])

@@ -14,8 +14,8 @@ export async function policyWorkerCommand(c:Context,name:string,p:Record<string,
  if(!['policy.worker.preview','policy.worker.save'].includes(name))return
  need(c.a.role==='owner','Only the owner maintains reviewed worker policy inputs',403)
  keys(p,['id','revision','site','from','staffId','legalBasis','evidenceReference','reviewReason','reviewDigest','normalWorkdayMinutes',...coverageKinds])
- const old=c.s.policies.find(r=>r.site===p.site);need(old,'Configure the cafe policy first',404)
- need(p.id===old.id,'Reload the cafe policy',409);exact(old,p)
+ const old=c.s.policies.find(r=>r.site===p.site);need(old,'Configure the location policy first',404)
+ need(p.id===old.id,'Reload the location policy',409);exact(old,p)
  const from=date(p.from,'effective date');need(from>=old.from,'Worker policy review cannot precede the current site policy',409)
  need(!c.s.periods.some(r=>['locked','closed'].includes(r.status)&&r.end>=from),'Worker policy changes cannot reach locked or closed payroll',409)
  const staffId=text(p.staffId,'person'),person=c.s.staff.find(r=>r.id===staffId&&r.active&&!r.erased_at);need(person,'Active staff required',404)

@@ -85,8 +85,8 @@ export function scheduleReview(s:State,week:string,reader?:Actor) {
   const total=cost(here,forecast?forecast.days.reduce((n:number,v:number)=>n+v,0)*100:null)
   if(total.unrated)warnings.push({kind:'missing rate',site,message:`${total.unrated} scheduled employee${total.unrated===1?' has':'s have'} no hourly rate; scheduled cost is incomplete.`})
   if(total.costIncomplete)warnings.push({kind:'incomplete cost',site,message:'Some scheduled cost inputs require review; the complete budget comparison is unknown.'})
-  if(!forecast)warnings.push({kind:'missing forecast',site,message:'No sales forecast is set for this cafe and week; labor percentage and budget comparison are unavailable.'})
-  else if(budgetPercent===null)warnings.push({kind:'missing budget',site,message:'No labor budget percentage is set for this cafe and week.'})
+  if(!forecast)warnings.push({kind:'missing forecast',site,message:'No sales forecast is set for this location and week; labor percentage and budget comparison are unavailable.'})
+  else if(budgetPercent===null)warnings.push({kind:'missing budget',site,message:'No labor budget percentage is set for this location and week.'})
   return {site,days:daily,...total,burden:estimate.burden}
  })
  for(const id of new Set(shifts.map(x=>x.staffId))){const p=profileOf(s,id),minutes=shifts.filter(x=>x.staffId===id).reduce((n,x)=>n+x.minutes,0);if(p&&minutes<p.minHours*60)warnings.push({kind:'minimum hours',site:s.staff.find(v=>v.id===id)?.site??'',message:`${s.staff.find(v=>v.id===id)?.name}: scheduled below employer-recorded minimum weekly hours (${p.minHours}).`})}

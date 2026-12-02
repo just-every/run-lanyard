@@ -45,7 +45,7 @@ async function preview(s:State,a:Actor,p:Record<string,any>,now:string) {
  const reviewed=await source(s,site,date,hour,position,now,o.id)
  need(o.status==='open'&&o.start>now,'Choose an open shift that has not started',409)
  need(o.approval==='manager','Demand coverage requires independent manager approval',409)
- need(o.week===reviewed.roster.week&&positionOf(s,o)===position&&o.start<reviewed.interval.end&&o.end>reviewed.interval.start,'Choose this cafe and position in the reviewed interval',409)
+ need(o.week===reviewed.roster.week&&positionOf(s,o)===position&&o.start<reviewed.interval.end&&o.end>reviewed.interval.start,'Choose this location and position in the reviewed interval',409)
  // Existing links remain reviewable when other staffing resolves the deficit.
  const linked=s.demandcoverage.some(r=>r.openShift.id===o.id&&r.site===site&&r.date===date&&r.hour===hour&&r.position===position)
  need(linked||reviewed.interval.uncoveredMinutes>0,'This interval has no forecast deficit',409)

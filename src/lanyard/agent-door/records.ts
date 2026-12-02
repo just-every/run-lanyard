@@ -32,7 +32,7 @@ export const resources: ResourceDefinition[] = Object.entries(kinds).map(([area,
 
 for (const area of ['forecasts','learning']) resources.push({
  uriTemplate: `lanyard://${area}/{id}`, name: `Consented ${area}`, scope: 'comparison.read', classes: ['standard'],
- description: 'Native cafe-limited comparison projection; grants, unknowns and source-text distrust are retained.',
+ description: 'Native location-limited comparison projection; grants, unknowns and source-text distrust are retained.',
  classify(record) {return [{class:'standard',facts:{measure:record.json?1:0}}]},
  async read(uri,ctx) {
   const match=new RegExp(`^lanyard://${area}/([^/?#]+)$`).exec(uri)

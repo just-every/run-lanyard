@@ -22,7 +22,7 @@ var DEMAND_DEFAULTS = { historyWeeks: 4, minSamples: 2, staleDays: 3, growthPerc
 var datePlus = (date, n) => new Date(Date.parse(date + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 var rulesOf = (s, site) => {
   const r = s.demandrules.find((x) => x.site === site);
-  return { revision: r?.revision ?? 0, ...DEMAND_DEFAULTS, events: [], roles: [], ...r ? Object.fromEntries(Object.entries(r).filter(([k]) => ["historyWeeks", "minSamples", "staleDays", "growthPercent", "events", "roles"].includes(k))) : {} };
+  return { revision: r?.revision ?? 0, ...DEMAND_DEFAULTS, events: [], roles: [], seasonality: null, ...r ? Object.fromEntries(Object.entries(r).filter(([k]) => ["historyWeeks", "minSamples", "staleDays", "growthPercent", "events", "roles", "seasonality"].includes(k))) : {} };
 };
 var staffing = (roles, cents) => roles.map((r) => {
   const minutes = Math.round(Math.max(r.minStaff * 60, cents * 60 / r.salesPerLaborHourCents));
@@ -36,7 +36,7 @@ function finish(hours, reasons, roles, minSamples) {
   const partial = hours.filter((x) => !x.override && x.samples > 0 && x.samples < minSamples);
   const all = [...reasons, ...partial.map((x) => `${x.time}: ${x.samples} prior ${x.samples === 1 ? "day" : "days"} of sales, ${minSamples} needed`)];
   const complete = all.length === 0;
-  return { status: complete ? "complete" : "incomplete", reasons: all, hours: hours.map((x) => ({ ...x, salesCents: x.override?.cents ?? x.baseCents, roles: complete && roles.length && (x.override?.cents ?? x.baseCents) ? staffing(roles, x.override?.cents ?? x.baseCents) : complete && (x.override?.cents ?? x.baseCents) !== null ? [] : null })) };
+  return { status: complete ? "complete" : "incomplete", reasons: all, hours: hours.map((x) => ({ ...x, salesCents: x.override?.cents ?? x.baseCents, roles: complete && (x.override?.cents ?? x.baseCents) !== null ? staffing(roles, x.override?.cents ?? x.baseCents) : null })) };
 }
 function demandCompute(s, site, date, asOf) {
   const rule = rulesOf(s, site), today = localDate(asOf, s.timezone), weekday = (/* @__PURE__ */ new Date(date + "T12:00:00Z")).getUTCDay();
@@ -44,14 +44,26 @@ function demandCompute(s, site, date, asOf) {
   const hourly = s.sales.filter((r) => r.site === site && r.metric === "sales" && r.hour !== null);
   const last = hourly.map((r) => r.date).sort().at(-1) ?? null;
   const dates = Array.from({ length: rule.historyWeeks }, (_, i) => datePlus(date, -7 * (i + 1))).filter((d) => d < today && !skip.has(d));
-  const factor = (1 + rule.growthPercent / 100) * (1 + (event?.upliftPercent ?? 0) / 100);
+  const month = (d) => Number(d.slice(5, 7)), seasonality = rule.seasonality;
+  const seasonalFactor = (d) => seasonality ? seasonality.months.find((x) => x.month === month(d))?.factorPercent : null;
+  const targetFactor = seasonalFactor(date), seasonalReasons = [];
+  if (seasonality) {
+    if (targetFactor === void 0) seasonalReasons.push(`missing employer-reviewed seasonal factor for target month ${month(date)}`);
+    const historicalMonths = [...new Set(hourly.filter((r) => dates.includes(r.date)).map((r) => month(r.date)))].sort((a, b) => a - b);
+    for (const m of historicalMonths) {
+      const f = seasonality.months.find((x) => x.month === m)?.factorPercent;
+      if (f === void 0) seasonalReasons.push(`missing employer-reviewed seasonal factor for historical month ${m}`);
+      else if (f === 0) seasonalReasons.push(`historical month ${m} has a zero seasonal factor and cannot be normalized`);
+    }
+  }
+  const factor = (1 + rule.growthPercent / 100) * (1 + (event?.upliftPercent ?? 0) / 100) * (seasonality ? (targetFactor ?? 0) / 100 : 1);
   const sources = [];
   const raw = Array.from({ length: 24 }, (_, hour) => {
     const found = dates.map((d) => ({ d, rows: hourly.filter((r) => r.date === d && r.hour === hour) })).filter((x) => x.rows.length);
     for (const x of found) for (const r of x.rows) sources.push(`${r.id}:${r.revision}`);
-    const values = found.map((x) => x.rows.reduce((n2, r) => n2 + r.value, 0)), n = values.length;
-    const { mean, sd } = n ? spread(values) : { mean: 0, sd: 0 };
-    const enough = n >= rule.minSamples, cv = mean > 0 ? sd / mean : sd === 0 ? 0 : 1;
+    const n = found.length, values = seasonalReasons.length ? [] : found.map((x) => x.rows.reduce((n2, r) => n2 + r.value, 0) / (seasonality ? seasonalFactor(x.d) / 100 : 1));
+    const { mean, sd } = values.length ? spread(values) : { mean: 0, sd: 0 };
+    const enough = n >= rule.minSamples && seasonalReasons.length === 0, cv = mean > 0 ? sd / mean : sd === 0 ? 0 : 1;
     return {
       hour,
       time: `${String(hour).padStart(2, "0")}:00`,
@@ -66,8 +78,8 @@ function demandCompute(s, site, date, asOf) {
       roles: null
     };
   });
-  const reasons = [];
-  if (!hourly.length) reasons.push("no hourly sales have been entered for this cafe");
+  const reasons = [...seasonalReasons];
+  if (!hourly.length) reasons.push("no hourly sales have been entered for this location");
   else if (last !== null && (Date.parse(today + "T00:00:00Z") - Date.parse(last + "T00:00:00Z")) / 864e5 > rule.staleDays) reasons.push(`stale inputs: the latest hourly sales entered are for ${last}, more than ${rule.staleDays} days before ${today}`);
   else if (!raw.some((x) => x.samples > 0)) reasons.push("no entered hourly sales on prior " + ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][weekday] + "s");
   const done = finish(raw, reasons, rule.roles, rule.minSamples);
@@ -81,7 +93,7 @@ function demandCompute(s, site, date, asOf) {
     asOf,
     source: "Manual (SALES-001)",
     ...done,
-    assumptions: { ruleRevision: rule.revision, historyWeeks: rule.historyWeeks, minSamples: rule.minSamples, staleDays: rule.staleDays, growthPercent: rule.growthPercent, event, roles: rule.roles, noStaffingAssumptions: !rule.roles.length },
+    assumptions: { ruleRevision: rule.revision, historyWeeks: rule.historyWeeks, minSamples: rule.minSamples, staleDays: rule.staleDays, growthPercent: rule.growthPercent, event, seasonality: seasonality ? { ...seasonality, targetMonth: month(date), targetFactorPercent: targetFactor ?? null } : null, roles: rule.roles, noStaffingAssumptions: !rule.roles.length },
     inputs: { lastSalesDate: last, sampleDates: [...new Set(raw.flatMap((x) => x.sampleDates))].sort(), sources: sources.sort() },
     totals: { salesCents: known.length ? known.reduce((n, x) => n + x.salesCents, 0) : null, requiredMinutes: done.status === "complete" ? Object.values(byRole).reduce((n, v) => n + v, 0) : null, byRole: done.status === "complete" ? byRole : null }
   };

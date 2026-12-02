@@ -5,11 +5,13 @@ import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { isRerOperatorEmail, operatorMail } from './mail.server.mjs'
+import { brandAccent } from './brand-accent'
 import branding from './branding.json'
 import { createBusinessSettings } from './modules/business-settings/index.ts'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
-const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
+const accentOf = (env?: Bindings) => brandAccent(env?.PRIMARY_COLOR) ?? brandAccent(branding.primaryColor)
+const themeOf = (env?: Bindings) => ({ href: '/rer-theme.css', productName: branding.name, accentColor: accentOf(env) })
 
 export interface Bindings {
  DB: D1Database
@@ -50,10 +52,12 @@ export interface Bindings {
  BUSINESS_COUNTRY?: string
  /** The company's three-letter currency, filled from the business profile at setup. */
  BUSINESS_CURRENCY?: string
+ /** Brand accent colour (#rrggbb), asked at setup and saved in src/branding.json. */
+ PRIMARY_COLOR?: string
 }
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
-export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
+export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: accentOf(env), signInPath: '/signin', theme: '/rer-theme.css' } })
 export function businessSettings(env: Bindings) {
  const native = createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
  return createBusinessSettings({ db: env.DB, trust: env.RER_BUSINESS_TRUST, business: {settings: 1, values: ['display_name'], team: {roles: {admin: 'admin', member: 'member'}}}, team: native.businessTeam })
@@ -88,7 +92,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  }
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme: themeOf(env) })
   if (setup) return setup
  }
  return null

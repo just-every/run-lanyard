@@ -14,7 +14,7 @@ export async function kioskCheck(c:Context,name:string,p:Record<string,any>){
  need(!k.photoRequired||current.photo_consent,'Photo policy requires the owner to approve photo custody at enrollment',403)
  const open=c.s.clocks.find(x=>x.staffId===c.a.staffId&&x.status==='open'),shift=name==='clock.in'?c.s.shifts.find(x=>x.id===checkClockIn(c.s,c.a.staffId!,String(p.capturedAt)).shiftId):undefined
  const site=name==='clock.in'?(shift?siteOf(c.s,shift):c.s.staff.find(x=>x.id===c.a.staffId)?.site):open?currentOf(c.s,open).site:k.site
- need(site===k.site,'Device is not approved for this shift cafe',403)
+ need(site===k.site,'Device is not approved for this shift location',403)
  need(!k.photo||k.photoRequired,'Photo collection is disabled on this device',403)
  if(k.photoFailure)need(k.photoRequired&&!k.photo&&['camera denied','camera failed','photo consent declined'].includes(k.photoFailure),'Choose an explicit photo failure')
  need(!k.photoRequired||k.photoFailure||k.photoConsent&&typeof k.photo==='string','Explicit photo consent and a photo are required for this punch',403)

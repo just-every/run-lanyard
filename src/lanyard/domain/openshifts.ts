@@ -42,7 +42,7 @@ function assign(c:Context,o:Row,staffId:string,pickup:Row|null) {
 }
 /** Until TEAM-001 brings site scopes, a manager posts and approves only at their home cafe; the owner at any. */
 function scoped(c:Context,site:string) {
- if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===site,'Only a manager of this cafe can do this',403)
+ if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===site,'Only a manager of this location can do this',403)
 }
 function recheck(c:Context,o:Row,staffId:string,mine:boolean) {
  need(o.status==='open','This open shift is no longer open',409);need(o.start>c.now,'This open shift has already started',409)

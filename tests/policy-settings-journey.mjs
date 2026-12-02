@@ -60,7 +60,7 @@ export async function policySettingsBrowser(){
    const account=page.getByLabel('Account',{exact:true});await account.focus()
    await page.getByRole('tooltip',{name:'Account menu',exact:true}).waitFor({state:'visible'})
    await account.click();await page.getByRole('link',{name:'Settings',exact:true}).click();await page.waitForLoadState('networkidle')
-   await page.locator('#policy-pick').waitFor({state:'visible'});const picker=page.locator('#policy-pick');await picker.getByLabel('Cafe',{exact:true}).selectOption(site)
+   await page.locator('#policy-pick').waitFor({state:'visible'});const picker=page.locator('#policy-pick');await picker.getByLabel('Location',{exact:true}).selectOption(site)
    await picker.getByRole('button',{name:'Open policy',exact:true}).click();await page.waitForLoadState('networkidle')
    const editor=page.locator('[data-policy-editor]')
    // Select shipped releases by the actual options, rather than pinning a catalog version.

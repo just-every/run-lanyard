@@ -544,12 +544,12 @@ export async function auditBrowser(){
    await page.goto(h.origin+'/app/audit?'+query,{waitUntil:'networkidle'})
    assert.ok((await page.locator('table').innerText()).includes('Review closing change'))
    assert.ok((await page.locator('table').innerText()).includes('sick-leave'))
-   assert.ok((await page.locator('table').innerText()).includes('Whole workweek across cafes'))
+   assert.ok((await page.locator('table').innerText()).includes('Whole workweek across locations'))
    assert.ok((await page.locator('table').innerText()).includes('Employee corrected closing time'))
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
    for(const width of [1440,390]){await page.setViewportSize({width,height:1000});if(process.env.AUDIT_SCREENS){await mkdir(process.env.AUDIT_SCREENS,{recursive:true});await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:join(process.env.AUDIT_SCREENS,`audit-${width}.png`)})
      await page.locator('tbody tr').filter({hasText:'Employee corrected closing time'}).first().scrollIntoViewIfNeeded();await page.screenshot({path:join(process.env.AUDIT_SCREENS,`audit-edits-${width}.png`)})
-     await page.locator('tbody tr').filter({hasText:'Whole workweek across cafes'}).first().scrollIntoViewIfNeeded();await page.screenshot({path:join(process.env.AUDIT_SCREENS,`audit-workweek-${width}.png`)})}}
+     await page.locator('tbody tr').filter({hasText:'Whole workweek across locations'}).first().scrollIntoViewIfNeeded();await page.screenshot({path:join(process.env.AUDIT_SCREENS,`audit-workweek-${width}.png`)})}}
    assert.deepEqual(errors,[])
    for(const [name,params,visible] of [['checks',await auditMinorChecks(h),'no-recorded-exceptions'],['cancellations',await auditScheduleChanges(h),'Service canceled by the customer']]){
     await page.setViewportSize({width:1440,height:1000})
@@ -570,7 +570,7 @@ export async function auditBrowser(){
    assert.ok((await page.locator('table').innerText()).includes(fixture.manual.id))
    assert.ok(!(await page.locator('main').innerText()).includes(fixture.foreign.id))
    assert.equal(await page.getByRole('link',{name:'Payroll',exact:true}).count(),0)
-   assert.equal(await page.getByLabel('Cafe',{exact:true}).getAttribute('readonly'),'')
+   assert.equal(await page.getByLabel('Location',{exact:true}).getAttribute('readonly'),'')
    const download=await page.getByRole('link',{name:'Download audit CSV'}).getAttribute('href')
    assert.equal(new URL(download,h.origin).searchParams.get('grantId'),grant.id)
    await page.getByRole('button',{name:'Show report'}).click();await page.waitForLoadState('networkidle')

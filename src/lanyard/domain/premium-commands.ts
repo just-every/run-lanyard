@@ -6,7 +6,7 @@ import {localDate} from './settings'
 import {premiumRule,premiumSources,premiumFacts,premiumCurrent,premiumFingerprint,premiumRecords,previousPremium} from './premiums'
 const bool=(v:any)=>v===true||v==='true'||v==='on'
 const version=(r:Row)=>{const {versions,...v}=r;return v}
-function scope(c:Context,site:string,staffId:string) {need(c.a.role==='owner'||c.a.role==='manager'&&c.s.staff.find(p=>p.id===c.a.staffId)?.site===site,'Only the owner or a manager of this cafe',403);need(c.a.staffId!==staffId,'You cannot review your own premium input',403)}
+function scope(c:Context,site:string,staffId:string) {need(c.a.role==='owner'||c.a.role==='manager'&&c.s.staff.find(p=>p.id===c.a.staffId)?.site===site,'Only the owner or a manager of this location',403);need(c.a.staffId!==staffId,'You cannot review your own premium input',403)}
 export function premiumCommand(c:Context,name:string,p:Record<string,any>) {
  if(!['premiumrule.save','premium.prepare','premium.decide'].includes(name))return undefined
  p={...p};for(const k of ['id','timeId','shiftId','staffId','reviewDate','reportedAt','canceledAt'])if(p[k]==='')delete p[k]
@@ -40,7 +40,7 @@ export function premiumCommand(c:Context,name:string,p:Record<string,any>) {
  need(c.s.staff.some(x=>x.id===staffId&&x.active&&!x.erased_at),'Active staff required')
  need(!old||old.staffId===staffId&&old.kind===p.kind&&Boolean(old.timeId)===Boolean(t),'A review must retain its employee, premium kind and worked/arrival source type',409)
  need(!old||(t?old.rootId===t.rootId:!old.timeId&&old.shiftId===shift?.id),'A review must retain its source timesheet lineage or arrival shift',409)
- if(p.kind==='reporting'){need(shift&&shift.status==='published'&&shift.staffId===staffId,'Reporting pay needs the employee’s published shift',409);need(!t||shift.start<t.end&&shift.end>t.start,'Source shift must overlap the approved work',409);need(!t?.site||t.site===(shift.site||site),'Reporting work and shift must be at the same cafe',409)}
+ if(p.kind==='reporting'){need(shift&&shift.status==='published'&&shift.staffId===staffId,'Reporting pay needs the employee’s published shift',409);need(!t||shift.start<t.end&&shift.end>t.start,'Source shift must overlap the approved work',409);need(!t?.site||t.site===(shift.site||site),'Reporting work and shift must be at the same location',409)}
  else need(t,'Split and spread premiums require approved actual work',409)
  let reportedAt:string|undefined,canceledAt:string|undefined
  if(!t){need(p.kind==='reporting','Only reporting pay can record a zero-work arrival');reportedAt=instant(p.reportedAt,'reported at');canceledAt=instant(p.canceledAt,'canceled at');need(reportedAt>=shift!.start&&reportedAt<shift!.end&&reportedAt<=canceledAt&&canceledAt<=c.now,'Record an actual arrival at the shift and a cancellation after arrival, no later than now')}
@@ -49,7 +49,7 @@ export function premiumCommand(c:Context,name:string,p:Record<string,any>) {
  const duplicate=premiumRecords(c.s).find(r=>r.id!==old?.id&&r.staffId===staffId&&r.kind===p.kind&&(p.kind==='reporting'?(t?r.rootId===t.rootId:r.shiftId===shift!.id):r.site===site&&r.date===on))
  need(!duplicate||!premiumCurrent(c.s,duplicate),'This source already has a premium review; use its exact revision',409)
  if(t)need(!c.s.claims.some(x=>x.time_id===t.id&&x.time_revision===t.revision),'Correct the exported timesheet before adding or changing a premium',409)
- const prior=previousPremium(c.s,t,p.kind,old??duplicate),rule=prior?.rule??premiumRule(c.s,site,on);need(rule,'Configure an effective premium rule for this cafe/date',409)
+ const prior=previousPremium(c.s,t,p.kind,old??duplicate),rule=prior?.rule??premiumRule(c.s,site,on);need(rule,'Configure an effective premium rule for this location/date',409)
  const facts=premiumFacts(c.s,candidate,t,shift,rule,prior),sourceDigest=premiumFingerprint(c.s,candidate)
  return put(c,'premiuminputs',{...candidate,status:'prepared',reason:text(p.reason,'premium reason',500),rule,code:rule.codes[p.kind],facts,allocations:facts.allocations,minutes:facts.minutes,costCents:facts.costCents,sourceDigest,replacesId:old?.replacesId??duplicate?.id??null,preparedBy:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
 }

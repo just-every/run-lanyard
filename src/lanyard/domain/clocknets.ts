@@ -35,7 +35,7 @@ export function checkNetwork(s:State,site:string,net:Net|undefined):{network?:Re
  const via=rule.ranges.some((r:string)=>inRange(ip,r))?'approved range':browser?'enrolled browser':null
  const network={ip,via,...(via==='enrolled browser'?{browserId:browser!.id}:{})}
  if(via)return {network,exceptions:[]}
- if(rule.mode==='refuse')fail(`Clock-in and clock-out at ${site||'this cafe'} work only from its approved networks or enrolled browsers.`,409)
+ if(rule.mode==='refuse')fail(`Clock-in and clock-out at ${site||'this location'} work only from its approved networks or enrolled browsers.`,409)
  return {network,exceptions:['off-network punch']}
 }
 /** CLOCK-004: the cafe a punch's network places it at (an approved range or enrolled browser of a cafe with a rule), or null. */

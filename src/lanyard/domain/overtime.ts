@@ -98,7 +98,7 @@ export function overtime(c:Context,name:string,p:Record<string,any>) {
  // A manager of the shift's cafe (or the owner) gives remaining premium work to a listed substitute.
  manager(c.a);keys(p,['shiftId','revision','staffId']);const r=get(c.s,'shifts',p.shiftId);exact(r,p)
  need(r.status==='published'&&!r.callout,'Only a published shift that is not called out',409);need(r.start>c.now,'This shift has already started',409)
- if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===siteOf(c.s,r),'Only a manager of this shift’s cafe can reassign it',403)
+ if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===siteOf(c.s,r),'Only a manager of this shift’s location can reassign it',403)
  const projected=project(c.s,r.staffId,localDate(r.start,c.s.timezone),c.now)
  need(projected.overtimeMinutes>0||('doubleMinutes' in projected&&projected.doubleMinutes>0),'No overtime is projected for this shift’s person',409)
  const to=text(p.staffId,'substitute',80);need(substitutes(c.s,r,c.now).some(x=>x.staffId===to),'This person is not a qualified substitute without overtime',409)

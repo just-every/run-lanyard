@@ -6,12 +6,12 @@ import {h,rows,form,field,hidden,card,disclosure,empty,staffOf} from './shared'
 import {sitesOf} from './week'
 
 function fields(s:any,r:any={}) {
- const where=r.revision?hidden('site',r.site)+hidden('revision',r.revision):`<label>Cafe<select name="site">${(sitesOf(s).length?sitesOf(s):['']).map(v=>`<option value="${h(v)}">${h(v||'Your cafe')}</option>`).join('')}</select></label>`
+ const where=r.revision?hidden('site',r.site)+hidden('revision',r.revision):`<label>Location<select name="site">${(sitesOf(s).length?sitesOf(s):['']).map(v=>`<option value="${h(v)}">${h(v||'Your location')}</option>`).join('')}</select></label>`
  return `<div class="fields">${where}${field('afterMinutes','On shifts longer than (minutes)',r.afterMinutes??360,'number','required min="60" max="1440"')}${field('deductMinutes','Deduct (minutes)',r.deductMinutes??30,'number','required min="1" max="120"')}</div><label class="check"><input type="checkbox" name="enabled" value="true" ${r.enabled===false?'':'checked'}> Deduct automatically when no meal is recorded</label>`
 }
 export function mealRulesCard(s:any) {
  const list=rows(s,'mealrules')
- const table=list.length?`<table class="list stack"><thead><tr><th>Cafe</th><th>Deduction</th><th>Status</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cafe">${h(r.site||'Your cafe')}</td><td data-label="Deduction">${h(r.deductMinutes)} min on shifts over ${h((r.afterMinutes/60).toFixed(1))} hours</td><td data-label="Status">${r.enabled?'On':'Off'}</td><td>${disclosure('Edit',form('mealrule.save','people',fields(s,r),'Save deduction','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No automatic meal deductions: staff record their own meal minutes.')
+ const table=list.length?`<table class="list stack"><thead><tr><th>Location</th><th>Deduction</th><th>Status</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Location">${h(r.site||'Your location')}</td><td data-label="Deduction">${h(r.deductMinutes)} min on shifts over ${h((r.afterMinutes/60).toFixed(1))} hours</td><td data-label="Status">${r.enabled?'On':'Off'}</td><td>${disclosure('Edit',form('mealrule.save','people',fields(s,r),'Save deduction','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No automatic meal deductions: staff record their own meal minutes.')
  return card('Meal deductions',`<p class="note">When nobody records a meal on a long shift, ${h(branding.name)} deducts it and asks the employee at clock-out whether they took it. A missed or interrupted meal is paid in full and flagged for approval; an unanswered deduction is flagged too.</p>${table}${disclosure('Add a deduction',form('mealrule.save','people',fields(s),'Save deduction','','secondary'))}`,'','meal-rules')
 }
 /** The clock-out question, when the person's cafe deducts meals. */

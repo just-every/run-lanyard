@@ -9,7 +9,7 @@ export const noticeFields=['shiftLeadMinutes','ackMinutes','offerLeadMinutes','e
 export function noticeCommand(c:Context,name:string,p:Record<string,any>) {
  if(name!=='noticerule.save')return undefined
  manager(c.a);keys(p,['site','revision',...noticeFields])
- const site=text(p.site,'site',80,true);need(salesSite(c.s,c.a,site),'Only a manager of this cafe',403)
+ const site=text(p.site,'site',80,true);need(salesSite(c.s,c.a,site),'Only a manager of this location',403)
  const old=c.s.noticerules.find(r=>r.site===site)
  if(old)need(Number(p.revision)===old.revision,'Reminder settings changed; reload before saving',409)
  const settings=Object.fromEntries(noticeFields.map(k=>[k,p[k]===undefined||p[k]===null||p[k]===''?null:integer(Number(p[k]),k,0,44640)]))

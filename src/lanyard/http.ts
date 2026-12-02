@@ -25,6 +25,7 @@ import { importCommand } from './movein'
 import { agentKeys, credentialCommand, fail, principal } from './credentials'
 import { renderApp } from './ui'
 import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './clockbrowsers'
+import { brandAccent } from '../brand-accent'
 import { timezone as zone } from './domain/settings'
 import { seedSetupRegion, setupRegionNotice } from './domain/region'
 
@@ -54,7 +55,7 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
   // A setup answer Lanyard did not apply (not a country or currency it knows, or the installation is already in use) is the owner's to read on People.
   const setupNotice=who.role==='owner'?setupRegionNotice(env,(snap as any).settings):undefined
-  return { ...snap, ...(setupNotice?{settings:{...(snap as any).settings,setupRegionNotice:setupNotice}}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
+  return { ...snap, ...(brandAccent(env.PRIMARY_COLOR)?{primaryColor:brandAccent(env.PRIMARY_COLOR)}:{}), ...(setupNotice?{settings:{...(snap as any).settings,setupRegionNotice:setupNotice}}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
 }
 
 async function execute(request: Request, env: Bindings, who: Actor, name: string, input: Record<string, unknown>) {

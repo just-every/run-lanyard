@@ -8,6 +8,7 @@ import {need,keys,text,keyed,sha} from './domain/model'
 import {restricted} from './domain/access'
 import {networkOf} from './clockbrowsers'
 import {startOf} from './domain/transfers'
+import {brandAccent} from '../brand-accent'
 import {kioskPage} from './ui/kiosk'
 const DEVICE='__Host-lanyard-kiosk',SESSION='__Host-lanyard-kiosk-person'
 const cookie=(name:string,token:string,age:number)=>`${name}=${token}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`
@@ -17,8 +18,8 @@ const audit=(env:Bindings,a:Actor,name:string,id:string)=>env.DB.prepare('INSERT
 export async function kioskAdmin(env:Bindings,a:Actor,name:string,p:Record<string,any>){
  need(a.role==='owner','Owner required for kiosk administration',403)
  if(name==='kiosk.enroll'){
-  keys(p,['site','label','photo','consent']);const site=text(p.site,'cafe',80),label=text(p.label,'label',80),s=await load(env.DB)
-  need(s.staff.some(p=>p.site===site),'Choose an existing cafe');need(typeof p.photo==='boolean'||['true','false'].includes(p.photo),'Choose photo policy')
+  keys(p,['site','label','photo','consent']);const site=text(p.site,'location',80),label=text(p.label,'label',80),s=await load(env.DB)
+  need(s.staff.some(p=>p.site===site),'Choose an existing location');need(typeof p.photo==='boolean'||['true','false'].includes(p.photo),'Choose photo policy')
   const photo=p.photo===true||p.photo==='true',photoConsent=p.consent===true||p.consent==='on';need(!photo||photoConsent,'Explicit approval of private photo custody required')
   const id=crypto.randomUUID(),value=random();await env.DB.batch([env.DB.prepare('INSERT INTO l_kiosk_devices(id,site,label,token_hash,photo,created_at,photo_consent) VALUES(?,?,?,?,?,?,?)').bind(id,site,label,await sha(value),photo?1:0,new Date().toISOString(),photoConsent?1:0),audit(env,a,name,id)])
   return {id,cookie:cookie(DEVICE,value,31536000)}
@@ -54,7 +55,7 @@ export async function kioskResponse(request:Request,env:Bindings):Promise<Respon
   need(['GET','POST'].includes(request.method),'Method not allowed',405)
   if(request.method==='POST')need(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Cross-site request refused',403)
   const d=await device(request,env)
-  if(path==='/app/kiosk')return kioskPage(d)
+  if(path==='/app/kiosk')return kioskPage({...d,...(brandAccent(env.PRIMARY_COLOR)?{primaryColor:brandAccent(env.PRIMARY_COLOR)}:{})})
   const raw=request.method==='POST'?await request.text():'';need(raw.length<160000,'Request is too large',413);let p:any={};if(raw){try{p=JSON.parse(raw)}catch{need(false,'Invalid JSON')}}
   if(path==='/api/lanyard/kiosk/enter'&&request.method==='POST'){keys(p,[]);const ended=await operatorAuth(env).signOut(request),response=json({entered:true});response.headers.append('set-cookie',ended.cookie);return response}
   if(path==='/api/lanyard/kiosk/signin'&&request.method==='POST'){
@@ -85,7 +86,7 @@ export async function kioskResponse(request:Request,env:Bindings):Promise<Respon
   }
   if(path==='/api/lanyard/kiosk/capture'&&request.method==='POST'){
    keys(p,['name','input','photo','photoConsent','photoFailure']);need(['clock.in','clock.out','clock.breakStart','clock.breakEnd','clock.transfer'].includes(p.name),'Kiosk may capture time only',403)
-   need(!p.input?.site||p.input.site===d.site,'Device is not approved for this cafe',403)
+   need(!p.input?.site||p.input.site===d.site,'Device is not approved for this location',403)
    const result=await command(env.DB,current.a,p.name,p.input,env.SESSION_SECRET,{...await networkOf(request,env),browsers:[{id:d.id,site:d.site}]},env.FILES,{deviceId:d.id,sessionHash:current.hash,site:d.site,language,photoRequired:p.name.startsWith('clock.break')?photoBreaks:p.name==='clock.transfer'?Boolean(d.photo):photoRequired,photo:p.photo,photoFailure:p.photoFailure,photoConsent:p.photoConsent===true})
    return json(result)
   }

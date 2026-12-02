@@ -63,7 +63,7 @@ export function questions(c:Context,name:string,p:Record<string,any>) {
  if(name==='injury.resolve') {
   // A safety follow-up is resolved with a reason by the owner or a manager of its cafe, never by the employee it concerns.
   manager(c.a);keys(p,['id','revision','reason']);const r=get(c.s,'injuries',p.id);exact(r,p);need(r.status==='open','This follow-up is not open',409)
-  if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===r.site,'Only a manager of this cafe',403)
+  if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===r.site,'Only a manager of this location',403)
   need(r.staffId!==c.a.staffId,'You cannot resolve your own follow-up',403)
   return put(c,'injuries',{...r,status:'resolved',resolution:{by:c.a.id,at:c.now,reason:text(p.reason,'reason',500)}},r)
  }

@@ -38,7 +38,7 @@ function capture(s:State,p:Staff):EligibilityMember {
   profile:profile?{id:profile.id,revision:profile.revision,jobs:[...profile.jobs],skills:[...profile.skills],certifications:profile.certifications.map((v:any)=>({name:v.name,expires:v.expires})),sites:[...profile.sites]}:null,
   jobs:s.jobs.filter(j=>profile?.jobs.includes(j.id)).map(j=>({id:j.id,revision:j.revision,name:j.name,skills:[...j.skills],certifications:[...j.certifications]}))}
 }
-function scope(c:Context,site:string){manager(c.a);need(salesSite(c.s,c.a,site),'Only a manager of this cafe',403)}
+function scope(c:Context,site:string){manager(c.a);need(salesSite(c.s,c.a,site),'Only a manager of this location',403)}
 function interval(p:Record<string,any>){const from=date(p.from,'effective first day'),until=p.until===undefined||p.until===''?null:date(p.until,'effective last day');need(!until||until>=from,'Last day precedes first day');return {from,until}}
 /** A request is employee-selected extra minutes per venue week, not preferred hours inferred as demand. */
 export function requestOn(s:State,staffId:string,on:string,asOf?:string) {

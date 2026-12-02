@@ -3,7 +3,7 @@ import {scheduledHolidayCost} from '../domain/holidays'
 import {hours,money} from './format'
 
 const back='/app/payroll#holidays'
-const cafe=(site='')=>field('site','Cafe',site,'text','maxlength="80"')
+const cafe=(site='')=>field('site','Location',site,'text','maxlength="80"')
 const choice=(name:string,label:string,value:boolean)=>`<label>${h(label)}<select name="${h(name)}" aria-label="${h(label)}"><option value="true"${value?' selected':''}>Yes</option><option value="false"${value?'':' selected'}>No</option></select></label>`
 
 function holidayForm(r:any={}) {
@@ -11,13 +11,13 @@ function holidayForm(r:any={}) {
 }
 
 function ruleForm(r:any={}) {
- return form('holidayrule.save',back,(r.id?exact(r):'')+`<div class="fields">${cafe(r.site)}${field('from','Effective from',r.from??'','date','required')}<label>Worked holiday premium<select name="mode" aria-label="Worked holiday premium"><option value="multiplier"${r.mode==='added'?'':' selected'}>Hourly rate multiplier</option><option value="added"${r.mode==='added'?' selected':''}>Added cents per hour</option></select></label>${field('value','Value: raw multiplier (at least 1) or added cents/hour (at least 0)',r.value??1,'number','required min="0" step="any"')}${field('nonWorkMinutes','Paid non-work minutes',r.nonWorkMinutes??0,'number','required min="0" max="1440" step="1"')}${choice('beforeAfter','Require attendance on the shifts before and after',Boolean(r.beforeAfter))}${field('code','Holiday payroll code',r.code??'','text','required maxlength="80"')}</div><p class="note">Enter 1.5 for time and a half, or choose added cents per hour and enter 250 for an extra $2.50/hour. The latest effective rule for the cafe applies.</p><p class="note">When attendance is required, the nearest published scheduled shift strictly before and after the holiday must each have approved time covering its full interval and payable minutes. Future or pending work waits for review; missing elapsed work makes the person ineligible.</p>`,'Save holiday rule','','secondary')
+ return form('holidayrule.save',back,(r.id?exact(r):'')+`<div class="fields">${cafe(r.site)}${field('from','Effective from',r.from??'','date','required')}<label>Worked holiday premium<select name="mode" aria-label="Worked holiday premium"><option value="multiplier"${r.mode==='added'?'':' selected'}>Hourly rate multiplier</option><option value="added"${r.mode==='added'?' selected':''}>Added cents per hour</option></select></label>${field('value','Value: raw multiplier (at least 1) or added cents/hour (at least 0)',r.value??1,'number','required min="0" step="any"')}${field('nonWorkMinutes','Paid non-work minutes',r.nonWorkMinutes??0,'number','required min="0" max="1440" step="1"')}${choice('beforeAfter','Require attendance on the shifts before and after',Boolean(r.beforeAfter))}${field('code','Holiday payroll code',r.code??'','text','required maxlength="80"')}</div><p class="note">Enter 1.5 for time and a half, or choose added cents per hour and enter 250 for an extra $2.50/hour. The latest effective rule for the location applies.</p><p class="note">When attendance is required, the nearest published scheduled shift strictly before and after the holiday must each have approved time covering its full interval and payable minutes. Future or pending work waits for review; missing elapsed work makes the person ineligible.</p>`,'Save holiday rule','','secondary')
 }
 
 function calendar(s:any) {
  const list=[...rows(s,'holidays')].sort((a,b)=>a.date.localeCompare(b.date)||a.site.localeCompare(b.site))
  const items=list.map(r=>`<li><strong>${h(r.date)} · ${h(r.name)}</strong> · ${h(r.site)} · ${h(r.source==='federal'?'Federal observed':'Company')} · ${r.enabled?'Included':'Removed'}${owner(s)?disclosure('Edit holiday',holidayForm(r),false,'inline-menu'):''}</li>`).join('')
- const setup=owner(s)&&s.settings?.country==='US'?disclosure('Seed observed US federal holidays',form('holiday.seed',back,`<div class="fields">${cafe()}${field('year','Calendar year','','number','required min="1971" max="9998" step="1"')}</div><p class="note">Seeding the same cafe and year again does not duplicate its federal dates.</p>`,'Seed federal calendar','','secondary'))+disclosure('Add a company holiday',holidayForm()):''
+ const setup=owner(s)&&s.settings?.country==='US'?disclosure('Seed observed US federal holidays',form('holiday.seed',back,`<div class="fields">${cafe()}${field('year','Calendar year','','number','required min="1971" max="9998" step="1"')}</div><p class="note">Seeding the same location and year again does not duplicate its federal dates.</p>`,'Seed federal calendar','','secondary'))+disclosure('Add a company holiday',holidayForm()):''
  return disclosure('Holiday calendar',(items?`<ul class="swap-list">${items}</ul>`:empty('No holidays in the calendar.','calendar'))+setup)
 }
 

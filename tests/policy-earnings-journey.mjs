@@ -162,7 +162,7 @@ export async function policyEarningsBrowser(){
    assert.match(await row('Overtime (approved)').innerText(),/4\.0 hrs/)
    assert.match(await row('Double time (approved)').innerText(),/1\.0 hrs/)
    assert.match(await row('Pending approval (not in the estimate)').innerText(),/2\.0 hrs/)
-   const daily=card.getByRole('table',{name:'Daily hours by cafe'})
+   const daily=card.getByRole('table',{name:'Daily hours by location'})
    assert.match(await daily.getByRole('row').filter({hasText:'Mon Oct 12 · East'}).innerText(),/5\.0 hrs/)
    assert.match(await daily.getByRole('row').filter({hasText:'Mon Oct 12 · West'}).innerText(),/8\.0 hrs/)
    assert.match(await card.innerText(),/\$431\.46/);assert.match(await card.innerText(),/weighted-average estimate/)

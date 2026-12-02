@@ -209,7 +209,7 @@ export async function tradeoffOvertimeApi(h) {
  await publish([...shifts,{staffId:f.alex.id,site:'Mission',start:local(days(f.week,5),'08:00'),end:local(days(f.week,5),'09:00'),breakMinutes:0}])
  comparison=await f.read()
  g=comparison.low.scheduledOvertime.groups.find(g=>g.staffId===f.alex.id)
- assert.equal(g.minutes,null);assert.ok(g.reasons.some(r=>r.includes('Cross-cafe')))
+ assert.equal(g.minutes,null);assert.ok(g.reasons.some(r=>r.includes('Cross-location')))
  assert.ok(!g.inputs.some(p=>p.date===days(f.week,5)))
  // Missing rates propagate to the premium rather than becoming a zero wage.
  const profile=(await h.state()).workforce.find(p=>p.staffId===f.alex.id)

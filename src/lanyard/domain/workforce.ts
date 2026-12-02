@@ -13,14 +13,14 @@ export function workforce(c:Context,name:string,p:Record<string,any>) {
  if(name==='job.save') {
   keys(p,['id','revision','name','skills','certifications'])
   const old=p.id?get(c.s,'jobs',p.id):undefined;if(old)exact(old,p)
-  if(old&&c.a.role==='manager')need(!c.s.workforce.some(r=>r.jobs.includes(old.id)&&c.s.staff.find(v=>v.id===r.staffId)?.site!==c.s.staff.find(v=>v.id===c.a.staffId)?.site),'The owner maintains jobs shared across cafes',403)
+  if(old&&c.a.role==='manager')need(!c.s.workforce.some(r=>r.jobs.includes(old.id)&&c.s.staff.find(v=>v.id===r.staffId)?.site!==c.s.staff.find(v=>v.id===c.a.staffId)?.site),'The owner maintains jobs shared across locations',403)
   const label=text(p.name,'job name',80);need(!c.s.jobs.some(j=>j.id!==old?.id&&j.name===label),'Job name already exists',409)
   return put(c,'jobs',{name:label,skills:list(p.skills,'skills'),certifications:list(p.certifications,'certifications'),by:c.a.id,at:c.now,versions:old?[...(old.versions??[]),version(old)]:[]},old)
  }
  keys(p,['id','revision','staffId','jobs','skills','certifications','sites','preferences','minHours','maxHours','classification','employmentType','startDate','rates'])
  const person=staff(c,p.staffId)
  // Existing cafe management scope; owner acts for the missing payroll administrator role.
- need(c.a.role==='owner'||person.site===c.s.staff.find(x=>x.id===c.a.staffId)?.site,'Only a manager of this cafe',403)
+ need(c.a.role==='owner'||person.site===c.s.staff.find(x=>x.id===c.a.staffId)?.site,'Only a manager of this location',403)
  const old=profileOf(c.s,person.id);if(old){need(p.id===old.id,'Use the existing profile revision',409);exact(old,p)}else need(!p.id,'Profile not found',404)
  const jobs=list(p.jobs,'jobs');need(jobs.every(id=>c.s.jobs.some(j=>j.id===id)),'Job not found',404)
  const skills=list(p.skills,'skills'),sites=list(p.sites,'eligible sites');need(sites.length,'Choose at least one eligible site')

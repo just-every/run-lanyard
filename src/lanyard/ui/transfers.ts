@@ -19,6 +19,6 @@ export function transferFields(s:any,open:any) {
  if(!profile?.jobs?.length)return ''
  const now=open?current(s,open):{job:'',site:''}
  const jobs=profile.jobs.map((id:string)=>html(s)`<option value="${h(id)}"${id===now.job?' selected':''}>${h(jobName(s,id))}</option>`).join('')
- const sites=profile.sites.length>1?html(s)`<label>Cafe<select name="transferSite">${profile.sites.map((v:string)=>html(s)`<option value="${h(v)}"${v===now.site?' selected':''}>${h(v)}</option>`).join('')}</select></label>`:''
+ const sites=profile.sites.length>1?html(s)`<label>Location<select name="transferSite">${profile.sites.map((v:string)=>html(s)`<option value="${h(v)}"${v===now.site?' selected':''}>${h(v)}</option>`).join('')}</select></label>`:''
  return html(s)`<div class="fields" data-transfer><label>Job<select name="transferJob">${jobs}</select></label>${sites}<button type="submit" class="secondary" data-command="clock.transfer" formnovalidate>Change job</button></div>`
 }

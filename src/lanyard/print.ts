@@ -7,7 +7,7 @@ export function postingPdf(posting:Record<string,any>):Uint8Array<ArrayBuffer> {
  const tz=posting.timezone,f=posting.filter
  // Employee copies already retain their printed name in every row, including older postings.
  const personName=f.staffId?posting.rows[0]?.name:null
- const scope=[f.site||'All cafes',f.position,personName].filter(Boolean).join(' · ')
+ const scope=[f.site||'All locations',f.position,personName].filter(Boolean).join(' · ')
  const lines:Line[]=[
   {cells:[[0,`Lanyard schedule · ${scope}`]],size:16,bold:true},
   {cells:[[0,`Week of ${day(posting.week)}, ${posting.week.slice(0,4)} · published revision ${posting.rosterRevision}, ${stamp(posting.publishedAt,tz)}`]],gap:4},

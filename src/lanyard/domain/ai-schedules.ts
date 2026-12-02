@@ -30,12 +30,12 @@ export async function aiCommand(c:Context,name:string,p:Record<string,any>,confi
   keys(p,['week','site','request','image','consent'])
   need(p.consent===true||p.consent==='on','Explicit authorization is required before sharing with OpenAI')
   const week=text(p.week,'week',10),date=new Date(week+'T00:00:00Z');need(/^\d{4}-\d{2}-\d{2}$/.test(week)&&Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===week&&date.getUTCDay()===1,'Choose a Monday week')
-  const site=text(p.site,'cafe',80);need(c.s.staff.some(w=>w.active&&!w.erased_at&&w.site===site),'Choose a cafe with active employees')
+  const site=text(p.site,'location',80);need(c.s.staff.some(w=>w.active&&!w.erased_at&&w.site===site),'Choose a location with active employees')
   need(typeof p.request==='string'&&p.request.length<=8000,'Use at most 8,000 characters for the staffing request')
   const request=p.request.trim(),image=imageInput(p.image);need(request||image,'Provide a request or a schedule image')
   need(config.OPENAI_API_KEY,'AI extraction is not configured. The owner must supply OPENAI_API_KEY privately.',503)
   const model=text(aiModel(config),'AI model',100),inputDigest=await keyed(c.secret??'',JSON.stringify({request,image,week,site,model}))
-  return receipt(put(c,'aischedules',{week,site,timezone:c.s.timezone,request,image,inputDigest,baseDigest:await aiWeekDigest(c.s,week),status:'consented',consent:{actor:c.a.id,at:c.now,provider:'OpenAI',model,notice:'Source, request, cafe employee names and existing cafe schedule sent only for this extraction. Local source erasable; provider retention and disconnected backups remain outside app erasure.'}}))
+  return receipt(put(c,'aischedules',{week,site,timezone:c.s.timezone,request,image,inputDigest,baseDigest:await aiWeekDigest(c.s,week),status:'consented',consent:{actor:c.a.id,at:c.now,provider:'OpenAI',model,notice:'Source, request, location employee names and existing location schedule sent only for this extraction. Local source erasable; provider retention and disconnected backups remain outside app erasure.'}}))
  }
  const r=get(c.s,'aischedules',p.id);exact(r,p);need(r.status!=='erased','This source was erased',409)
  if(name==='ai.erase'){

@@ -17,7 +17,7 @@ window.LanyardSchedule={start({localToUTC}) {
   live.replaceChildren();node('h3','Unsaved schedule review',live)
   node('p',`${review.added.length} added · ${review.removed.length} removed · ${review.unchanged.length} unchanged. Nothing sent to employees.`,live)
   const warnings=node('ul',undefined,live);for(const c of review.conflicts)node('li',`Conflict: ${c.reason}`,warnings)
-  for(const w of review.warnings)node('li',`${w.site||'Cafe'}${w.date?' · '+w.date:''}: ${w.message}`,warnings)
+  for(const w of review.warnings)node('li',`${w.site||'Location'}${w.date?' · '+w.date:''}: ${w.message}`,warnings)
   for(const d of review.days)node('p',`${d.date}: ${d.headcount} people · ${d.shifts} shifts · ${d.minutes/60} hours · $${(d.costCents/100).toFixed(2)} estimated · ${d.gaps} known gaps`,live)
   const diff=node('details',undefined,live);node('summary','Employee-facing change preview',diff)
   node('p','Each employee will see only changes to their own shifts after publication. Changed shifts appear as removed and added.',diff)

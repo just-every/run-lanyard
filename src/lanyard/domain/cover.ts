@@ -46,7 +46,7 @@ export function shortlist(s:State,shift:Row) {
 /** A manager acts on the same cafe scope as the live attendance board. */
 function manages(c:Context,r:Row) {
  manager(c.a)
- if(c.a.role==='manager')need((c.s.staff.find(p=>p.id===c.a.staffId)?.site??'')===siteOf(c.s,r),'Only a manager of this cafe',403)
+ if(c.a.role==='manager')need((c.s.staff.find(p=>p.id===c.a.staffId)?.site??'')===siteOf(c.s,r),'Only a manager of this location',403)
 }
 /** Each offer pins the assignment revision and expires at its real shift end.
  * With no saved cafe rule, the preferred-first shortlist is offered in that order;

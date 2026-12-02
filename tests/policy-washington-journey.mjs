@@ -161,7 +161,7 @@ export async function policyWashingtonBrowser(){
    await page.getByRole('tooltip',{name:'Account menu',exact:true}).waitFor({state:'visible'})
    await account.click();await page.getByRole('link',{name:'Settings',exact:true}).click();await page.waitForLoadState('networkidle')
    const picker=page.locator('#policy-pick')
-   await picker.getByLabel('Cafe',{exact:true}).selectOption(site)
+   await picker.getByLabel('Location',{exact:true}).selectOption(site)
    await picker.getByLabel('Policy preset',{exact:true}).selectOption('WA')
    await picker.getByRole('button',{name:'Open policy',exact:true}).click();await page.waitForLoadState('networkidle')
    const worker=page.locator('#worker-policy')

@@ -47,7 +47,7 @@ export function attendance(c:Context,name:string,p:Record<string,any>) {
  if(name==='attendance.acknowledge') {
   // A manager of the shift's cafe (or the owner) records that they are handling an alert; only a punch or approved time closes it.
   manager(c.a);keys(p,['shiftId','note']);const x=get(c.s,'shifts',p.shiftId)
-  if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===siteOf(c.s,x),'Only a manager of this cafe',403)
+  if(c.a.role==='manager')need((c.s.staff.find(v=>v.id===c.a.staffId)?.site??'')===siteOf(c.s,x),'Only a manager of this location',403)
   const row=board(c.s,{...c.a,role:'owner'},c.now).find(r=>r.shiftId===x.id);need(row?.alert,'This shift has no open attendance alert',409)
   return put(c,'attendacks',{shiftId:x.id,staffId:x.staffId,kind:row.alert.kind,note:text(p.note,'note',280),by:c.a.id,byName:actorName(c),at:c.now})
  }

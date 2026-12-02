@@ -24,16 +24,16 @@ function administerSite(c:Context,site:string,staffId?:string){
  if(c.a.role==='owner')return
  need(!c.s.accessgrants.some(g=>g.staffId===c.a.staffId&&!g.revoked&&!g.archivedAt&&c.s.accesslevels.some(l=>l.id===g.levelId&&(l.businessId||l.departmentId))),'Only the owner administers organization-scoped levels',403)
  const home=c.s.staff.find(x=>x.id===c.a.staffId)?.site
- need(c.a.role==='manager'&&home===site,'Only your own cafe',403)
- if(staffId)need(c.s.staff.some(x=>x.id===staffId&&x.site===home),'Only people at your own cafe',403)
+ need(c.a.role==='manager'&&home===site,'Only your own location',403)
+ if(staffId)need(c.s.staff.some(x=>x.id===staffId&&x.site===home),'Only people at your own location',403)
 }
 export function accessCommand(c:Context,name:string,p:Record<string,any>){
  if(!name.startsWith('access.'))return undefined
  need(c.a.role!=='agent'&&(c.a.role==='owner'||c.a.role==='manager'),'Access administrator required',403)
  if(name==='access.defaults.create'){
   need(c.a.role==='owner','Only the owner initializes role defaults',403);keys(p,['site']);const site=text(p.site,'site',80)
-  need(c.s.locations.some(l=>l.site===site)||c.s.staff.some(x=>x.site===site),'Choose an existing cafe')
-  need(!c.s.accesslevels.some(l=>l.site===site&&(l.defaultRole||defaultRoles.some(role=>role.toLowerCase()===l.name.toLowerCase()))),'A role default name already exists at this cafe',409)
+  need(c.s.locations.some(l=>l.site===site)||c.s.staff.some(x=>x.site===site),'Choose an existing location')
+  need(!c.s.accesslevels.some(l=>l.site===site&&(l.defaultRole||defaultRoles.some(role=>role.toLowerCase()===l.name.toLowerCase()))),'A role default name already exists at this location',409)
   return defaultRoles.map(role=>put(c,'accesslevels',{site,name:role,defaultRole:role,permissions:[],changes:[{actor:c.a.id,at:c.now,before:[],after:[]}]}))
  }
  if(name==='access.restore'){
@@ -61,7 +61,7 @@ export function accessCommand(c:Context,name:string,p:Record<string,any>){
   if(old)need((old.businessId??'')===businessId&&(old.departmentId??'')===departmentId,'Cannot move an access level scope',409)
   if(!businessId)administerSite(c,site)
   if(old){exact(old,p);need(old.site===site,'Cannot move an access level',409)}
-  need(businessId||c.s.locations.some(l=>l.site===site)||c.s.staff.some(x=>x.site===site),'Choose an existing cafe')
+  need(businessId||c.s.locations.some(l=>l.site===site)||c.s.staff.some(x=>x.site===site),'Choose an existing location')
   need(Array.isArray(p.permissions)&&p.permissions.every((v:any)=>catalog.includes(v))&&new Set(p.permissions).size===p.permissions.length,'Choose catalog permissions')
   const held=permissions(c.s,c.a,site)
   need(c.a.role==='owner'||[...(old?.permissions??[]),...p.permissions].every((v:string)=>held.includes(v)),'Cannot create or change a level beyond your permissions',403)
@@ -70,7 +70,7 @@ export function accessCommand(c:Context,name:string,p:Record<string,any>){
  }
  if(name==='access.grant'){
   keys(p,['levelId','staffId','site']);const level=get(c.s,'accesslevels',p.levelId),site=text(p.site,'site',80)
-  need(levelSite(c.s,level,site),'Level is scoped to another cafe',403)
+  need(levelSite(c.s,level,site),'Level is scoped to another location',403)
   if(level.businessId||level.departmentId)need(c.a.role==='owner','Only the owner grants organization-scoped levels',403)
   administerSite(c,site,String(p.staffId))
   need(c.s.staff.some(x=>x.id===p.staffId&&x.active&&!x.erased_at),'Active person required')
@@ -105,13 +105,13 @@ function sitesFor(s:State,name:string,p:Record<string,any>):string[]{
 export function authorizeCommand(c:Context,name:string,p:Record<string,any>){
  if(c.a.role==='manager'&&!restricted(c.s,c.a)&&['time.prepare','time.approve','time.edit','time.return','time.resolve','leave.decide','pattern.decide'].includes(name)){
   const sites=sitesFor(c.s,name,p),home=c.s.staff.find(person=>person.id===c.a.staffId)?.site??''
-  need(sites.length&&sites.every(site=>site===home),'Only a manager of this cafe can review this record',403)
+  need(sites.length&&sites.every(site=>site===home),'Only a manager of this location can review this record',403)
  }
  if(!restricted(c.s,c.a)||name.startsWith('access.')||name.startsWith('chat.'))return
  if(personal.has(name)){if(p.staffId)need(p.staffId===c.a.staffId,'Only your own record',403);c.a={...c.a,nativeRole:c.a.role,role:'staff'};return}
  const permission=commandPermissions[name];need(permission,'This command is unavailable to custom levels',403)
  if(name==='time.approveMany'){need(c.s.accessgrants.some(g=>g.staffId===c.a.staffId&&!g.revoked&&!g.archivedAt&&allowed(c.s,c.a,'time.approve',g.site)),'Time approval permission required',403);c.a={...c.a,nativeRole:c.a.role,role:'manager'};return}
- const sites=sitesFor(c.s,name,p);need(sites.length&&sites.every(site=>allowed(c.s,c.a,permission,site)),'Permission not granted at this cafe',403)
+ const sites=sitesFor(c.s,name,p);need(sites.length&&sites.every(site=>allowed(c.s,c.a,permission,site)),'Permission not granted at this location',403)
  const targets=commandTargets(c.s,name,p)
  need(targets.every(x=>allowed(c.s,c.a,permission,siteOf(c.s,x),x.staffId)),'Permission not granted for this department',403)
  if(permission==='payroll.export')need(targets.every(x=>allowed(c.s,c.a,'wages.view',siteOf(c.s,x),x.staffId)),'Payroll requires wage permission',403)

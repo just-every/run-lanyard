@@ -27,8 +27,8 @@ export function aiReview(c:Context,r:Row,input:unknown) {
   if(!reviewed.confirmed)issue('confirmed','Confirm this row against its sources, including any exclusion.')
   if(reviewed.omit)continue
   const person=c.s.staff.find(p=>p.id===reviewed.staffId&&p.active&&!p.erased_at&&p.site===r.site)
-  if(!person)issue('staffId','Choose an active employee at the selected cafe; ambiguous names require a correction.')
-  if(reviewed.site!==r.site)issue('site','The cafe must match the consented source scope.')
+  if(!person)issue('staffId','Choose an active employee at the selected location; ambiguous names require a correction.')
+  if(reviewed.site!==r.site)issue('site','The location must match the consented source scope.')
   const at=(field:'start'|'end')=>{const local=reviewed[`${field}Local`],choice=reviewed[`${field}Choice`],candidates=aiLocalCandidates(local,r.timezone)
    if(!candidates.length){issue(field,'Use a valid local time. This time is missing or does not exist at the venue.');return ''}
    if(candidates.length>1&&!candidates.includes(choice)){issue(field,'This local time repeats. Choose the exact UTC occurrence after checking the source.',candidates);return ''}

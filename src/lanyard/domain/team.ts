@@ -32,7 +32,7 @@ export function team(c:Context,name:string,p:Record<string,any>) {
  manager(c.a);keys(p,['site','scope','hidden','revision'])
  const site=text(p.site,'site',80,true),old=c.s.teamviews.find(v=>v.site===site)
  if(old)need(integer(p.revision,'revision',1,Number.MAX_SAFE_INTEGER)===old.revision,'Team view changed; reload before saving',409)
- need(SCOPES.includes(p.scope),'Choose whole cafe or own position only')
+ need(SCOPES.includes(p.scope),'Choose whole location or own position only')
  const list=p.hidden===undefined?[]:p.hidden
  need(Array.isArray(list)&&list.length<=500,'Invalid hidden people')
  const hidden=[...new Set(list.map((id:unknown)=>text(id,'staffId')))] as string[]

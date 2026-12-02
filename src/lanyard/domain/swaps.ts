@@ -59,7 +59,7 @@ export function swaps(c:Context,name:string,p:Record<string,any>) {
   keys(p,['shiftId','revision','to','theirShiftId','note']);const me=self(c.a)!,mine=get(c.s,'shifts',p.shiftId)
   need(mine.staffId===me,'Only your own shift',403);exact(mine,p)
   const theirs=p.theirShiftId?get(c.s,'shifts',p.theirShiftId):null,to=theirs?theirs.staffId:text(p.to,'coworker',80)
-  need(!p.to||p.to===to,'Choose that coworker’s own shift to exchange');need(coworker(c.s,me,to),'Choose an eligible coworker at your cafe',409)
+  need(!p.to||p.to===to,'Choose that coworker’s own shift to exchange');need(coworker(c.s,me,to),'Choose an eligible coworker at your location',409)
   need(!c.s.swaps.some(w=>OPEN.includes(w.status)&&w.give.shiftId===mine.id&&w.toId===to&&(w.take?.shiftId??null)===(theirs?.id??null)),'You already proposed this swap',409)
   const w={fromId:me,toId:to,give:pin(c.s,mine),take:theirs?pin(c.s,theirs):null,note:text(p.note,'note',280,true),status:'proposed',proposedAt:c.now}
   return put(c,'swaps',{...w,overtime:recheck(c,w,me).overtime})
@@ -79,7 +79,7 @@ export function swaps(c:Context,name:string,p:Record<string,any>) {
   need(w.status==='accepted','Only a swap both people agreed to can be decided',409);need(c.a.staffId!==w.fromId&&c.a.staffId!==w.toId,'You cannot decide your own swap',403)
   // Until TEAM-001 brings site scopes, a manager decides swaps whose shifts are all at their home cafe; the owner decides any.
   const home=c.s.staff.find(v=>v.id===c.a.staffId)?.site??''
-  if(c.a.role==='manager')need([w.give,w.take].every(x=>!x||(restricted(c.s,c.a)?allowed(c.s,c.a,'swap.approve',x.site):x.site===home)),'Only a manager of this shift’s cafe can decide this swap',403)
+  if(c.a.role==='manager')need([w.give,w.take].every(x=>!x||(restricted(c.s,c.a)?allowed(c.s,c.a,'swap.approve',x.site):x.site===home)),'Only a manager of this shift’s location can decide this swap',403)
   need(['approved','refused'].includes(p.decision),'Invalid decision');const note=text(p.note,'note',280,true)
   if(p.decision==='refused')return put(c,'swaps',{...w,status:'refused',decisionNote:note,decidedBy:c.a.id,decidedAt:c.now},w)
   const {give,take,overtime}=recheck(c,w,'manager')

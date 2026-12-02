@@ -32,15 +32,15 @@ export function tipCredit(c:Context,name:string,p:Record<string,any>) {
  need(c.a.role==='owner','Only the payroll administrator (the owner) can do this',403)
  keys(p,['id','revision','site','state','minimumWage','from','tippedJobs'])
  needUsRules(c.s,'Tip credits')
- const site=text(p.site,'cafe',80),state=text(p.state,'state',2).toUpperCase()
+ const site=text(p.site,'location',80),state=text(p.state,'state',2).toUpperCase()
  need(Object.hasOwn(STATES,state),'Choose a US state or DC')
  need(!NO_TIP_CREDIT.includes(state),`${STATES[state]} bars a tip credit: pay tipped employees there at least the full minimum wage in cash`,409)
- const minimum=cents(p.minimumWage);need(minimum!==null&&minimum>=FEDERAL_MINIMUM,'Enter the minimum wage that applies at this cafe: at least the federal $7.25')
+ const minimum=cents(p.minimumWage);need(minimum!==null&&minimum>=FEDERAL_MINIMUM,'Enter the minimum wage that applies at this location: at least the federal $7.25')
  const from=date(p.from,'effective date'),list=Array.isArray(p.tippedJobs)?p.tippedJobs:p.tippedJobs?[p.tippedJobs]:[]
  need(list.length>0&&list.length<=100,'Choose the jobs whose work produces tips')
  const tippedJobs=[...new Set(list.map((v:unknown)=>text(v,'tipped job',80)))];need(tippedJobs.every(id=>c.s.jobs.some(j=>j.id===id)),'Job not found',404)
  const old=c.s.tipcredits.find(r=>r.site===site)
- if(old){need(p.id===old.id,'This cafe already has a tip-credit setup; change it from a date instead',409);exact(old,p)}else need(!p.id,'Tip-credit setup not found',404)
+ if(old){need(p.id===old.id,'This location already has a tip-credit setup; change it from a date instead',409);exact(old,p)}else need(!p.id,'Tip-credit setup not found',404)
  // A version from the same date replaces that version; earlier ones keep checking their weeks.
  const versions=[...(old?.versions??[]).filter((v:any)=>v.from!==from),{from,state,minimumWageCents:minimum,tippedJobs,savedBy:c.a.id,savedAt:c.now}].sort((a:any,b:any)=>a.from.localeCompare(b.from))
  return put(c,'tipcredits',{site,versions},old)

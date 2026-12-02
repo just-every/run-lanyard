@@ -38,14 +38,14 @@ export async function credentialCommand(request: Request, env: Bindings, who: Ac
     const scopes = input.scopes ?? [], cafes = input.cafes ?? []
     const companyAgents = input.companyAgents === true || input.companyAgents === 'on'
     if (!Array.isArray(scopes) || scopes.some(v => v !== 'comparison.read') || scopes.length > 1) return fail('Unknown preparation key scope')
-    if (!Array.isArray(cafes) || cafes.length > 100 || cafes.some(v => typeof v !== 'string' || !v.trim() || v !== v.trim() || v.length > 80 || /[\u0000-\u001f\u007f]/.test(v) || v === '*')) return fail('Choose named cafes')
+    if (!Array.isArray(cafes) || cafes.length > 100 || cafes.some(v => typeof v !== 'string' || !v.trim() || v !== v.trim() || v.length > 80 || /[\u0000-\u001f\u007f]/.test(v) || v === '*')) return fail('Choose named locations')
     if (companyAgents && !scopes.length) fail('Company comparison access requires the separately consented scope')
     if (scopes.length) {
       if (input.comparisonConsent !== true) fail('Consent to the repeated aggregate cost disclosure before granting comparison.read')
-      if (!cafes.length || new Set(cafes).size !== cafes.length) fail('Choose at least one distinct named cafe')
+      if (!cafes.length || new Set(cafes).size !== cafes.length) fail('Choose at least one distinct named location')
       const known = (await env.DB.prepare('SELECT DISTINCT site FROM l_staff WHERE erased_at IS NULL').all<any>()).results.map(p => p.site)
-      if (cafes.some(v => !known.includes(v))) fail('Choose existing named cafes')
-    } else if (cafes.length || input.comparisonConsent) fail('Cafe limits and consent require comparison.read')
+      if (cafes.some(v => !known.includes(v))) fail('Choose existing named locations')
+    } else if (cafes.length || input.comparisonConsent) fail('Location limits and consent require comparison.read')
     const requestId = input.requestId === undefined ? null : String(input.requestId)
     if (requestId !== null && !/^[A-Za-z0-9-]{8,80}$/.test(requestId)) fail('Invalid credential creation request')
     const digest = await hash(JSON.stringify({label,scopes,cafes,comparisonConsent:input.comparisonConsent===true,companyAgents}))

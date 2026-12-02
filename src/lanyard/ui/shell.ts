@@ -9,9 +9,9 @@ import {type Week} from './week'
 export type Tab={key:string;label:string}
 function sitePicker(s:any,sites:string[],site:string,path:string,q:URLSearchParams) {
  const to=(value:string)=>{const p=new URLSearchParams(q);p.set('site',value||'all');p.delete('all');p.delete('cover');return `${path}?${p}`}
- const label=site||tr(s,'All cafes')
+ const label=site||tr(s,'All locations')
  if(sites.length<2)return sites.length?html(s)`<span class="site-pick"><span>${h(label)}</span></span>`:''
- return html(s)`<details class="site-pick menu"><summary><span>${h(label)}</span><span class="chev" aria-hidden="true"></span></summary><div class="menu-list">${[...sites,''].map(v=>html(s)`<a href="${h(to(v))}"${v===site?' aria-current="true"':''}>${h(v||tr(s,'All cafes'))}</a>`).join('')}</div></details>`
+ return html(s)`<details class="site-pick menu"><summary><span>${h(label)}</span><span class="chev" aria-hidden="true"></span></summary><div class="menu-list">${[...sites,''].map(v=>html(s)`<a href="${h(to(v))}"${v===site?' aria-current="true"':''}>${h(v||tr(s,'All locations'))}</a>`).join('')}</div></details>`
 }
 function weekStepper(s:any,w:Week,path:string,q:URLSearchParams) {
  const to=(week:string)=>{const p=new URLSearchParams(q);p.set('week',week);for(const k of ['view','day','cover'])p.delete(k);return `${path}?${p}`}

@@ -3,7 +3,7 @@ import {date,dayAfter} from './aca'
 
 export const ALTERNATE_SOURCE='https://www.dir.ca.gov/t8/11050.html'
 export const ALTERNATE_SCOPE='California Wage Order 5, sections 3(B)(1)–(2) and 3(C)'
-export const ALTERNATE_ATTESTATION='Employer attests that the identified work unit adopted the written schedule by a valid secret ballot with at least two-thirds approval, required advance disclosures and meetings, timely reporting and implementation, and required employee protections; the evidence identifies every selected employee covered at this cafe'
+export const ALTERNATE_ATTESTATION='Employer attests that the identified work unit adopted the written schedule by a valid secret ballot with at least two-thirds approval, required advance disclosures and meetings, timely reporting and implementation, and required employee protections; the evidence identifies every selected employee covered at this location'
 export const ALTERNATE_UNSUPPORTED=[
  'Employee-requested day substitutions and schedule menus require separate review; consent is never inferred',
  'Health care shifts above ten hours, grandfathered agreements, makeup time and other industry variants are unsupported',
@@ -27,7 +27,7 @@ export function alternateConfiguration(c:Context,value:unknown,preset:string,fro
  need(p.kind==='CA_WO5_GENERAL','Only the general elected California Wage Order 5 alternative workweek is supported')
  need(p.employerAttested===true,'Employer attestation of the valid work unit election and implementation is required')
  const workUnit=text(p.workUnit,'identifiable work unit',200)
- need(Array.isArray(p.staffIds)&&p.staffIds.length>0&&p.staffIds.length<=500,'Select the active employees covered at this cafe')
+ need(Array.isArray(p.staffIds)&&p.staffIds.length>0&&p.staffIds.length<=500,'Select the active employees covered at this location')
  const staffIds=p.staffIds.map((id:unknown)=>text(id,'enrolled employee')).sort() as string[]
  need(new Set(staffIds).size===staffIds.length,'Select each enrolled employee once')
  const enrollment=staffIds.map(staffId=>{

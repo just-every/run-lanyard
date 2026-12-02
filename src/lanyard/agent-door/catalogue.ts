@@ -18,7 +18,7 @@ const writeJobs = [
  { name: 'roster.prepare', title: 'Prepare a schedule draft', inputSchema: inputs.roster, clauses: ['AGENT-001','ROSTER-002','SCHEDULE-001'], step: 'roster', facts: 'standard; measure is the number of proposed shifts after current owner and active-person checks' },
  { name: 'time.prepare', title: 'Prepare time for human review', inputSchema: inputs.time, clauses: ['AGENT-001','TIME-002'], step: 'time', facts: 'standard; measure is one proposed time record after current owner and active-person checks' },
  { name: 'payroll.prepare', title: 'Prepare an hours batch', inputSchema: inputs.payroll, clauses: ['AGENT-001','PAYROLL-001'], step: 'payroll', facts: 'standard; measure is the supplied source count, or currently approved unclaimed sources after current owner checks' },
- { name: 'learn.propose', title: 'Record an evidence-bound growth proposal', inputSchema: inputs.propose, clauses: ['AGENT-001','LEARN-001','TRADEOFF-001'], step: 'proposal', facts: 'standard; measure is one proposal after current owner and explicit cafe comparison-consent checks' },
+ { name: 'learn.propose', title: 'Record an evidence-bound growth proposal', inputSchema: inputs.propose, clauses: ['AGENT-001','LEARN-001','TRADEOFF-001'], step: 'proposal', facts: 'standard; measure is one proposal after current owner and explicit location comparison-consent checks' },
 ]
 const readJobs = [
  { name: 'tradeoff.compare', title: 'Read a consented comparison', inputSchema: inputs.comparison, clauses: ['TRADEOFF-001'], step: 'compare' },
@@ -35,10 +35,10 @@ export const actions: Action[] = [
   inputSchema: object({}), outputSchema: {type: 'object', required: ['version','staff','rosters','shifts','timesheets','batches'], properties: {version: {type: 'integer'}, staff: {type: 'array'}, rosters: {type: 'array'}, shifts: {type: 'array'}, timesheets: {type: 'array'}, batches: {type: 'array'}}},
   classes: ['standard'] as ToolDefinition['classes'], clauses: ['AGENT-001'], classification: { facts: 'standard; measure is one reduced read after current owner checks', evidence: classProof('context') } },
  ...readJobs.map(item => ({
-  name: 'lanyard.' + item.name, title: item.title, description: item.title + '. Requires a current native comparison.read grant for this cafe.',
+  name: 'lanyard.' + item.name, title: item.title, description: item.title + '. Requires a current native comparison.read grant for this location.',
   inputSchema: item.inputSchema, outputSchema: {type: 'object'}, scope: 'comparison.read', readOnly: true,
   classes: ['standard'] as ToolDefinition['classes'], clauses: item.clauses,
-  classification: { facts: 'standard; measure is one reduced read after current owner and explicit cafe comparison-consent checks', evidence: classProof(item.step) },
+  classification: { facts: 'standard; measure is one reduced read after current owner and explicit location comparison-consent checks', evidence: classProof(item.step) },
  })),
 ].sort((a,b) => a.name.localeCompare(b.name))
 
@@ -56,7 +56,7 @@ export const prompts = [{name: 'prepare_service_week', title: 'Prepare the servi
   ...actions.filter(item => item.scope === 'workforce:prepare').map(item => item.name + ': ' + item.description + ' Scope: ' + item.scope + '. Classes: ' + item.classes.join(', ') + '.'),
   'Never invent worked time, publish, approve, export, contact staff or claim wages were paid. A native person must make those decisions. Company policy can refuse or hold even preparation.',
   'Use a stable idempotency_key for each write and expected_revision for reviewed context. Retry identical arguments with the original identity; refresh stale sources before new work.',
-  'Comparison reads and learning proposals require an explicit native cafe grant. Unsupported jobs remain unsupported.',
+  'Comparison reads and learning proposals require an explicit native location grant. Unsupported jobs remain unsupported.',
  ].join('\n')}}]}]
 
 // The seed adds only public guidance after Base has authenticated and negotiated
@@ -68,7 +68,7 @@ export function discoveryInstructions(): string {
   'Discover the current schemas with tools / list and retrieve the specialist job with prompts / get. Use current native facts; never invent work or consent.',
   ...actions.map(item => item.name + ': ' + item.description + ' Scope: ' + item.scope + '. Classes: ' + item.classes.join(', ') + '.'),
   'Writes need a stable idempotency_key; use expected_revision to bind reviewed context. Retry the same operation with identical arguments. Refresh stale facts before preparing a new operation.',
-  'Act for the current sponsor under company policy. Follow returned approval URLs for named human decisions; preparation never publishes, approves time, exports payroll or contacts staff. Comparison jobs require explicit cafe consent.',
+  'Act for the current sponsor under company policy. Follow returned approval URLs for named human decisions; preparation never publishes, approves time, exports payroll or contacts staff. Comparison jobs require explicit location consent.',
   'Resource templates: ' + (resourceTemplates.map(item => item.uriTemplate).join(', ') || 'none declared') + '. Events: ' + (eventTypes.join(', ') || 'none declared') + '.',
  ].join('\n')
 }

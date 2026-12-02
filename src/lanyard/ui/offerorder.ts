@@ -24,7 +24,7 @@ export function offerLog(s:any,o:any,tz:string) {
 /** Access to hours on an open shift: who is still owed the offer and who was added meanwhile. */
 export function accessLine(s:any,o:any) {
  const x=o.accessToHours;if(!x)return ''
- if(!x.owed.length)return '<p class="note">Access to hours: offered to every existing part-time employee at this cafe.</p>'
+ if(!x.owed.length)return '<p class="note">Access to hours: offered to every existing part-time employee at this location.</p>'
  const owed=x.owed.map((v:any)=>`${h(person(s,v.staffId))}${v.typeSet?'':' (employment type not set)'}`).join(', ')
  return `<p class="${x.flagged?'warning':'note'}">${x.flagged?`Flag: ${x.hires.map((id:string)=>h(person(s,id))).join(', ')} added for these hours before they were offered to existing part-time staff. `:'Access to hours: '}Not yet offered to ${owed}.</p>`
 }
@@ -33,13 +33,13 @@ export function hireFlags(s:any,staffId:string) {
  return rows(s,'openshifts').filter(o=>o.accessToHours?.flagged&&o.accessToHours.hires.includes(staffId))
 }
 function ruleFields(s:any,r:any={}) {
- const where=r.revision?hidden('site',r.site)+hidden('revision',r.revision):`<label>Cafe<select name="site">${(sitesOf(s).length?sitesOf(s):['']).map(v=>`<option value="${h(v)}">${h(v||'Your cafe')}</option>`).join('')}</select></label>`
+ const where=r.revision?hidden('site',r.site)+hidden('revision',r.revision):`<label>Location<select name="site">${(sitesOf(s).length?sitesOf(s):['']).map(v=>`<option value="${h(v)}">${h(v||'Your location')}</option>`).join('')}</select></label>`
  const access=owner(s)?`${hidden('accessToHours','off')}<label class="check"><input type="checkbox" name="accessToHours"${r.accessToHours?' checked':''}> Offer hours to existing part-time staff before hiring (${h(ORDINANCES)})</label>`:''
  return `<div class="fields">${where}${orderFields(s,r)}${access}</div>`
 }
 /** The per-cafe rule: how call-out replacements are offered, and (owner) the access-to-hours rule. */
 export function offerRulesCard(s:any) {
  const list=rows(s,'offerrules')
- const table=list.length?`<table class="list stack"><thead><tr><th>Cafe</th><th>Replacements</th><th>Access to hours</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cafe">${h(r.site||'Your cafe')}</td><td data-label="Replacements">${h(orderLabel(r))}</td><td data-label="Access to hours">${r.accessToHours?'On':'Off'}</td><td>${disclosure('Edit',form('offerrule.save','people',ruleFields(s,r),'Save rule','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No offer rules: call-out replacements go to every qualified teammate at once.')
- return card('Offer order',`<p class="note">Call-out replacements follow the cafe's order; each open shift chooses its own when posted. With access to hours on, the open shift and People flag a person added at the cafe while its hours are not yet offered to every existing part-time employee there (people without an employment type count until the owner sets one). ${h(branding.name)} records the offers; it does not decide whether an ordinance applies.</p>${table}${disclosure('Add a rule',form('offerrule.save','people',ruleFields(s),'Save rule','','secondary'))}`,'','offer-rules')
+ const table=list.length?`<table class="list stack"><thead><tr><th>Location</th><th>Replacements</th><th>Access to hours</th><th><span class="sr-only">Edit</span></th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Location">${h(r.site||'Your location')}</td><td data-label="Replacements">${h(orderLabel(r))}</td><td data-label="Access to hours">${r.accessToHours?'On':'Off'}</td><td>${disclosure('Edit',form('offerrule.save','people',ruleFields(s,r),'Save rule','','secondary'),false,'inline-menu')}</td></tr>`).join('')}</tbody></table>`:empty('No offer rules: call-out replacements go to every qualified teammate at once.')
+ return card('Offer order',`<p class="note">Call-out replacements follow the location's order; each open shift chooses its own when posted. With access to hours on, the open shift and People flag a person added at the location while its hours are not yet offered to every existing part-time employee there (people without an employment type count until the owner sets one). ${h(branding.name)} records the offers; it does not decide whether an ordinance applies.</p>${table}${disclosure('Add a rule',form('offerrule.save','people',ruleFields(s),'Save rule','','secondary'))}`,'','offer-rules')
 }

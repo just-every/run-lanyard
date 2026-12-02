@@ -45,7 +45,7 @@ export function time(s:any,w:Week,now:number,back:string,q:URLSearchParams,extra
  const tz=venue(s),canManage=manager(s),inSite=(r:any)=>!w.site||staffOf(s,r.staffId)?.site===w.site||!staffOf(s,r.staffId)?.site
  const all=rows(s,'timesheets').filter(inSite),week=all.filter(r=>w.days.includes(dateKey(r.start,tz)))
  const worked=week.filter(r=>r.status!=='superseded').reduce((n,r)=>n+r.minutes,0)
- const title=canManage?html(s)`${w.site||tr(s,'All cafes')} · ${hours(worked)} hrs worked`:s.readOnly?'Time':tr(s,'My time')
+ const title=canManage?html(s)`${w.site||tr(s,'All locations')} · ${hours(worked)} hrs worked`:s.readOnly?'Time':tr(s,'My time')
  // Approvals are never hidden by the cafe filter: a cover may be someone else's home cafe.
  const waiting=canManage?rows(s,'timesheets').filter(r=>r.status==='submitted'&&r.staffId!==s.actor.staffId):[]
  const f=filterOf(q),list=shown(s,waiting,f),report=canManage?bulkResult(s,extras):''

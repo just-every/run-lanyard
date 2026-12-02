@@ -55,7 +55,7 @@ function parseRoles(v:unknown):Role[] {
 export function demandRule(c:Context,name:string,p:Record<string,any>) {
  if(name!=='demandrule.save')return undefined
  manager(c.a);keys(p,['site','revision','historyWeeks','minSamples','staleDays','growthPercent','events','roles','seasonalityMode','seasonality','seasonalityReason'])
- const site=text(p.site,'site',80,true);need(salesSite(c.s,c.a,site),'You do not set demand assumptions for this cafe',403)
+ const site=text(p.site,'site',80,true);need(salesSite(c.s,c.a,site),'You do not set demand assumptions for this location',403)
  const old=c.s.demandrules.find(r=>r.site===site)
  if(old)need(Number(p.revision)===old.revision,'Demand assumptions changed; reload before saving',409)
  const pick=(k:keyof typeof DEMAND_DEFAULTS,min:number,max:number)=>p[k]===undefined||p[k]===''?DEMAND_DEFAULTS[k]:integer(num(p[k]),k,min,max)
@@ -105,7 +105,7 @@ export function demandCompute(s:State,site:string,date:string,asOf:string) {
    confidence:!enough?'unknown':n>=4&&cv<=0.15?'high':cv<=0.35?'medium':'low',override:null,salesCents:null,roles:null}
  })
  const reasons:string[]=[...seasonalReasons]
- if(!hourly.length)reasons.push('no hourly sales have been entered for this cafe')
+ if(!hourly.length)reasons.push('no hourly sales have been entered for this location')
  else if(last!==null&&(Date.parse(today+'T00:00:00Z')-Date.parse(last+'T00:00:00Z'))/86400000>rule.staleDays)reasons.push(`stale inputs: the latest hourly sales entered are for ${last}, more than ${rule.staleDays} days before ${today}`)
  else if(!raw.some(x=>x.samples>0))reasons.push('no entered hourly sales on prior '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][weekday]+'s')
  const done=finish(raw,reasons,rule.roles,rule.minSamples)
@@ -126,7 +126,7 @@ export const savedVersions=(s:State,site:string,date:string)=>s.demandforecasts.
 export async function demandCommand(c:Context,name:string,p:Record<string,any>) {
  if(name==='demand.save') {
   manager(c.a);keys(p,['site','date','digest'])
-  const site=text(p.site,'site',80,true),date=text(p.date,'date',10);need(isDate(date),'Invalid date: use YYYY-MM-DD');need(demandScope(c.s,c.a,site),'You do not forecast for this cafe',403)
+  const site=text(p.site,'site',80,true),date=text(p.date,'date',10);need(isDate(date),'Invalid date: use YYYY-MM-DD');need(demandScope(c.s,c.a,site),'You do not forecast for this location',403)
   need(date>=localDate(c.now,c.s.timezone),'Forecast today or a future day')
   const f=demandCompute(c.s,site,date,c.now),digest=await digestOf(f)
   need(digest===text(p.digest,'digest',64),'The sales, assumptions or day changed since this forecast was reviewed; review it again',409)

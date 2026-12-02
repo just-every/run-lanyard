@@ -28,7 +28,7 @@ export function fairworkCommand(c:Context,name:string,p:Record<string,any>){
   need(!p.exception,'Exceptions are not authorized by this review; no obligation is waived',409)
   const shift=get(c.s,'shifts',p.shiftId);exact(shift,{revision:number(p.shiftRevision,'shift revision')})
   need(shift.status==='published','Choose a current published shift',409)
-  const policy=c.s.fairworkpolicies.find(r=>r.site===shift.site);need(policy,'Review this cafe coverage first',409)
+  const policy=c.s.fairworkpolicies.find(r=>r.site===shift.site);need(policy,'Review this location coverage first',409)
   need(['change','cancel'].includes(p.action),'Choose change or cancel')
   const proposed=p.action==='cancel'?null:work({start:p.start,end:p.end,breakMinutes:shift.breakMinutes})
   need(!proposed||proposed.start!==shift.start||proposed.end!==shift.end,'Change the shift time')

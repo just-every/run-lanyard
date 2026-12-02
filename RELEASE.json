@@ -1,8 +1,8 @@
 {
-  "version": "0.1.10",
-  "publicReleaseNotes": "Fixes a fault in 0.1.8's reading of pay exported under 0.1.7: on a policy-classified template, a company outside the US with an employer's daily overtime rule, whose week 0.1.7 exported and then corrected, could be paid a US weekly overtime premium on its next export after updating to 0.1.8. A week's exported files now show US weekly overtime only when the week's own policy cannot explain their overtime, and pay 0.1.8 already exported stands. Also: Lanyard starts again on a fresh checkout (rer setup and rer dev), and the labor-cost card and three messages name the company's currency instead of USD. Install this instead of 0.1.8 or 0.1.9.",
+  "version": "0.1.11",
+  "publicReleaseNotes": "Uses Location instead of Cafe across every user-facing label, heading, empty state, export, and Spanish catalog entry, replaces hospitality-specific placeholders with industry-neutral examples, and wires PRIMARY_COLOR (saved in src/branding.json during setup) to drive the shell's main accent token, falling back to crimson only when no brand colour is set.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.10 with the pinned RER CLI and rebuild with your existing setup. No migration. From 0.1.8, 0.1.9's operator access needs rer 0.2.179 or later (rer signin --as operator). From 0.1.7, follow 0.1.8's notes as well: migration 0039_lanyard_region_history.sql is applied, BUSINESS_COUNTRY and BUSINESS_CURRENCY are ISO choices, and on an installation in use the owner changes the country in People.",
-  "previousVersion": "0.1.9"
+  "agentUpdateInstructions": "Install v0.1.11 with the pinned RER CLI and rebuild with your existing setup. No migration. Internal field names, query parameters, database columns, and API shapes are unchanged.",
+  "previousVersion": "0.1.10"
 }

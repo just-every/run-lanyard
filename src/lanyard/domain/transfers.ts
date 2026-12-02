@@ -22,7 +22,7 @@ export function transfers(c:Context,name:string,p:Record<string,any>) {
  need(!provisional(c.s,open,at),'Your clock was provisionally closed; confirm or correct your end time',409)
  const list=open.transfers??[],from=currentOf(c.s,open)
  need(at>open.start&&list.every((t:any)=>at>t.at)&&(open.breaks??[]).every((b:any)=>at>=b.end),'A job change follows your clock-in, your last change and your last break',409)
- const job=text(p.job,'job',80),site=p.site===undefined||p.site===''?from.site:text(p.site,'cafe',80)
+ const job=text(p.job,'job',80),site=p.site===undefined||p.site===''?from.site:text(p.site,'location',80)
  need(job!==from.job||site!==from.site,'You are already working this job here',409)
  // PEOPLE-002: the job, its skills and certifications and the cafe must all hold from the change to the shift's end.
  const shift=open.shiftId?c.s.shifts.find(x=>x.id===open.shiftId):undefined,end=shift&&shift.end>at?shift.end:new Date(Date.parse(at)+60000).toISOString()

@@ -28,7 +28,7 @@ export async function compareFairness(s:State,a:Actor,week:string,site:string,we
  const roster=s.rosters.find(r=>r.week===week&&r.status==='published')
  need(roster,'Publish the source week before comparing assignment alternatives')
  const source=s.shifts.filter(x=>x.rosterId===roster.id&&x.status==='published'&&(x.site??'')===site).sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id))
- need(source.length,'No published service slots at this cafe')
+ need(source.length,'No published service slots at this location')
  const pools=source.map(x=>eligibleMembers(s,site,positionOf(s,x),localDate(x.start,s.timezone)))
  need(pools.every(p=>p!==null),'Record effective role/site eligibility cohorts before comparing schedules')
  const valid=(rows:Row[])=>rows.every((x,i)=>pools[i]!.includes(x.staffId))&&!conflicts({s} as Context,[...s.shifts.filter(x=>x.rosterId===roster.id&&x.status==='published'&&(x.site??'')!==site),...rows],week).length

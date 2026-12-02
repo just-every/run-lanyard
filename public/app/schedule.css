@@ -118,7 +118,7 @@ html.rer-themed .lanyard-app .more a{display:inline-flex;align-items:center;gap:
 .askbar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 0;padding:9px 12px 9px 20px;min-height:62px;border:1px solid var(--rule-strong);border-radius:14px;background:color-mix(in srgb,var(--white) 94%,transparent);backdrop-filter:blur(6px);box-shadow:0 8px 24px -14px rgb(36 17 26 / .25)}
 html.rer-themed .lanyard-app .ask{display:flex;align-items:center;gap:14px;margin:0;flex:1;min-width:0}
 .ask label{flex:1;min-width:0}
-.spark{color:var(--claret);font-size:24px;line-height:1}
+.spark{color:var(--accent);font-size:24px;line-height:1}
 html.rer-themed .lanyard-app .ask input:not([type=checkbox]):not([type=hidden]){border:0;min-height:40px;padding:6px 0;font-size:16px;background:transparent}
 html.rer-themed .lanyard-app .ask input:not([type=checkbox]):focus{outline:0}
 .ask kbd{font:500 14px/1 var(--font-sans);color:var(--muted)}
@@ -158,8 +158,8 @@ html.rer-themed .lanyard-app form.offer-actions{margin:0;display:flex}
  .day-picker{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 10px}
  html.rer-themed .lanyard-app .day-picker a{display:grid;justify-items:center;padding:6px 0;border:1px solid var(--rule);border-radius:var(--r-input);color:var(--ink);text-decoration:none;font-size:13px}
  .day-picker small{font-size:13px;color:var(--muted)}
- html.rer-themed .lanyard-app .day-picker a[aria-current]{background:var(--claret-button);border-color:var(--claret-button);color:#fff}
- .day-picker a[aria-current] small{color:#fff}
+ html.rer-themed .lanyard-app .day-picker a[aria-current]{background:var(--accent-button);border-color:var(--accent-button);color:var(--accent-ink)}
+ .day-picker a[aria-current] small{color:var(--accent-ink)}
  .week{grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row dense}
  .head{display:none}
  .wk-cell.day{display:none;grid-column:1/-1;border-right:0;padding:0 8px 8px}

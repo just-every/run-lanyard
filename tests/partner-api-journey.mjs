@@ -102,7 +102,7 @@ export async function partnerBrowser(width=1440){
    const page=await context.newPage();page.setDefaultTimeout(15000)
    await page.goto(h.origin+'/app/settings',{waitUntil:'networkidle'})
    const card=page.locator('#partner-access')
-   await card.getByLabel('Partner credential label').fill('synthetic-lanyard-7');await card.getByLabel('Cafe',{exact:true}).selectOption('East')
+   await card.getByLabel('Partner credential label').fill('synthetic-lanyard-7');await card.getByLabel('Location',{exact:true}).selectOption('East')
    await card.getByRole('button',{name:'Create partner credential',exact:true}).click();await page.waitForLoadState('networkidle')
    const token=await page.locator('.credential').innerText()
    const raw=await h.send(path+'/context',undefined,'',{authorization:`Bearer ${token}`});assert.equal(raw.status,200,raw.text);assert.equal(raw.value.site,'East')

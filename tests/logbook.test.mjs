@@ -64,7 +64,7 @@ test('LOG-001: a cafe manager writes a closing entry and an incident with five 1
   assert.deepEqual((await h.send('/api/lanyard/logbook?category=incident&month=1900-01', undefined, priya.cookie)).value, [])
   assert.deepEqual(found[0].versions[0].attachments,incident.attachments)
   const exported = await h.send(`/api/lanyard/logbook/${incident.id}/export`, undefined, omar.cookie)
-  for (const line of ['Cafe: Ocean Beach', 'Person: Alex', 'Attachment: floor.jpg', 'Read by Omar', 'Earlier version', 'not sent anywhere']) assert.ok(exported.text.includes(line), line)
+  for (const line of ['Location: Ocean Beach', 'Person: Alex', 'Attachment: floor.jpg', 'Read by Omar', 'Earlier version', 'not sent anywhere']) assert.ok(exported.text.includes(line), line)
   const replaced = await h.cmd('log.save',{id:found[0].id,revision:found[0].revision,date:logDate,category:'incident',text:found[0].text,attachments:[small]},priya.cookie)
   assert.equal(replaced.attachments.length,1);assert.equal(replaced.versions.length,2)
   const historicalFile=await h.mf.dispatchFetch(h.origin+`/api/lanyard/logbook/${incident.id}/files/${incident.attachments[0].id}`,{headers:{cookie:omar.cookie}})

@@ -18,13 +18,13 @@ const clockTime=(v:unknown,label:string)=>{const t=text(v,label,5);need(/^([01]\
 export function dayparts(c:Context,name:string,p:Record<string,any>) {
  if(name!=='daypart.save')return undefined
  manager(c.a);keys(p,['site','name','start','end','targetPercent','revision','removed'])
- const site=text(p.site,'site',80,true),label=text(p.name,'daypart name',40);need(salesSite(c.s,c.a,site),'You do not set targets for this cafe',403)
+ const site=text(p.site,'site',80,true),label=text(p.name,'daypart name',40);need(salesSite(c.s,c.a,site),'You do not set targets for this location',403)
  const old=c.s.dayparts.find(r=>r.site===site&&r.name.toLowerCase()===label.toLowerCase())
  if(old)need(integer(typeof p.revision==='string'?Number(p.revision):p.revision,'revision',1,Number.MAX_SAFE_INTEGER)===old.revision,'This daypart changed; reload before saving',409)
  if(p.removed===true||p.removed==='true'){need(old,'Daypart not found',404);return put(c,'dayparts',{...old,removed:true,savedBy:c.a.id,savedAt:c.now},old)}
  const start=clockTime(p.start,'start'),end=clockTime(p.end,'end');need(start<end,'A daypart ends after it starts')
  const target=Number(typeof p.targetPercent==='string'?p.targetPercent.replace('%',''):p.targetPercent);need(Number.isFinite(target)&&target>0&&target<=100,'Invalid target labor %')
- need(!c.s.dayparts.some(r=>r!==old&&!r.removed&&r.site===site&&r.start<end&&start<r.end),'Dayparts at a cafe cannot overlap',409)
+ need(!c.s.dayparts.some(r=>r!==old&&!r.removed&&r.site===site&&r.start<end&&start<r.end),'Dayparts at a location cannot overlap',409)
  return put(c,'dayparts',{site,name:label,start,end,targetPercent:Math.round(target*10)/10,removed:false,savedBy:c.a.id,savedAt:c.now},old)
 }
 /** DEMAND-001: the saved forecast's hour, split evenly across a shorter interval; required hours are withheld while the forecast is incomplete. */

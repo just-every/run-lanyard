@@ -69,7 +69,7 @@ export function sickCommand(c:Context,name:string,p:Record<string,any>){
  if(name.startsWith('sicktransfer.'))return sickTransferCommand(c,name,p)
  if(name==='sickpolicy.save'){
   need(c.a.role==='owner','Owner required',403);keys(p,['id','revision','site','from','preset','code','denominator','annualAccrual','bankCap','carry','annualUse','wait','increment','reasons','normalDayMinutes','employeeCount','incomeAboveMillion','incomeAtLeastMillion','fullTimeEquivalents','portland','domesticWorkers','chainLocations','donations'])
-  const site=text(p.site,'cafe',80),bank=p.preset==='NYC_UPFRONT'?'nyc-supplemental':p.preset==='NY_PRENATAL'?'ny-prenatal':'accrued',old=c.s.sickpolicies.find(x=>x.site===site&&(x.bank??'accrued')===bank);need(!p.id||old?.id===p.id,'Add a separate policy for a different leave bank',409);if(old){need(p.id===old.id,'Reload the existing policy',409);exact(old,p)}
+  const site=text(p.site,'location',80),bank=p.preset==='NYC_UPFRONT'?'nyc-supplemental':p.preset==='NY_PRENATAL'?'ny-prenatal':'accrued',old=c.s.sickpolicies.find(x=>x.site===site&&(x.bank??'accrued')===bank);need(!p.id||old?.id===p.id,'Add a separate policy for a different leave bank',409);if(old){need(p.id===old.id,'Reload the existing policy',409);exact(old,p)}
   const from=date(p.from,'effective date');need(bank!=='nyc-supplemental'||from>='2026-02-22','NYC supplemental entitlement starts February 22, 2026');need(bank!=='ny-prenatal'||from>='2025-01-01','New York prenatal entitlement starts January 1, 2025');need(!old||from>old.from,'New versions take effect after the prior version',409)
   const normalDayMinutes=integer(Number(p.normalDayMinutes??480),'longest normal workday minutes',1,1440)
   const preset=sickPreset(p.preset,normalDayMinutes)

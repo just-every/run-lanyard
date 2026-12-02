@@ -458,7 +458,7 @@ export async function salesRead(db:D1Database,identity:Actor,week:string,site:st
 export async function intervalsRead(db:D1Database,identity:Actor,site:string,date:string,size:number) {
  const a=await live(db,identity),s=await load(db),f=fresh(a,s)
  if(restricted(s,f)){
-  need(wholeSiteAllowed(s,f,'reports.view',site),'Report permission required for the whole cafe',403)
+  need(wholeSiteAllowed(s,f,'reports.view',site),'Report permission required for the whole location',403)
   const report=intervalReport(s,site,date,size,new Date().toISOString()),wagesVisible=wholeSiteAllowed(s,f,'wages.view',site)
   if(!wagesVisible)for(const x of report.intervals){for(const group of [x.scheduled,x.actual]){(group as any).cents=null;group.laborPercent=null;for(const position of Object.values(group.byPosition))(position as any).cents=null};(x as any).exceeded=null}
   return {...report,wagesVisible}

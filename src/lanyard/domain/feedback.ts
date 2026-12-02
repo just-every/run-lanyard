@@ -41,7 +41,7 @@ export async function feedback(c:Context,name:string,p:Record<string,any>) {
  }
  if(name==='feedback.reply') {
   manager(c.a);keys(p,['id','revision','reply','resolve']);const f=get(c.s,'feedback',p.id);exact(f,p);need(!f.skipped,'Nothing to reply to',409)
-  need(c.a.role==='owner'||homeOf(c.s,c.a.staffId)===f.site,'Only the cafe’s managers and the owner reply',403)
+  need(c.a.role==='owner'||homeOf(c.s,c.a.staffId)===f.site,'Only the location’s managers and the owner reply',403)
   const reply=text(p.reply,'reply',1000,true),resolve=yes(p.resolve);need(reply||resolve,'Write a reply or mark it resolved')
   return put(c,'feedback',{...f,...(reply?{reply,repliedBy:c.a.id,repliedAt:c.now}:{}),...(resolve?{status:'resolved',resolvedBy:c.a.id,resolvedAt:c.now}:{})},f)
  }

@@ -36,9 +36,9 @@ export function organization(c:Context,name:string,p:Record<string,any>){
  need(!c.s[kind].some(r=>r.id!==old?.id&&r.name.toLowerCase()===label.toLowerCase()&&Object.entries(parent).every(([key,value])=>r[key]===value)),'Name already used in this organization',409)
  let location={}
  if(kind==='locations'){
-  const site=text(p.site,'cafe identifier',80),zone=timezone(p.timezone)
-  need(!c.s.locations.some(l=>l.id!==old?.id&&l.site===site),'Cafe identifier already used',409)
-  if(old)need(old.site===site&&old.timezone===zone,'Cafe identifier and timezone cannot change; historical work keeps its location',409)
+  const site=text(p.site,'location identifier',80),zone=timezone(p.timezone)
+  need(!c.s.locations.some(l=>l.id!==old?.id&&l.site===site),'Location identifier already used',409)
+  if(old)need(old.site===site&&old.timezone===zone,'Location identifier and timezone cannot change; historical work keeps its location',409)
   location={site,timezone:zone}
  }
  return put(c,kind,{name:label,...parent,...location,by:c.a.id,at:c.now,versions:history(old)},old)

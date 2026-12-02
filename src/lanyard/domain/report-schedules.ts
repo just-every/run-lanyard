@@ -14,7 +14,7 @@ export function deliveryPeriod(s:State,due:string,days:number) {
 }
 export async function reportRecipient(db:D1Database,s:State,owner:Actor,recipient:string,site:string) {
  const person=recipient==='owner'?null:s.staff.find(p=>p.id===recipient&&p.active&&!p.erased_at&&p.role==='manager'&&(p.site??'')===site)
- need(recipient==='owner'||person,'Recipient must be the owner or an active native manager of this cafe',403)
+ need(recipient==='owner'||person,'Recipient must be the owner or an active native manager of this location',403)
  const row=await db.prepare("SELECT id,email FROM oa_operators WHERE email=? COLLATE NOCASE AND status='active'").bind(person?.email??owner.email).first<{id:string;email:string}>()
  need(row,'Recipient must have an active native account',403)
  const reader=await actor(db,{userId:row.id,email:row.email,isOwner:row.id===owner.id})
@@ -37,8 +37,8 @@ export async function reportScheduleCommand(c:Context,name:string,p:Record<strin
  keys(p,['id','revision','label','recipient','site','kind','job','person','periodDays','cadenceDays','nextDue','consent'])
  need(p.consent===true,'Explicit owner approval of this recipient and report is required',403)
  const old=p.id?get(c.s,'reportschedules',p.id):undefined;if(old)exact(old,p)
- const label=text(p.label,'report label',80),site=text(p.site,'cafe',80,true),recipient=text(p.recipient,'recipient'),kind=text(p.kind,'report kind',30),job=text(p.job,'job',120,true),person=text(p.person,'person',120,true)
- need(reportSites(c.s,c.a).includes(site),'Choose an existing cafe')
+ const label=text(p.label,'report label',80),site=text(p.site,'location',80,true),recipient=text(p.recipient,'recipient'),kind=text(p.kind,'report kind',30),job=text(p.job,'job',120,true),person=text(p.person,'person',120,true)
+ need(reportSites(c.s,c.a).includes(site),'Choose an existing location')
  need(!job||c.s.jobs.some(j=>j.id===job),'Choose an existing job')
  const periodDays=integer(p.periodDays,'inclusive period days',1,93),cadenceDays=integer(p.cadenceDays,'cadence days',1,7),nextDue=instant(p.nextDue,'first run')
  need(cadenceDays===1||cadenceDays===7,'Choose daily or weekly delivery')

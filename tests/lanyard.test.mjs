@@ -457,7 +457,7 @@ test('bulk approval uses the manager’s cafe when a foreign or omitted site fil
   for (const filter of [{ site: 'North Park' }, {}]) {
     const result = await h.cmd('time.approveMany', { ...filter, items: [{ id: foreign.id, revision: foreign.revision }] }, priya.cookie)
     assert.deepEqual(result.approved, [])
-    assert.equal(result.skipped[0].reason, 'Outside your cafe')
+    assert.equal(result.skipped[0].reason, 'Outside your location')
   }
   const stored = (await h.state()).timesheets.find(t => t.id === foreign.id)
   assert.deepEqual([stored.status, stored.revision], ['submitted', 1])

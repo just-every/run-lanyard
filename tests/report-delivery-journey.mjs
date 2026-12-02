@@ -116,7 +116,7 @@ export async function reportsDeliveryBrowser(browser){
    const form=card.locator('form[data-report-schedule]').last()
    await form.getByLabel('Report name',{exact:true}).fill('Approved service report')
    await form.getByLabel('Recipient',{exact:true}).selectOption(manager.id)
-   await form.getByLabel('Report cafe',{exact:true}).selectOption('East')
+   await form.getByLabel('Report location',{exact:true}).selectOption('East')
    await form.getByLabel('Scheduled report kind',{exact:true}).selectOption('worked')
    await form.getByLabel('Report job',{exact:true}).selectOption(f.bar.id)
    await form.getByLabel('Report person',{exact:true}).selectOption(alex.id)
