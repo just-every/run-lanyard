@@ -1,12 +1,15 @@
-import {type Context,type State} from './domain/model'
+import {type Context,type Row,type State} from './domain/model'
 import {lineageOf} from './domain/history'
 import {siteOf} from './domain/team'
 
 type Assignment={staffId:string;lineage:string;start:string;end:string;site:string;timezone:string;status:string}
+export function calendarAssignment(shift:Row,site:string,timezone:string):Assignment {
+ return {staffId:shift.staffId,lineage:lineageOf(shift),start:shift.start,end:shift.end,site,timezone,status:'CONFIRMED'}
+}
 function published(s:State) {
  return new Map(s.shifts.filter(x=>x.status==='published').map(x=>{
   const roster=s.rosters.find(r=>r.id===x.rosterId)
-  const value:Assignment={staffId:x.staffId,lineage:lineageOf(x),start:x.start,end:x.end,site:siteOf(s,x),timezone:roster?.timezone??s.timezone,status:'CONFIRMED'}
+  const value=calendarAssignment(x,siteOf(s,x),roster?.timezone??s.timezone)
   return [value.staffId+':'+value.lineage,value]
  }))
 }

@@ -34,7 +34,7 @@ import {learningReport} from './learning'
 import {fairnessCommands} from './fairness-policy'
 import {compareFairness,fairnessPrepare} from './fairness-optimizer'
 import {preferenceReport} from './fairness'
-import {type Actor,type Context,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
+import {type Actor,type Context,type Row,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
 import {actor,live,load,saved,commit} from './storage'
 import {offline,issuesFor} from './offline'
 import {people} from './people'
@@ -46,6 +46,7 @@ import {scheduleReview} from './schedule-review'
 import {time} from './time'
 import {transfers} from './transfers'
 import {payroll} from './payroll'
+import {payrollTimesheets} from './payroll-selection'
 import {settings} from './settings'
 import {regionCommand} from './region'
 import {cover} from './cover'
@@ -314,7 +315,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  }
  if(agent) {
   result.clocks=[];result.teamviews=[];result.leave=s.leave.filter(r=>r.status==='approved').map(r=>({id:r.id,staffId:r.staffId,start:r.start,end:r.end,status:r.status,revision:r.revision}))
-  result.timesheets=s.timesheets.map(({reason,submittedBy,approvedBy,network,answers,editHistory,minorCheck,...r})=>r)
+  result.timesheets=s.timesheets.map(({reason,submittedBy,approvedBy,network,answers,editHistory,minorCheck,sourceDecisionName,...r})=>r)
   result.batches=s.batches.filter(b=>!b.exportTemplate&&!b.lines.some((l:any)=>l.sickLine)).map(({csv,csvPreview,lines,reference,...r})=>({...r,lines:lines.map(({payrollId,rateBasis,...l}:any)=>withoutRates(l))}))
  }
  // COVER-001: managers read every swap; a person reads the swaps they are in, with both names, and their own swap choices.
@@ -362,9 +363,16 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
   result.pickups=result.pickups.filter((r:any)=>s.openshifts.some(o=>o.id===r.openShiftId&&o.site===home))
   result.clocks=result.clocks.filter((r:any)=>siteOf(s,s.shifts.find(x=>x.id===r.shiftId)??r)===home)
  }
+ if(s.deputyPayrollConflicts.length)result.timesheets=result.timesheets.map((t:Row)=>s.deputyPayrollConflicts.includes(t.rootId)?{...t,sourcePayrollHold:true,sourcePayrollConflict:true}:t)
  // TIME-009: managers see each waiting timesheet's approval review.
  if(manages)result.timesheets=result.timesheets.map((t:any)=>t.status==='submitted'?{...t,review:review(s,t)}:t)
  if(a.role==='owner')result.timesheets=result.timesheets.map((t:any)=>({...t,photoReview:photosForTime(s,t)}))
+ if(manages && result.timesheets.some((t:Row)=>t.source==='Deputy')) {
+  const ids=result.timesheets.filter((t:Row)=>t.source==='Deputy').map((t:Row)=>t.id)
+  const notes=await db.prepare('SELECT time_id,comment FROM l_deputy_supervisor_notes WHERE time_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{time_id:string;comment:string}>()
+  const byTime=new Map(notes.results.map(n=>[n.time_id,n.comment]))
+  result.timesheets=result.timesheets.map((t:Row)=>byTime.has(t.id)?{...t,sourceSupervisorComment:byTime.get(t.id)}:t)
+ }
  if(!agent)result.timesheets=result.timesheets.map((t:any)=>{const locations=a.role==='owner'||t.staffId===a.staffId?locationsForTime(s,t):[];return locations.length?{...t,locationReview:locations}:t})
  // TIME-007: each open punch past its point shows its provisional end; the person sees it as their reminder.
  {const now=new Date().toISOString();result.clocks=result.clocks.map((k:any)=>{const mark=provisional(s,k,now);return mark?{...k,provisional:mark}:k})}
@@ -551,7 +559,7 @@ export async function customAccessRead(db:D1Database,identity:Actor){
  v.people=s.staff.filter(p=>p.active&&!p.erased_at&&v.sites.some((site:string)=>(p.site===site||s.orgmemberships.some(m=>m.staffId===p.id&&m.locationIds.some((id:string)=>s.locations.some(l=>l.id===id&&l.site===site))))&&(can('draft.view',{site,staffId:p.id})||can('draft.edit',{site,staffId:p.id})))).map(p=>({id:p.id,name:p.name}))
  v.waitingTime=s.timesheets.filter(x=>x.status==='submitted'&&x.staffId!==a.staffId&&can('time.approve',x)).map(x=>({...wageRedact(x),personName:s.staff.find(p=>p.id===x.staffId)?.name??'Former person'}))
  const pay=(x:any)=>can('payroll.export',x)&&can('wages.view',x)
- v.exportableTime=s.timesheets.filter(x=>x.status==='approved'&&pay(x)&&!s.claims.some(cl=>cl.time_id===x.id&&cl.time_revision===x.revision)).map(x=>({...wageRedact(x),personName:s.staff.find(p=>p.id===x.staffId)?.name??'Former person'}))
+ v.exportableTime=payrollTimesheets(s).selected.filter(pay).map(x=>({...wageRedact(x),personName:s.staff.find(p=>p.id===x.staffId)?.name??'Former person'}))
  v.batches=s.batches.filter(b=>!b.exportTemplate&&!b.lines.some((x:any)=>x.sickLine)&&b.lines.length&&b.lines.every(pay))
  v.reportSites=v.sites.filter((site:string)=>wholeSiteAllowed(s,a,'reports.view',site))
  v.jobs=s.jobs.map(j=>({id:j.id,name:j.name}))

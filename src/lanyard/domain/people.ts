@@ -37,8 +37,9 @@ export async function people(c:Context,name:string,p:Record<string,any>) {
    AND NOT EXISTS(SELECT 1 FROM oa_operators WHERE email=? COLLATE NOCASE)
    AND NOT EXISTS(SELECT 1 FROM ik_provenance WHERE destination='lanyard:staff' AND target_kind='staff' AND target_id=?)
    AND NOT EXISTS(SELECT 1 FROM ik_d1_history WHERE destination='lanyard:staff' AND target_kind='staff' AND target_id=?)
-   AND NOT EXISTS(SELECT 1 FROM l_import_staff_revisions WHERE staff_id=?)`
-  const values=[old.id,old.id,old.id,old.email,old.id,old.id,old.id]
+   AND NOT EXISTS(SELECT 1 FROM l_import_staff_revisions WHERE staff_id=?)
+   AND NOT EXISTS(SELECT 1 FROM l_deputy_sources WHERE resource='Employee' AND target_id=?)`
+  const values=[old.id,old.id,old.id,old.email,old.id,old.id,old.id,old.id]
   const unused=await c.db.prepare(`SELECT CASE WHEN (${unusedSql}) THEN 1 ELSE 0 END AS ok`).bind(...values).first<{ok:number}>()
   need(unused?.ok===1,'Only unused, uninvited, non-imported staff without retained agent evidence can be erased; deactivate staff with employment or agent history',409)
   c.sql.push(c.db.prepare(`INSERT INTO l_guard(id,ok) VALUES(?,CASE WHEN (${unusedSql}) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(),...values))
@@ -53,7 +54,7 @@ export async function people(c:Context,name:string,p:Record<string,any>) {
  if(name==='availability.save') {
   keys(p,['id','revision','staffId','start','end']);need(c.a.role!=='agent','Staff or manager required',403)
   const staffId=p.staffId?staff(c,p.staffId).id:self(c.a);if(staffId!==c.a.staffId)manager(c.a)
-  const old=p.id?get(c.s,'availability',p.id):undefined;if(old){exact(old,p);need(old.staffId===staffId,'Cannot move availability between staff')}
+  const old=p.id?get(c.s,'availability',p.id):undefined;if(old){exact(old,p);need(old.staffId===staffId,'Cannot move availability between staff');need(!old.unavailable,'Imported unavailability cannot be changed into availability',409)}
   const w=window(p);return put(c,'availability',{staffId,...w},old)
  }
  if(name==='leave.request') {

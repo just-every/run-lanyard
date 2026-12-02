@@ -24,7 +24,11 @@ export function periodFor(a:Actor,r:Row){
 }
 
 const owner=(c:Context)=>need(c.a.role==='owner','Only the payroll administrator (the owner) can do this',403)
-const claimed=(s:State,t:Row)=>s.claims.some(cl=>cl.time_id===t.id&&cl.time_revision===t.revision)
+function claimed(s:State,locked:Row) {
+ const time=s.timesheets.find(t=>t.id===locked.id)
+ if(time&&s.deputyPayrollConflicts.includes(time.rootId))return false
+ return s.claims.some(cl=>cl.time_id===locked.id&&(cl.time_revision===locked.revision||time?.sourcePayrollExported&&cl.minutes===locked.minutes))
+}
 /**
  * Every write to time rechecks its period inside the same state version: in a locked period
  * nothing changes and nothing is added; in a closed one the locked rows keep their facts (a row
@@ -90,7 +94,7 @@ export function periods(c:Context,name:string,p:Record<string,any>) {
   return put(c,'periods',{...r,status:'open',signoffs:[],locked:[],reopens:[...r.reopens,{by:c.a.id,at:c.now,reason:text(p.reason,'reason',500),signoffs:r.signoffs,locked:r.locked}]},r)
  }
  owner(c);need(r.status==='locked','Lock the pay period before closing it',409)
- need(r.locked.every((x:any)=>claimed(c.s,{id:x.id,revision:x.revision} as Row)),'Export every locked timesheet before closing',409)
+ need(r.locked.every((x:any)=>claimed(c.s,x)),'Export every locked timesheet before closing',409)
  // The reference is the owner's record of the provider run; Lanyard does not verify it with the provider (SYNC-001).
  return put(c,'periods',{...r,status:'closed',reference:text(p.reference,'provider reference',120),closedBy:c.a.id,closedAt:c.now},r)
 }

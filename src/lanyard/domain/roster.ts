@@ -10,10 +10,15 @@ import {offerLog,draftOpenShift} from './openshifts'
 // on the exact draft and all conflicts are checked inside its state version.
 /** An AVAIL-001 unavailable block wins; else the effective pattern's blocks or dated windows cover the whole time (adjacent ones chain). */
 export function available(s:State,staffId:string,w:Record<string,any>) {
+ const personal=s.availability.filter(a=>a.staffId===staffId)
  const pattern=patternFit(s,staffId,w)
- if(pattern?.unavailable)return false
+ if(pattern?.unavailable||personal.some(a=>a.unavailable&&overlap(a,w)))return false
  if(pattern?.covered)return true
- const windows=s.availability.filter(a=>a.staffId===staffId).sort((a,b)=>a.start.localeCompare(b.start))
+ const windows=personal.filter(a=>!a.unavailable).sort((a,b)=>a.start.localeCompare(b.start))
+ if(!pattern&&s.staff.some(p=>p.id===staffId&&p.deputy_availability===1)) {
+  const first=localDate(w.start,s.timezone),last=localDate(new Date(Date.parse(w.end)-1).toISOString(),s.timezone)
+  if(!windows.some(a=>localDate(a.start,s.timezone)<=last&&localDate(new Date(Date.parse(a.end)-1).toISOString(),s.timezone)>=first))return true
+ }
  let through=w.start;for(const v of windows)if(v.start<=through&&v.end>through)through=v.end
  return through>=w.end
 }
@@ -62,7 +67,7 @@ export function roster(c:Context,name:string,p:Record<string,any>) {
   return put(c,'rosters',{...r,status:'published',publishedBy:c.a.id,publishedByName:actorName(c),publishedAt:c.now,reason:text(p.reason,'reason',280,true)},r)
  }
  if(name==='shift.confirm') {
-  keys(p,['id','revision']);const r=get(c.s,'shifts',p.id);need(r.staffId===self(c.a),'Only your own shift',403);exact(r,p);need(r.status==='published','Shift is no longer published',409);return put(c,'shifts',{...r,confirmations:[...confirmations(r),{staffId:r.staffId,at:c.now}],confirmedAt:c.now,confirmedBy:c.a.id},r)
+  keys(p,['id','revision']);const r=get(c.s,'shifts',p.id);need(r.staffId===self(c.a),'Only your own shift',403);exact(r,p);need(r.status==='published','Shift is no longer published',409);need(!r.confirmationNotRequired,'This Deputy shift did not require confirmation',409);return put(c,'shifts',{...r,confirmations:[...confirmations(r),{staffId:r.staffId,at:c.now}],confirmedAt:c.now,confirmedBy:c.a.id},r)
  }
  return undefined
 }

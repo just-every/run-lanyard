@@ -70,7 +70,7 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const labor=days.map((_,i)=>atSite.filter(x=>dayOf(x)===i).reduce((n,x)=>n+cost(x)+(scheduledHolidayCost({...s,timezone:tz},x).costCents??0),0))
  const laborMinutes=days.map((_,i)=>atSite.filter(x=>dayOf(x)===i).reduce((n,x)=>n+x.minutes,0))
  const unrated=new Set(atSite.filter(x=>basis(x)?basis(x).costCents===null:typeof staffOf(s,x.staffId)?.hourlyRateCents!=='number').map(x=>x.staffId)).size
- const people=new Set(shifts.map(x=>x.staffId)),confirmed=[...people].filter(id=>shifts.filter(x=>x.staffId===id).every(x=>x.confirmedAt)).length
+ const people=new Set(shifts.map(x=>x.staffId)),confirmed=[...people].filter(id=>shifts.filter(x=>x.staffId===id).every(x=>x.confirmedAt||x.confirmationNotRequired)).length
  const headcount=rows(s,'staff').filter(p=>p.active&&(!site||p.site===site)).length
  return {tz,today,week,days,sites,site,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
 }

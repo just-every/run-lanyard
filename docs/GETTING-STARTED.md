@@ -41,7 +41,7 @@ If setup supplied a people list, open **People** and review the inactive records
 3. Select **Edit** on their row, open **Invite to Lanyard** and select **Send invitation**. Only the owner grants access.
 4. Have the person follow the invitation using their own email identity.
 
-For a whole team, use [Move in](MOVE-IN.md). Imported people start inactive; review their details, activate them and send invitations separately.
+For a whole team, use [Move in](MOVE-IN.md). Staff CSV imports start inactive and require separate activation and invitations. The [Deputy import](DEPUTY-IMPORT.md) carries eligible accepted accounts without sending invitations.
 
 Local invitations are silently suppressed. To invite people into a real installation, deploy it with your configured mail provider; recipients follow the emailed invitation link.
 

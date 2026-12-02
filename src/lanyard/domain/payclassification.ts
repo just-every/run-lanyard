@@ -15,6 +15,8 @@ export function classifiedLines(c:Context,lines:any[],template:Row){
  for(const b of exported)for(const l of b.classificationLines??[])if(l.classifiedWorked&&people.has(l.staffId))roots.add(l.rootId)
  // A historical hours-only file cannot establish a provider's applied earning
  // classifications. Refuse an implicit conversion of that external history.
+ need(!c.s.deputyPayrollConflicts.some(root=>roots.has(root)),'Deputy payroll sources conflict. Reconcile the cutover before classified payroll',409)
+ need(!c.s.timesheets.some(t=>t.sourcePayrollExported&&roots.has(t.rootId)),'Previously exported Deputy hours need reconciliation before classified payroll',409)
  for(const b of exported)for(const l of b.lines)if(!l.payCode&&roots.has(l.rootId))need(b.classificationLines,'Previously exported hours need reconciliation before classified payroll',409)
  const current=c.s.timesheets.filter(t=>t.status==='approved'&&roots.has(t.rootId)),desired:any[]=[]
  const weeks=new Map<string,ReturnType<typeof policyClassification>>()

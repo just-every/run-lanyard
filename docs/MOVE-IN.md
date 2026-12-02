@@ -1,6 +1,6 @@
 # Move in
 
-Bring staff details into Lanyard using a CSV you have checked. The importer accepts Lanyard Staff CSV v1; it is not a verified export adapter for another scheduling or payroll product.
+Use the [Deputy import guide](DEPUTY-IMPORT.md) to move reviewed Deputy API exports into Lanyard. Follow the steps below to bring in staff details with Lanyard Staff CSV v1.
 
 ## Prepare your staff file
 

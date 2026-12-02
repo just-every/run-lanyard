@@ -5,7 +5,7 @@ Publish the week's schedule, let staff clock in by phone, and export approved ho
 ## Start with your team
 
 - [Getting started](GETTING-STARTED.md): run Lanyard, finish owner setup and invite your first people.
-- [Move in](MOVE-IN.md): bring staff details across with a reviewed CSV import.
+- [Move in](MOVE-IN.md): bring staff across from Deputy or a reviewed Staff CSV.
 
 ## Run the week
 
