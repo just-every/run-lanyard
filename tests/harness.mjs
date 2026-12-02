@@ -9,20 +9,24 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
 
 let defaultBundle
-async function buildWorker(brandName) {
-  return build({ entryPoints: ['tests/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], external: ['node:*'], target: 'es2023', plugins: brandName === undefined ? [] : [{
-    name: 'setup-brand',
+async function buildWorker({brandName, firstContent} = {}) {
+  return build({ entryPoints: ['tests/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], external: ['node:*'], target: 'es2023', plugins: brandName === undefined && firstContent === undefined ? [] : [{
+    name: 'setup-files',
     setup(plugin) {
-      plugin.onLoad({ filter: /\/src\/branding\.json$/ }, async ({path}) => {
+      if (brandName !== undefined) plugin.onLoad({ filter: /\/src\/branding\.json$/ }, async ({path}) => {
         const branding = JSON.parse(await readFile(path, 'utf8'))
         return { loader: 'json', contents: JSON.stringify({ ...branding, name: brandName }) }
+      })
+      if (firstContent !== undefined) plugin.onLoad({ filter: /\/src\/first-run\.json$/ }, async ({path}) => {
+        const manifest = JSON.parse(await readFile(path, 'utf8'))
+        return { loader: 'json', contents: JSON.stringify({ ...manifest, content: firstContent }) }
       })
     },
   }] })
 }
 
 export async function harness(options = {}) {
-  const bundle = options.brandName === undefined ? (defaultBundle ??= await buildWorker()) : await buildWorker(options.brandName)
+  const bundle = options.brandName === undefined && options.firstContent === undefined ? (defaultBundle ??= await buildWorker()) : await buildWorker(options)
   const socket = createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r)); const port = socket.address().port; await new Promise(r => socket.close(r))
   const dir = options.root ? join(options.root, '.wrangler/state/v3') : await mkdtemp(join(tmpdir(), 'lanyard-test-')), origin = `${options.secure ? "https" : "http"}://127.0.0.1:${port}`, setup = randomBytes(32).toString('hex')
   const auth = { AUTH_LOCAL: 'true', OWNER_EMAIL: 'owner@venue.example', SESSION_SECRET: randomBytes(32).toString('hex'), SETUP_TOKEN: setup, MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'synthetic-test-network-edge', MAIL_FROM: 'auth@venue.example', ...options.auth, AUTH_ORIGIN: origin }

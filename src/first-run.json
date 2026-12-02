@@ -1,0 +1,6 @@
+{
+  "opens": "the staff sign-in lobby at / and the owner's team review in People",
+  "takes": {
+    "people": { "label": "people for private staff review" }
+  }
+}

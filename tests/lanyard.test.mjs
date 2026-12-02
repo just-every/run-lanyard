@@ -56,6 +56,53 @@ const shift = staffId => ({ staffId, start: '2026-10-12T14:00:00Z', end: '2026-1
 const missed = staffId => ({ ...shift(staffId), label: undefined, reason: 'Forgot clock at opening' })
 const timeInput = staffId => { const { label, ...p } = missed(staffId); return p }
 
+test('Company setup prepares a private, audited team for normal owner review and staff admission', () => run(async h => {
+  const lobby = await h.send('/')
+  assert.equal(lobby.status, 200)
+  assert.match(lobby.text, /Staff can sign in to check shifts, share availability and clock in/)
+  assert.match(lobby.text, /Juniper Workshop/)
+  assert.doesNotMatch(lobby.text, /Maya Ortiz|Noah Reed/)
+  await h.state('', 401)
+  await h.finishSetup()
+  assert.match((await h.send('/app', undefined, h.owner)).text, /Staff from setup are ready to review/)
+  const before = await h.state()
+  const [maya, noah] = before.staff
+  assert.deepEqual(before.settings, { timezone: 'America/Denver', country: 'US', currency: 'CAD' })
+  assert.deepEqual(before.staff.map(({name, role, active}) => ({name, role, active})), [
+    {name: 'Maya Ortiz', role: 'staff', active: false},
+    {name: 'Noah Reed', role: 'staff', active: false},
+  ])
+  assert.deepEqual(before.events.filter(e => e.actorRole === 'installer').map(e => [e.action, e.entityId]).sort(),
+    [['settings.first-run', 'settings'], ['staff.first-run', maya.id], ['staff.first-run', noah.id]].sort())
+  assert.equal(h.mailbox.length, 0)
+  await h.cmd('staff.invite', { id: maya.id }, h.owner, 409)
+  const activated = await h.cmd('staff.save', { id: maya.id, revision: maya.revision, name: 'Maya Rivera', email: maya.email, role: 'staff', active: true })
+  await h.cmd('staff.invite', { id: activated.id })
+  const cookie = await h.confirmMail(maya.email)
+  const worker = await h.state(cookie)
+  assert.deepEqual(worker.staff.map(p => p.name), ['Maya Rivera'])
+  assert.doesNotMatch((await h.send('/app', undefined, cookie)).text, /Review staff|Noah Reed/)
+  await h.cmd('staff.erase', { id: noah.id, revision: noah.revision })
+  await h.cmd('settings.save', { timezone: 'America/Chicago' })
+  await h.cmd('region.save', { country: 'CA', currency: 'CAD' })
+  const changed = await h.state()
+  await h.restart()
+  const after = await h.state()
+  for (const key of ['staff', 'settings', 'events', 'shifts', 'timesheets']) assert.deepEqual(after[key], changed[key], key)
+}, {
+  brandName: 'Juniper Workshop',
+  firstContent: {
+    timeZone: 'America/Denver', currency: 'CAD',
+    people: [
+      { name: 'Maya Ortiz', email: 'maya@venue.example', role: 'manager' },
+      { name: 'Duplicate', email: 'MAYA@venue.example' },
+      { name: 'Noah Reed', email: 'noah@venue.example' },
+      { name: 'Company owner', email: 'owner@venue.example' },
+      { name: 'Only a name' },
+    ],
+  },
+}))
+
 test('PEOPLE-001: native lifecycle rejects duplicate identities and stale edits, retains work after revocation, and preserves owner-only grants, staff isolation and CSRF', () => run(async h => {
   const alex = await h.person('Alex'), sam = await h.person('Sam')
   await h.state('', 401)

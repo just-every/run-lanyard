@@ -20,19 +20,21 @@ Keep the development server private. Stop it with `rer dev --stop` or Ctrl-C. Th
 
 ## Set the venue time zone
 
-Setup asks for the venue time zone and offers US Pacific (Los Angeles). To change it later, open **People**, choose yours in **Venue time zone** (for example Eastern (New York) for the East Coast) and select **Save time zone** before you publish your first schedule.
+Setup uses the supplied company time zone, or US Pacific (Los Angeles) when no company is supplied. An explicit `VENUE_TIMEZONE` answer takes precedence. To change it later, open **People**, choose yours in **Venue time zone** (for example Eastern (New York) for the East Coast) and select **Save time zone** before you publish your first schedule.
 
 Dates and time entry use the venue time zone on every device. It becomes fixed once the first schedule is published. If you change it before then, prepare existing drafts again.
 
 ## Set the country and currency
 
-Setup asks for the company's country (`BUSINESS_COUNTRY`, two letters such as `US` or `AU`) and currency (`BUSINESS_CURRENCY`, three letters such as `USD` or `AUD`); Run Edit Run fills both from the business profile. Rates, pay, reports and pay exports show that currency (`A$20.00` for AUD), and a pay export with money columns carries a `currency` column.
+Setup uses the supplied company currency unless you provide an explicit `BUSINESS_CURRENCY` answer such as `USD` or `AUD`. Set the country separately with `BUSINESS_COUNTRY` (two letters such as `US` or `AU`). Rates, pay, reports and pay exports show that currency (`A$20.00` for AUD), and a pay export with money columns carries a `currency` column.
 
 Lanyard's maintained pay rules are United States law: federal weekly overtime after 40 hours, the state overtime, premium and sick-leave presets, tip credits and the federal holiday calendar. They apply only when the country is `US`. A company elsewhere gets no weekly overtime premium of Lanyard's own and sets its thresholds with the **Custom** overtime policy and the employer-configured premium and leave options.
 
 To change either later, open **People**, edit **Country and currency** and select **Save country and currency**. Once saved there, the setup answers no longer change them.
 
 ## Add and invite people
+
+If setup supplied a people list, open **People** and review the inactive records before you activate or invite anyone.
 
 1. Open **People** and, in **Add a person**, enter a person's full name, unique email, position, hourly rate, home cafe and payroll ID.
 2. Choose **Staff** or **Manager**, review **Active**, then select **Add person**.

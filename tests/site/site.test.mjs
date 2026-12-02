@@ -54,6 +54,7 @@ test('PUBLIC-001: the run site leads to installation and readable owner guides a
       await page.goto(`http://127.0.0.1:${server.address().port}/docs`,{waitUntil:'networkidle'})
       if(width===390)await page.getByText('Browse the guide',{exact:true}).click()
       await page.getByRole('navigation',{name:'Documentation',exact:true}).filter({visible:true}).getByRole('link',{name:'Agent API',exact:true}).click()
+      await page.waitForLoadState('networkidle')
       assert.equal(new URL(page.url()).pathname,'/docs/agents','the guide navigation exposes the contracted agent route')
       if(width===1440){
         const documentedVersions=await page.locator('#protocol-negotiation').evaluate(h=>{

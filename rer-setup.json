@@ -36,10 +36,9 @@
     {
       "name": "VENUE_TIMEZONE",
       "label": "Venue time zone",
-      "help": "Shifts and clock times use this zone. You can change it in People until you publish the first week.",
+      "help": "Shifts and clock times use this zone. Leave blank to use the company time zone or America/Los_Angeles. You can change it in People until you publish the first week.",
       "kind": "timezone",
-      "required": true,
-      "default": "America/Los_Angeles",
+      "required": false,
       "group": "application"
     },
     {
@@ -54,10 +53,9 @@
     {
       "name": "BUSINESS_CURRENCY",
       "label": "Currency",
-      "help": "Three-letter currency code, such as USD or AUD. Pay, rates and pay exports show this currency. You can change it in People.",
+      "help": "Three-letter currency code, such as USD or AUD. Leave blank to use the company currency or USD. You can change it in People.",
       "kind": "text",
-      "required": true,
-      "default": "USD",
+      "required": false,
       "group": "application"
     },
     {

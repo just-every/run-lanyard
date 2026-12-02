@@ -406,7 +406,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "972460b328a1f0b6c8f5eeabfb5f65701a5234815408709da639cac3efcec3e2",
+      "sha256": "010b687f841501d1aee814555796ef36e4e6c851180fafa64ceab82aad580fb7",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -414,7 +414,7 @@
       "executable": false
     },
     "docs/GETTING-STARTED.md": {
-      "sha256": "0da641b1ab5099de9056ac8acbcb684a211b4e3e981b14a5757faf62cf978e66",
+      "sha256": "647f2f780a7eb5c378917fde332c0f79039ca443f2b02be339f47c1c2e77e6bd",
       "executable": false
     },
     "docs/HOLIDAYS.md": {
@@ -650,7 +650,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2e6c38a63eb24287ec9350590ac4d2f65a3e26f7c268af2d1fd8f3b37a24e8ae",
+      "sha256": "bb5346580876d08088818f69c61e5f2067c9cae71203cab39b087aeca70ec861",
       "executable": false
     },
     "packaging.json": {
@@ -658,7 +658,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "63bcf635bbbfb71a8cf72471ca41d164976adfcdb24e7f3c6216cb6f04ed20fa",
+      "sha256": "049e75af8551463dbc2609cfc19be10be133a2f9afefffcd763e05049894e7bc",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -950,7 +950,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f147c3ad27a7492baa215a29603c0151ec128f2498f160d29ddb814ef9b4f55a",
+      "sha256": "9e6e991965a1e560f6f901ba945db60b94f518cbe8bf4be56f1f88956f6b36db",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -974,11 +974,11 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "9dfd539e2dc2edb438d6eff68678e540684c4e2da45b0d5475191e96c7a74f91",
+      "sha256": "fa131eaecf1cbaaba75442593d047bbbb0068f6aa2c4fc4bd06380ea23286085",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "4db9049ca27c8d40765b0dae121c1aa0da50649346e57fa57b067f27bbea8785",
+      "sha256": "b14b6952622dc1190143f30ba14e49f621453a14debb2e9aee9a74f6f1f9d342",
       "executable": false
     },
     "RULINGS.md": {
@@ -1214,7 +1214,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "f66317589f6184d0774fedeebc94a4048489e7a0610b417d26f8912c13476feb",
+      "sha256": "b57b0b854c5a022b4dfe9ce3bf33c0882a47edcddb2130873ff3d826ab11c5ff",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1357,6 +1357,14 @@
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
       "executable": false
     },
+    "src/first-run.json": {
+      "sha256": "cc682d434a26d6310937c2544856d067de30986db7dde29584a9032c5cd17c90",
+      "executable": false
+    },
+    "src/first-run.ts": {
+      "sha256": "b1ac89fc2fcf2328004dc7f736b4e0d99bb46c5db07479d5e0d003825485f23a",
+      "executable": false
+    },
     "src/foundation/runtime/icon-head.ts": {
       "sha256": "ce4fa9ca48534d926469829abd372d1c81c6de31fb18cb4df567bc84a598e86f",
       "executable": false
@@ -1370,7 +1378,7 @@
       "executable": false
     },
     "src/installed-home.ts": {
-      "sha256": "6da9b95e5556627376ed4a2f8377d26836ec020c5124213efe1605f95fe64fdf",
+      "sha256": "8cdb63130ee554c2881c3ef39653eea670e3471eff182efe3578fe9bc4709de6",
       "executable": false
     },
     "src/lanyard/agent-demand.ts": {
@@ -1989,6 +1997,10 @@
       "sha256": "8484e505fe6803767b14ae771e785e8d39c0a3754fedf538d626630bb04e6780",
       "executable": false
     },
+    "src/lanyard/first-run.ts": {
+      "sha256": "56e74f9d33e052db94ac6ee7b281122b81b848fca4be80ecc6233d07517d1a49",
+      "executable": false
+    },
     "src/lanyard/http.ts": {
       "sha256": "ba9deae5fce4ae2865c27e21f9959093db2662acf5aca3cea55f80464fd435e6",
       "executable": false
@@ -2054,7 +2066,7 @@
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
-      "sha256": "fa6609d445d9e4aeec0f1b4353dffaac5a53cc3af48c3ea81f926070bb341829",
+      "sha256": "879b584d143aed6c0ce4b518bf55dedc7610f2477e0ffef1158c8a4580f42fec",
       "executable": false
     },
     "src/lanyard/ui/aca.ts": {
@@ -2354,7 +2366,7 @@
       "executable": false
     },
     "src/lanyard/ui/schedule.ts": {
-      "sha256": "2fc729644a12f9cbfe3a8543ac687a58c84eb1384d901cc146f8fc665c524328",
+      "sha256": "a55511c924f269c60c9c1c9e9cfc105c34b4be2c4b41aef5766945e0ca0abdba",
       "executable": false
     },
     "src/lanyard/ui/shared.ts": {
@@ -4658,7 +4670,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "42dc255e75942931daed37829a998ced73f908bda7eaa3ddb0894341e732a0ab",
+      "sha256": "ec004e34e440c99119ac9cc82c5dc8f0448bc456a00870aea708352a03b5028f",
       "executable": false
     },
     "src/site/docs.ts": {
@@ -4786,7 +4798,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "35eec37e5969c956d7a852da447a03543d3fb9bb609777ad388cfc45da7fa41f",
+      "sha256": "4bd357ea9eadcbb563eb958477d4f4dfc13cb69354901b5ac3d5281e227e0689",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
@@ -4886,7 +4898,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "f62c8f148cc1490a3d62e24bc0cd222d2bd62bead3b1ed096c3999cb4f7505ec",
+      "sha256": "621b4a02866775520464f8781a0e75a3f5368052e2f9e8a22492914907b83334",
       "executable": false
     },
     "tests/holidays-api.mjs": {
@@ -4926,7 +4938,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "6c67322a516785bac9e4abe63545e604a7b46dbae0e9f8c0da0c896b92708ae5",
+      "sha256": "54859eda55109a32a189bae38bf4fed664c98dc07a6a03eff3f0189c4c5609b2",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -5126,7 +5138,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "d85223bf7930f2c45b4cf3289a5320028b286da604bdab727d3f41a4ce31ef79",
+      "sha256": "a292e3fcdeff15c591bc1c8f233b7ef2ef946159a47895528b7630bd39e31267",
       "executable": false
     },
     "tests/tipcredit-journey.mjs": {
@@ -5142,7 +5154,7 @@
       "executable": false
     },
     "tests/worker.ts": {
-      "sha256": "b54b90576133a6cde2d2a0a543a3730b815ba593eac357a68d12f9392a4a9488",
+      "sha256": "8d9aaeb2e52ffe6e1c1e5278419f90694b46cee46500629c697f823d1e10e1a6",
       "executable": false
     },
     "tests/workforce-journey.mjs": {

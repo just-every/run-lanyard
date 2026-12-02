@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
+import { makePart } from '@runeditrun/rer/modules/portability'
 import { harness } from './harness.mjs'
 import { auditLargeQuarter } from './audit-report-journey.mjs'
 const exec = promisify(execFile)
@@ -145,15 +146,42 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     await command(restored,['import','--input',old,'--yes','--no-queue'])
     await command(restored,['export','--output',again,'--no-queue'])
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
-    assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
-    // The restored installation holds the same records and files; sessions and agent keys stayed behind, so the archived owner signs in anew.
+    const expectedParts = rows(bytes)
+    assert.ok(expectedParts.length > 0)
+    const operators = expectedParts.find(part => part.items[0].table === 'oa_operators')
+    const held = operators.items.filter(item => item.row.role !== 'owner')
+    assert.equal(operators.items.length - held.length, 1)
+    assert.ok(held.length > 0)
+    assert.ok(!expectedParts.some(part => part.items[0].table === 'oa_invitation_cancellations'))
+    // Restore retains identity, retires earlier authority and requires a fresh invitation.
+    for (const {row} of held) {
+      if (row.status !== 'inactive') row.version++
+      row.status = 'inactive'
+    }
+    const cancellations = held.map(({row}, index) => ({
+      kind: 'row', table: 'oa_invitation_cancellations', index,
+      row: { operator_id: row.id, operator_version: row.version },
+    }))
+    expectedParts.splice(operators.index, 0, { items: cancellations })
+    assert.deepEqual(rows(await readFile(again,'utf8')), await Promise.all(
+      expectedParts.map(({items}, index) => makePart(index, items))
+    ))
+    // The archived owner recovers through native sign-in. Staff need new invitations.
     h=await harness({root:restored,...identity})
     await h.state(identity.owner,401)
     assert.equal((await h.send('/api/lanyard/agent/context',undefined,'',{authorization:`Bearer ${agentKey.token}`})).status,401)
     const owner=await h.signIn(h.auth.OWNER_EMAIL),back=await h.state(owner)
     assert.deepEqual(back.agentKeys,[])
     assert.equal((await h.send(calendarPath)).status,404,'archived calendar credentials grant no restored authority')
-    const restoredAlex=await h.signIn(alex.email),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)
+    const restoreStaff = async person => {
+      const sent = h.mailbox.length
+      assert.equal((await h.send('/auth/magic-link', {email: person.email})).status, 202)
+      assert.equal(h.mailbox.length, sent, 'a held account cannot sign in by email')
+      await h.cmd('staff.invite', {id: person.id}, owner)
+      return h.confirmMail(person.email)
+    }
+    const restoredAlex=await restoreStaff(alex),freshCalendar=await h.cmd('calendar.issue',{revision:0,consent:'yes'},restoredAlex),restoredCalendar=await h.send(new URL(freshCalendar.url).pathname)
+    assert.equal((await h.state(restoredAlex)).actor.id, held.find(item => item.row.email === alex.email).row.id)
     assert.equal(restoredCalendar.status,200);assert.equal(restoredCalendar.text,calendarBefore.text,'retained event identities, instants and sequences survive restore under new authority')
     assert.deepEqual(back.kiosks,[])
     assert.equal((await h.send('/api/lanyard/kiosk/state',undefined,kioskCookie)).status,403)
@@ -172,7 +200,7 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     const donationBalances=(await h.send('/api/lanyard/sick-balances?asOf=2026-10-27',undefined,owner)).value.filter(r=>r.policyId===donationPolicy.id)
     assert.deepEqual([donationBalances.find(r=>r.staffId===donor.id).balanceMinutes,donationBalances.find(r=>r.staffId===recipient.id).balanceMinutes],[36,60])
     assert.deepEqual(back.sickpolicies,original.sickpolicies)
-    const donorSession=await h.signIn(donor.email)
+    const donorSession=await restoreStaff(donor)
     const eligibilityRefusal=await h.cmd('sick.request',{policyId:donationPolicy.id,start:'2026-10-29T16:00:00Z',end:'2026-10-29T17:00:00Z',minutes:60,purpose:'illness'},donorSession,409)
     assert.match(eligibilityRefusal.error,/eligibility needs review/,'restored employment review still fences future use')
     assert.deepEqual(back.sickuses,original.sickuses)
@@ -181,7 +209,7 @@ test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRU
     assert.deepEqual(leaveBalances.map(r=>[r.preset,r.balanceMinutes]).sort(),[['NYC_UPFRONT',1800],['NY_PRENATAL',1140]])
     assert.deepEqual(back.auditgrants,original.auditgrants)
     assert.equal((await h.send(auditPath,undefined,archivedAuditor.cookie)).status,401)
-    const restoredAuditor=await h.signIn(archivedAuditor.email)
+    const restoredAuditor=await restoreStaff(archivedAuditor)
     const restoredAudit=await h.send(auditPath,undefined,restoredAuditor)
     assert.equal(restoredAudit.status,200,restoredAudit.text);assert.deepEqual(restoredAudit.value.rows,scopedAudit.value.rows)
     assert.equal((await h.send('/api/lanyard/state',undefined,restoredAuditor)).status,403)

@@ -31,7 +31,7 @@ The archive includes owner and staff identities, schedules, hours, payroll files
 
 ## Check the restored installation
 
-Sign in as the original owner. Check **People**, the published schedule, timesheet history and payroll batches. Confirm that an exported batch is still downloadable, and that import jobs and their journals are present. Invite or sign in staff again as needed; an old session is not restored.
+Sign in as the original owner. Check **People**, the published schedule, timesheet history and payroll batches. Confirm that an exported batch is still downloadable, and that import jobs and their journals are present. Send staff fresh invitations from **People**. Accepting the invitation reconnects each person to their retained identity and work records.
 
 ## Preserve erasure decisions
 
