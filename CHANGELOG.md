@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `rer signin --as operator` opens Schedule, People, Time, Payroll and Settings in read-only mode. Lanyard adds the reserved member as staff on its first workspace visit. The account cannot make changes, receive email, download payroll or approve work.
+
 ## 0.1.8
 
 Two fixes to 0.1.7's country and currency, found in review. Install this instead of 0.1.7.

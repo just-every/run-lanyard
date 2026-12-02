@@ -4,7 +4,7 @@ import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/o
 import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
-import { operatorMail } from './mail.server.mjs'
+import { isRerOperatorEmail, operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 import { createBusinessSettings } from './modules/business-settings/index.ts'
 
@@ -59,7 +59,7 @@ export function businessSettings(env: Bindings) {
  return createBusinessSettings({ db: env.DB, trust: env.RER_BUSINESS_TRUST, business: {settings: 1, values: ['display_name'], team: {roles: {admin: 'admin', member: 'member'}}}, team: native.businessTeam })
 }
 export function operatorAuth(env: Bindings) {
- return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), businessSettings: businessSettings(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), businessSettings: businessSettings(env), hooks: { beforeMagicLink: ({ email }) => !isRerOperatorEmail(email) }, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
 async function handleAuthResponse(request: Request, original: Bindings): Promise<Response | null> {

@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { run, harness } from './harness.mjs'
+import { hashToken } from '../src/modules/operator-auth/crypto.mjs'
 import {acaPeople,acaYear,acaTrending,pin as acaPin} from './aca-fixture.mjs'
 
 test('ACA-001: a year of approved service for three variable-hour people, monthly and look-back status, paid leave, scoped projections and a traced filer export',()=>run(async h=>{
@@ -147,7 +149,7 @@ test('PEOPLE-001: native lifecycle rejects duplicate identities and stale edits,
   await h.cmd('staff.erase', { id: sam.id, revision: 1 }, h.owner, 409)
 }, { now: '2026-10-26T12:00:00Z' }))
 
-test('staff cannot change the sign-in email to another person’s staff identity', () => run(async h => {
+test('native sign-in keeps distinct staff identities and gives the rer operator read-only access', () => run(async h => {
   const alex = await h.person('Alex')
   const priya = await h.cmd('staff.save', { name: 'Priya', email: 'priya@venue.example', payrollId: 'PRIYA', role: 'manager', active: true, site: 'Ocean Beach' })
   const before = await h.state(alex.cookie)
@@ -156,6 +158,51 @@ test('staff cannot change the sign-in email to another person’s staff identity
   assert.equal(changed.status, 404, changed.text)
   const after = await h.state(alex.cookie)
   assert.deepEqual([after.actor.role, after.actor.staffId], ['staff', alex.id])
+
+  await h.finishSetup()
+  const member = async email => {
+    // The external rer CLI supplies an active account and an ordinary one-use link, never a session or a staff row.
+    const id = randomUUID(), token = randomBytes(32).toString('base64url'), now = Date.now()
+    await h.db.batch([
+      h.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,?,'member','active',?)").bind(id, email, 'rer operator', now),
+      h.db.prepare("INSERT INTO oa_tokens(id,token_hash,kind,operator_id,operator_version,return_to,created_at,expires_at) VALUES(?,?,'magic',?,1,'/app',?,?)").bind(randomUUID(), await hashToken(h.auth.SESSION_SECRET, 'link', token), id, now, now + 900_000),
+    ])
+    const confirmed = await h.send('/auth/confirm', { token }, '')
+    assert.equal(confirmed.status, 303, confirmed.text)
+    return confirmed.cookie
+  }
+  const ordinary = await member('unrostered@venue.example')
+  await h.state(ordinary, 403)
+  const email = 'operator@rer.invalid', cookie = await member(email), count = h.mailbox.length
+  const staffRow = () => h.db.prepare('SELECT * FROM l_staff WHERE email=?').bind(email).first()
+  const request = { start: '2026-10-27T14:00:00Z', end: '2026-10-27T22:00:00Z', reason: 'Leave request' }
+  await h.cmd('leave.request', request, cookie, 403)
+  assert.equal(await staffRow(), null, 'a refused write does not admit the operator')
+  const pages = await Promise.all(['/app', '/app/people', '/app/time', '/app/payroll', '/app/settings'].map(path => h.send(path, undefined, cookie)))
+  for (const page of pages) {
+    assert.equal(page.status, 200, page.text.slice(0, 300))
+    assert.match(page.text, /data-role="staff"/)
+    assert.doesNotMatch(page.text, /method="post"|data-clock-form/)
+    assert.ok(!page.text.includes(priya.email), 'other staff details stay private')
+  }
+  const admitted = await staffRow()
+  assert.deepEqual([admitted.role, admitted.active, admitted.version, admitted.payroll_id], ['staff', 1, 1, null])
+
+  const records = async () => (await h.db.batch(['l_staff', 'l_records', 'l_commands', 'l_events', 'l_payroll_claims', 'oa_operators', 'oa_tokens'].map(table => h.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`)))).map(result => result.results)
+  const beforeWrites = await records()
+  await h.cmd('leave.request', request, cookie, 403)
+  await h.cmd('time.approve', { id: 'unknown', revision: 1 }, cookie, 403)
+  await h.cmd('payroll.export', { id: 'unknown', revision: 1 }, cookie, 403)
+  assert.equal((await h.send('/api/lanyard/batches/unknown.csv', undefined, cookie)).status, 403)
+  assert.equal((await h.send('/auth/display-name', { displayName: 'Changed' }, cookie)).status, 403)
+  assert.equal((await h.send('/auth/magic-link', { email }, '')).status, 202)
+  await h.cmd('staff.invite', { id: admitted.id }, h.owner, 403)
+  assert.deepEqual(await records(), beforeWrites)
+  assert.equal(h.mailbox.length, count)
+
+  await h.cmd('staff.save', { id: admitted.id, revision: admitted.version, name: admitted.name, email, role: 'staff', active: false })
+  assert.equal((await h.send('/app/people', undefined, cookie)).status, 403)
+  assert.equal((await staffRow()).active, 0, 'a later read does not restore a deactivated row')
 }))
 
 test('availability, approved leave, conflicts, exact roster publication and personal confirmation', () => run(async h => {

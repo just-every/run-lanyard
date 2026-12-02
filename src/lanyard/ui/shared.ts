@@ -5,7 +5,7 @@ const escapes:Record<string,string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&q
 export const h = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => escapes[c])
 export const manager = (s:any) => ['owner','manager'].includes(s.actor.role)
 export const owner = (s:any) => s.actor.role === 'owner'
-export const self = (s:any) => Boolean(s.actor.staffId) && ['staff','manager'].includes(s.actor.role)
+export const self = (s:any) => !s.readOnly && Boolean(s.actor.staffId) && ['staff','manager'].includes(s.actor.role)
 export const rows = (s:any,key:string):any[] => Array.isArray(s[key]) ? s[key] : []
 export const staffOf = (s:any,id:string) => rows(s,'staff').find(p=>p.id===id)
 export const person = (s:any,id:string) => staffOf(s,id)?.name ?? 'Former staff'
