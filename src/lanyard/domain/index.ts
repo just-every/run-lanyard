@@ -363,6 +363,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
   result.pickups=result.pickups.filter((r:any)=>s.openshifts.some(o=>o.id===r.openShiftId&&o.site===home))
   result.clocks=result.clocks.filter((r:any)=>siteOf(s,s.shifts.find(x=>x.id===r.shiftId)??r)===home)
  }
+ if(s.deputyPayrollConflicts.length)result.timesheets=result.timesheets.map((t:Row)=>s.deputyPayrollConflicts.includes(t.rootId)?{...t,sourcePayrollHold:true,sourcePayrollConflict:true}:t)
  // TIME-009: managers see each waiting timesheet's approval review.
  if(manages)result.timesheets=result.timesheets.map((t:any)=>t.status==='submitted'?{...t,review:review(s,t)}:t)
  if(a.role==='owner')result.timesheets=result.timesheets.map((t:any)=>({...t,photoReview:photosForTime(s,t)}))

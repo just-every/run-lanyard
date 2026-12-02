@@ -26,6 +26,7 @@ export function periodFor(a:Actor,r:Row){
 const owner=(c:Context)=>need(c.a.role==='owner','Only the payroll administrator (the owner) can do this',403)
 function claimed(s:State,locked:Row) {
  const time=s.timesheets.find(t=>t.id===locked.id)
+ if(time&&s.deputyPayrollConflicts.includes(time.rootId))return false
  return s.claims.some(cl=>cl.time_id===locked.id&&(cl.time_revision===locked.revision||time?.sourcePayrollExported&&cl.minutes===locked.minutes))
 }
 /**

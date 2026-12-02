@@ -57,7 +57,11 @@ The CLI posts the file bytes as `application/json` to
 `X-Lanyard-Import-Fingerprint` header. Both requests use the application
 Origin and native session. Use the same `installation` identifier if the source
 is extracted again. A changed row is reported for native reconciliation and
-existing work stays intact. Exact replay returns the original receipt without
+existing work stays intact. Applying a file with conflicting versions of a previously
+carried timesheet blocks that source and its corrections from payroll, including
+draft handoffs already prepared. Compare the prior handoffs with the external
+payroll ledger. To resume that lineage, restore the pre-cutover checkpoint and
+import the reconciled snapshot. Other unaffected time remains eligible. Exact replay returns the original receipt without
 writing. A fresh preview is required if Lanyard changes before apply.
 
 A successful apply stores the original bytes and receipt in the same

@@ -80,6 +80,8 @@ async function publish(db: D1Database, owner: Actor, raw: string, plan: Plan, re
       SELECT ${select('staffId','lineage')},0,value,?2 FROM json_each(?1)`,
       plan.records.filter(r => r.kind === 'shifts' && r.data.status === 'published')
         .map(r => calendarAssignment(r.data,r.data.site,plan.venueTimezone)),now),
+    ...collections(db, `UPDATE l_deputy_sources SET payroll_conflict=1 WHERE installation=?2 AND resource='Timesheet'
+      AND target_id IN (SELECT value FROM json_each(?1))`,plan.payrollConflicts,installation),
     ...collections(db, 'UPDATE l_staff SET deputy_availability=0,version=version+1 WHERE id IN (SELECT value FROM json_each(?)) AND deputy_availability=1',plan.disableDefaults),
     ...collections(db, `INSERT INTO l_payroll_claims(time_id,time_revision,batch_id,root_id,minutes)
       SELECT ${column('timeId')},1,?2,${select('timeId','minutes')} FROM json_each(?1)`,plan.claims,fingerprint),
@@ -144,7 +146,7 @@ export async function deputyImport(request: Request, db: D1Database, owner: Acto
     occupiedSites:(siteGrants.results as {site:string}[]).map(r => r.site),
     prior:prior.results as SourceLink[],
   })
-  const wanted = await sha(JSON.stringify({sourceDigest, owner:owner.id, version:state.version, counts:plan.counts, findings:plan.findings, differences:plan.differences, staff:plan.staff, admissions:plan.admissions, records:plan.records, claims:plan.claims,disableDefaults:plan.disableDefaults,venueTimezone:plan.venueTimezone}))
+  const wanted = await sha(JSON.stringify({sourceDigest, owner:owner.id, version:state.version, counts:plan.counts, findings:plan.findings, differences:plan.differences, staff:plan.staff, admissions:plan.admissions, records:plan.records, claims:plan.claims,payrollConflicts:plan.payrollConflicts,disableDefaults:plan.disableDefaults,venueTimezone:plan.venueTimezone}))
   need(!fingerprint || fingerprint === wanted, 'Deputy file or plan changed. Review a fresh preview before applying',409)
   const receipt: Receipt = {
     fingerprint:wanted,sourceDigest,installation:source.installation,venueTimezone:plan.venueTimezone,

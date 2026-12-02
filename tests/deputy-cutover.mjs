@@ -77,6 +77,26 @@ export const cutoverCases = {
     const batch = await h.cmd('payroll.prepare', {})
     assert.equal(batch.lines.find(line => line.overtimeKey)?.minutes, 300)
   },
+  async 'a refreshed source marked paid stops an outstanding native payroll handoff'(h, file) {
+    const t = file.resources.Timesheet[0]
+    Object.assign(t, {Exported:null,PayStaged:false})
+    await apply(h, file)
+    const batch = await h.cmd('payroll.prepare', {ids:[id]})
+    assert.equal(batch.lines[0].minutes, 450)
+    t.PayStaged = true
+    file.resources.Timesheet.push({...t,Id:9001,PayStaged:false,StartTime:t.StartTime+86400,EndTime:t.EndTime+86400})
+    const changed = await apply(h, file)
+    assert.equal(changed.counts.Timesheet.notCarried, 1)
+    await h.cmd('payroll.export', {id:batch.id,revision:batch.revision}, h.owner, 409)
+    assert.ok(changed.findings.some(f => f.id === t.Id && f.reason.includes('Payroll')))
+    const other = await h.cmd('payroll.prepare', {})
+    assert.deepEqual(other.lines.map(line => line.timeId), [id.replace('2010','9001')])
+    await h.cmd('payroll.prepare', {ids:[id]}, h.owner, 409)
+    const time = (await h.state()).timesheets.find(row => row.id === id)
+    const correction = await h.cmd('time.prepare', {corrects:id,staffId:time.staffId,start:time.start,end:time.end,breakMinutes:45,reason:'Corrected break'})
+    const approved = await h.cmd('time.approve', {id:correction.id,revision:correction.revision})
+    await h.cmd('payroll.prepare', {ids:[approved.id]}, h.owner, 409)
+  },
   async 'unknown paid status cannot enter payroll'(h, file) {
     const t = file.resources.Timesheet[0]
     t.Exported = null

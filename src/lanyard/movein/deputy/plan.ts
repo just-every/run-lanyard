@@ -42,6 +42,7 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
   const stored = new Map(reads.prior.map(row => [sourceKey(row.resource,row.source_id), row]))
   const refs = new Map<string, Reference>()
   const links: SourceLink[] = []
+  const payrollConflicts = new Set<string>()
   const records: {kind: Kind; data: Row}[] = []
   const staff: (Staff & {deputy_availability: number})[] = []
   const admissions: Admission[] = [], claims: Claim[] = []
@@ -106,14 +107,21 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
       }
       try {
         need(row && id !== null, 'Missing or invalid Deputy Id')
-        need(!collisions.has(id), 'Conflicting records share this Deputy Id')
+        const key = sourceKey(resource,id), old = stored.get(key)
+        const payrollConflict = (reason:string) => {
+          if (resource === 'Timesheet' && old) {
+            payrollConflicts.add(old.target_id)
+            return reason + '. Payroll for this source and its corrections is blocked pending external reconciliation'
+          }
+          return reason
+        }
+        if (collisions.has(id)) need(false,payrollConflict('Conflicting records share this Deputy Id'))
         need(!seen.has(id), 'Duplicate copy of this Deputy Id in the file')
         seen.add(id)
-        const key = sourceKey(resource, id), target = prefix + resource.toLowerCase() + '-' + id
+        const target = prefix + resource.toLowerCase() + '-' + id
         const mappingInputs = resource === 'Company' ? source.zones[id] ?? null : resource === 'Employee' ? [source.accepted.has(id),source.availabilityComplete] : resource === 'Roster' ? venueTimezone : null
         const digest = await sha(canonical([row,mappingInputs]))
-        const old = stored.get(key)
-        need(!old || old.digest === digest, 'Previously carried Deputy record changed. Review and reconcile it in Lanyard')
+        if (old && old.digest !== digest) need(false,payrollConflict('Previously carried Deputy record changed. Review and reconcile it in Lanyard'))
         let reference: Reference | undefined
         switch (resource) {
           case 'Company': {
@@ -318,5 +326,5 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
     disableDefaults.push(link.target_id)
     if (row) differences.push({resource:'Employee',id:link.source_id,row,reason:'Inferred availability disabled because the extraction is incomplete'})
   }
-  return {counts,findings,differences,totals,records,staff,admissions,claims,links,supervisorNotes,disableDefaults,venueTimezone:effectiveZone}
+  return {counts,findings,differences,totals,records,staff,admissions,claims,links,supervisorNotes,disableDefaults,payrollConflicts:[...payrollConflicts],venueTimezone:effectiveZone}
 }

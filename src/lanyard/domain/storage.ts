@@ -18,8 +18,8 @@ export async function live(db:D1Database,a:Actor):Promise<Actor> {
  return actor(db,{userId:a.id,email:a.email,isOwner:a.isOwner===true||a.role==='owner'})
 }
 export async function load(db:D1Database):Promise<State> {
- const r=await db.batch<any>([db.prepare('SELECT version,timezone,country,currency FROM l_meta WHERE id=1'),db.prepare('SELECT * FROM l_staff ORDER BY name,id'),db.prepare("SELECT kind,data FROM l_records WHERE kind<>'auditpayloads' ORDER BY id"),db.prepare('SELECT * FROM l_payroll_claims')])
- const meta=r[0].results[0],s={version:meta.version,timezone:meta.timezone,country:meta.country,currency:meta.currency,staff:r[1].results,claims:r[3].results} as State
+ const r=await db.batch<any>([db.prepare('SELECT version,timezone,country,currency FROM l_meta WHERE id=1'),db.prepare('SELECT * FROM l_staff ORDER BY name,id'),db.prepare("SELECT kind,data FROM l_records WHERE kind<>'auditpayloads' ORDER BY id"),db.prepare('SELECT * FROM l_payroll_claims'),db.prepare("SELECT target_id FROM l_deputy_sources WHERE resource='Timesheet' AND payroll_conflict=1")])
+ const meta=r[0].results[0],s={version:meta.version,timezone:meta.timezone,country:meta.country,currency:meta.currency,staff:r[1].results,claims:r[3].results,deputyPayrollConflicts:r[4].results.map((row:{target_id:string})=>row.target_id)} as State
  useCurrency(s.currency)
  for(const k of kinds)s[k]=[]
  for(const row of r[2].results)if((kinds as readonly string[]).includes(row.kind))s[row.kind as typeof kinds[number]].push(JSON.parse(row.data))
