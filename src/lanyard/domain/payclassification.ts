@@ -9,17 +9,18 @@ import {dayAfter} from './aca'
 import {usRulesIn} from './region'
 const key=(r:any)=>canonical([r.rootId,r.job,r.area,r.site,r.date,r.earningCode,r.rateCents,r.workflow])
 /** Classified pay exported before each line recorded its rules (0.1.7 and earlier, which changed the country without
- * a date) shows the rules the workweek had. Read in export order, the file that first took the week over 40 hours
- * decides: at most 40 of them regular means the United States weekly threshold applied, more means it did not. Later
- * files (such as a reversal 0.1.7 exported after a change of country) do not change that. A week never exported over
- * 40 hours shows neither. Every line written from 0.1.8 on carries usRules, so these files never change. */
+ * a date) shows the rules the workweek had. Read in export order: if after any file the week stood over 40 hours with
+ * at most 40 of them regular, the United States weekly threshold was applied to it and it keeps it (overtime that was
+ * paid is never taken back, and a reversal 0.1.7 exported after a change of country is undone). A week that went over
+ * 40 hours and was only ever all regular was not a United States week. A week never exported over 40 hours shows
+ * neither. Every line written from 0.1.8 on carries usRules, so these files never change. */
 function exportedUs(exported:Row[],staffId:string,week:string):boolean|undefined {
- let total=0,regular=0
+ let total=0,regular=0,over=false
  for(const b of [...exported].sort((x,y)=>String(x.exportedAt).localeCompare(String(y.exportedAt)))) {
   for(const l of b.classificationLines??[])if(l.classifiedWorked&&l.staffId===staffId&&l.week===week&&l.workflow==='W-2'&&l.usRules===undefined){total+=l.minutes;if(l.earningCode==='regular')regular+=l.minutes}
-  if(total>2400)return regular<=2400
+  if(total>2400){if(regular<=2400)return true;over=true}
  }
- return undefined
+ return over?false:undefined
 }
 export function classifiedLines(c:Context,lines:any[],template:Row){
  const selected=lines.filter(l=>!l.payCode&&!l.overtimeKey),people=new Set(selected.map(l=>l.staffId))
@@ -66,7 +67,7 @@ export function classifiedLines(c:Context,lines:any[],template:Row){
  for(const l of desired){const k=key(l),prior=deltas.get(k);if(prior){prior.minutes+=l.minutes;prior.costCents+=l.costCents}else deltas.set(k,{...l})}
  for(const b of exported)for(const l of b.classificationLines??[]){if(!l.classifiedWorked||!roots.has(l.rootId))continue
   const k=key(l),prior=deltas.get(k)
-  if(prior){prior.minutes-=l.minutes;prior.costCents-=l.costCents}else deltas.set(k,{...l,usRules:usFor(l.staffId,l.week??workweek(c.s,l.staffId,l.date)),payrollId:staff(c,l.staffId).payroll_id,minutes:-l.minutes,costCents:-l.costCents})
+  if(prior){prior.minutes-=l.minutes;prior.costCents-=l.costCents}else deltas.set(k,{...l,usRules:l.usRules??usFor(l.staffId,l.week),payrollId:staff(c,l.staffId).payroll_id,minutes:-l.minutes,costCents:-l.costCents})
  }
  const worked=[...deltas.values()].filter(l=>l.minutes||l.costCents)
  // PAY-009's half-rate input is already included in the fully classified worked
