@@ -4830,7 +4830,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "b74b7344f71e668061d7eba8c4df4d6e333340b60b20c7a4b8bb6edef04e5dd7",
+      "sha256": "6d7ef992345289300859d80631b19777609d6d647797e039386997a686bef4d5",
       "executable": false
     },
     "tests/audit-report-journey.mjs": {
