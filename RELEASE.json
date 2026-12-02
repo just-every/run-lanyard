@@ -1,6 +1,6 @@
 {
   "version": "0.1.7",
-  "publicReleaseNotes": "My hours and pay shows each day's approved hours and pay, and tip shares by cafe. A company outside the US: setup's country and currency (filled from the business profile) set the currency every amount and pay export shows, and Lanyard's US pay rules (federal weekly overtime and the state presets) apply only to a US company. The roster's location field reads Location.",
+  "publicReleaseNotes": "My hours and pay shows each day's approved hours and pay, and tip shares by cafe. A company outside the US: setup's country and currency (filled from the business profile) set the currency every amount and pay export shows, and Lanyard's US pay rules (federal weekly overtime and the state presets) apply only to a US company. The roster's location field reads Location. Updates the pinned RER CLI to 0.2.176.",
   "migrations": [
     "0038_lanyard_region.sql"
   ],
