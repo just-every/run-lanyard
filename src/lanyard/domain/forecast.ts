@@ -1,5 +1,6 @@
 // A manager's sales forecast for one cafe's week (Mon–Sun, whole dollars) and its
 // labor budget; the schedule's footer divides scheduled labor cost by it.
+import {currencyCode} from '../money'
 import {type Context,keys,text,need,manager,integer,put} from './model'
 import {salesSite} from './sales'
 
@@ -18,7 +19,7 @@ export function forecast(c:Context,name:string,p:Record<string,any>) {
  const percent=p.burdenPercent===undefined?old?.burdenPercent:p.burdenPercent===''?undefined:Number(p.burdenPercent)
  const hourly=p.burdenPerHourCents===undefined?old?.burdenPerHourCents:p.burdenPerHourCents===''?undefined:Number(p.burdenPerHourCents)
  need(percent===undefined||Number.isFinite(percent)&&percent>=0&&percent<=100&&Math.round(percent*100)/100===percent,'Burden percentage must be 0 to 100 with up to two decimals')
- need(hourly===undefined||Number.isSafeInteger(hourly)&&hourly>=0&&hourly<=999999,'Burden per hour must be whole USD cents')
+ need(hourly===undefined||Number.isSafeInteger(hourly)&&hourly>=0&&hourly<=999999,`Burden per hour must be whole ${currencyCode()} cents`)
  const jobBudgets=p.jobBudgets===undefined?old?.jobBudgets??[]:p.jobBudgets
  need(Array.isArray(jobBudgets)&&jobBudgets.length<=200,'Provide job budget caps')
  const seen=new Set<string>()

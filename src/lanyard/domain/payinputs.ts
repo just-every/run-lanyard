@@ -1,3 +1,4 @@
+import {currencyCode} from '../money'
 import {tipPoolCurrent} from './tip-pools'
 // Employer-approved non-work inputs stay separate from punches and leave banks.
 import {type Context,type Row,keys,text,need,integer,staff,get,exact,put,canonical} from './model'
@@ -14,7 +15,7 @@ export function payrollInputCommand(c:Context,name:string,p:Record<string,any>){
  need(!old?.tipPoolId,'Correct a pool allocation through its reviewed tip pool',409)
  const person=staff(c,p.staffId),on=date(p.date,'earning date');need(['PTO','tips'].includes(p.kind),'Choose PTO or tips')
  if(old)need(old.staffId===person.id&&old.date===on&&old.kind===p.kind,'Correct the original person, date and earning kind',409)
- const minutes=integer(p.minutes,'paid non-work minutes',0,1440),amountCents=integer(p.amountCents,'approved USD cents',0,99999999)
+ const minutes=integer(p.minutes,'paid non-work minutes',0,1440),amountCents=integer(p.amountCents,`approved ${currencyCode()} cents`,0,99999999)
  need(p.kind!=='tips'||minutes===0,'Tips carry money only; never worked minutes')
  need(p.kind!=='PTO'||minutes>0||old,'PTO needs paid minutes')
  const reference=text(p.reference,'employer source reference',200),reason=text(p.reason,'approval or correction reason',500)
