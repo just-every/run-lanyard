@@ -91,7 +91,8 @@ venue timezone. A new source location that collides with a cafe already used by
 native staff, records or access grants requires reconciliation. New shift rows
 for a week that already has a reviewed roster also require reconciliation.
 Unsupported absences disable inferred availability for the affected employee,
-including on a subsequent import.
+including on a subsequent import. If the source omits the employee ID on a
+refused absence, inferred availability is disabled for the people in that file.
 
 Deputy’s already exported or marked-paid hours are recorded as prior claims
 and excluded from new exports. The importer recognizes both Boolean export flags

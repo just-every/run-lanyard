@@ -52,6 +52,7 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
   const supervisorNotes: {timeId:string; comment:string}[] = []
   const takenAreas = new Set(state.departments.map(row => JSON.stringify([row.locationId, row.name.toLowerCase()])))
   const unavailableIncomplete = new Set<number>()
+  let unattributedAbsence = false
   const sourceRows = new Map(source.reads)
   const optionalFlag = (value: unknown, label: string) => value == null ? false : flag(value,label)
   const totals = {workedMinutes: 0, alreadyExportedMinutes: 0, heldMinutes: 0, admitted: 0}
@@ -292,7 +293,13 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
         if (!(error instanceof Error) || (error as Error & {status?:number}).status !== 400) throw error
         counts[resource].notCarried++
         findings.push({...receipt,reason:error.message})
-        if (resource === 'EmployeeAvailability' && sourceId(row?.Employee)) unavailableIncomplete.add(row.Employee)
+        if (resource === 'EmployeeAvailability') {
+          if (sourceId(row?.Employee)) unavailableIncomplete.add(row.Employee)
+          else {
+            unattributedAbsence = true
+            differences.push({...receipt,reason:'Cannot identify the employee. Inferred availability disabled for everyone in this extraction'})
+          }
+        }
       }
     }
   }
@@ -300,13 +307,13 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
   const disableDefaults: string[] = []
   for (const person of staff) {
     const employeeId = Number(person.id.slice(person.id.lastIndexOf('-')+1))
-    if (unavailableIncomplete.has(employeeId)) person.deputy_availability = 0
+    if (unattributedAbsence || unavailableIncomplete.has(employeeId)) person.deputy_availability = 0
   }
   const suppliedEmployees = new Map((sourceRows.get('Employee') ?? []).map((row,index) => [(row as SourceRow | null)?.Id,index+1]))
   for (const link of reads.prior) {
     if (link.resource !== 'Employee') continue
     const row = suppliedEmployees.get(link.source_id)
-    if (!unavailableIncomplete.has(link.source_id) && (source.availabilityComplete || !row)) continue
+    if (!unavailableIncomplete.has(link.source_id) && (!row || source.availabilityComplete && !unattributedAbsence)) continue
     if (!state.staff.some(p => p.id === link.target_id && p.deputy_availability)) continue
     disableDefaults.push(link.target_id)
     if (row) differences.push({resource:'Employee',id:link.source_id,row,reason:'Inferred availability disabled because the extraction is incomplete'})

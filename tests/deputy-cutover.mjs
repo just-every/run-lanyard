@@ -57,6 +57,26 @@ export const cutoverCases = {
     assert.equal(response.status, 409, 'Classified hours require the historical earning-code ledger')
     assert.match(response.value.error, /reconcil/i)
   },
+  async 'a corrected unpaid source releases its weekly overtime'(h, file) {
+    const monday = Date.parse('2026-11-02T18:00:00Z') / 1000
+    const t = file.resources.Timesheet[0]
+    file.resources.Timesheet = Array.from({length:6}, (_,day) => ({
+      ...t, Id:t.Id+day, StartTime:monday+day*86400, EndTime:monday+day*86400+28800,
+      Exported:null, PayStaged:false, PayRuleApproved:day!==0, Slots:[],
+    }))
+    await apply(h, file)
+    const state = await h.state(), person = state.staff[0], held = state.timesheets.find(row => row.sourcePayrollHold)
+    const correction = await h.cmd('time.prepare', {corrects:held.id,staffId:person.id,start:held.start,end:held.end,breakMinutes:30,reason:'Verified unpaid hours'})
+    await h.cmd('time.approve', {id:correction.id,revision:correction.revision})
+    const group = await h.cmd('paygroup.save', {name:'Weekly',cadence:'weekly',from:'2026-11-02',workweekStart:1,payDays:2,staffIds:[person.id]})
+    const period = await h.cmd('paygroup.period', {groupId:group.id,date:'2026-11-02'})
+    const session = await h.signIn(person.email)
+    const signed = await h.cmd('period.signoff', {id:period.id,revision:period.revision},session)
+    const reviewed = await h.cmd('period.signoff', {id:period.id,revision:signed.revision})
+    await h.cmd('period.lock', {id:period.id,revision:reviewed.revision})
+    const batch = await h.cmd('payroll.prepare', {})
+    assert.equal(batch.lines.find(line => line.overtimeKey)?.minutes, 300)
+  },
   async 'unknown paid status cannot enter payroll'(h, file) {
     const t = file.resources.Timesheet[0]
     t.Exported = null
@@ -171,6 +191,21 @@ export const cutoverCases = {
     assert.equal(feed.status, 200)
     assert.equal(feed.text.split('BEGIN:VEVENT').length - 1, 1)
     assert.ok(feed.text.includes('DTSTART:' + new Date(file.resources.Roster[0].StartTime*1000).toISOString().replace(/[-:]/g,'').replace('.000','')))
+  },
+  async 'malformed employee references never attach work to another person'(h, file) {
+    file.resources.Timesheet[0].Employee = [1]
+    const receipt = await apply(h, file)
+    assert.equal(receipt.counts.Timesheet.notCarried, 1)
+    assert.equal(receipt.findings.find(f => f.resource === 'Timesheet').id, file.resources.Timesheet[0].Id)
+    assert.equal((await h.state()).timesheets.length, 0)
+  },
+  async 'an unattributed absence disables default availability for the imported people'(h, file) {
+    file.resources.EmployeeAvailability = [{Id:800,Employee:null,Type:0}]
+    const receipt = await apply(h, file)
+    assert.equal(receipt.counts.EmployeeAvailability.notCarried, 1)
+    const who = (await h.state()).staff[0]
+    const draft = await h.cmd('roster.prepare', {week,shifts:[{...window,staffId:who.id,site:who.site}]})
+    assert.equal(draft.conflicts.length, 1)
   },
   async 'duplicate resource keys cannot silently discard pages'(h, file) {
     const body = JSON.stringify(file).replace('"Timesheet":[', '"Timesheet":[{"Id":9876}],"Timesheet":[')

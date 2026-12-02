@@ -69,7 +69,7 @@ export async function overtimeInputs(c:Context) {
    const end=dayAfter(week,6);if(end>=today)continue
    const source=parts.filter(p=>p.week===week)
    // Deputy's ledger totals cannot prove which weekly premiums it paid.
-   if(c.s.timesheets.some(t=>t.staffId===staffId&&(t.sourcePayrollExported||t.sourcePayrollHold)&&payPieces(c.s,t).some(p=>workweek(c.s,staffId,p.date)===week)))continue
+   if(c.s.timesheets.some(t=>t.staffId===staffId&&(t.sourcePayrollExported||t.sourcePayrollHold&&t.status!=='superseded')&&payPieces(c.s,t).some(p=>workweek(c.s,staffId,p.date)===week)))continue
    if(c.s.timesheets.some(t=>t.staffId===staffId&&['submitted','returned'].includes(t.status)&&payPieces(c.s,t).some(p=>workweek(c.s,staffId,p.date)===week))||c.s.clocks.some(k=>k.staffId===staffId&&k.status==='open'&&localDate(k.start,c.s.timezone)<=end))continue
    const desired=source.reduce((n,p)=>n+p.overtimeMinutes,0)
    const exported=c.s.batches.filter(b=>['exported','acknowledged'].includes(b.status)).flatMap(b=>b.lines).filter((l:any)=>l.overtimeKey===staffId+'|'+week).reduce((n:number,l:any)=>n+l.minutes,0)

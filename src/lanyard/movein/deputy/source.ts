@@ -7,8 +7,8 @@ export const resources = ['Company', 'OperationalUnit', 'EmployeeRole', 'Employe
 export type Resource = typeof resources[number]
 export const byteLimit = 1_000_000
 export const encoding = new TextEncoder()
-export const sourceKey = (resource: string, id: number) => resource + '/' + id
 export const sourceId = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+export const sourceKey = (resource: string, id: unknown) => sourceId(id) ? resource + '/' + id : ''
 
 export function parse(raw: string) {
   let parsed: unknown
