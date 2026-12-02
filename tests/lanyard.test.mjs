@@ -203,6 +203,12 @@ test('native sign-in keeps distinct staff identities and gives the rer operator 
   await h.cmd('staff.save', { id: admitted.id, revision: admitted.version, name: admitted.name, email, role: 'staff', active: false })
   assert.equal((await h.send('/app/people', undefined, cookie)).status, 403)
   assert.equal((await staffRow()).active, 0, 'a later read does not restore a deactivated row')
+
+  assert.equal((await h.send('/auth/magic-link', { email: alex.email })).status, 202)
+  const switched = await h.confirmMail(alex.email, { cookie })
+  assert.equal((await h.state(switched)).actor.staffId, alex.id)
+  assert.equal((await h.send('/auth/signout', {}, cookie)).status, 204)
+  assert.equal((await h.send('/auth/session', undefined, cookie)).status, 401)
 }))
 
 test('availability, approved leave, conflicts, exact roster publication and personal confirmation', () => run(async h => {

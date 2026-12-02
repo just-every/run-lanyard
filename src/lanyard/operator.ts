@@ -7,9 +7,11 @@ import {renderApp} from './ui'
 const pages=new Set(['/app','/app/schedule','/app/people','/app/time','/app/payroll','/app/settings'])
 const refused=(error:string)=>Response.json({code:'native_authority_required',error},{status:403,headers:{'cache-control':'no-store'}})
 
-/** Handle the reserved session before any product, agent or account write door. */
+/** Handle the reserved session before the product, agent and account settings doors. */
 export async function operatorResponse(request:Request,original:Bindings):Promise<Response|null> {
  const {pathname:path,origin,host,search}=new URL(request.url),env=runtimeBindings(original)
+ // Base verifies new links independently and owns the current session's sign-out.
+ if(request.method==='POST'&&(path==='/auth/confirm'||path==='/auth/signout'))return null
  const product=path==='/app'||path.startsWith('/app/')||path.startsWith('/api/lanyard/')
  if(!request.headers.has('cookie')||origin!==env.AUTH_ORIGIN||(request.headers.get('host')??host).toLowerCase()!==host.toLowerCase())return null
  if(request.method==='GET'&&!product)return null
