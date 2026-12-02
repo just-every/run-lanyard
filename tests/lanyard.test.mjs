@@ -59,12 +59,12 @@ const timeInput = staffId => { const { label, ...p } = missed(staffId); return p
 test('Company setup prepares a private, audited team for normal owner review and staff admission', () => run(async h => {
   const lobby = await h.send('/')
   assert.equal(lobby.status, 200)
-  assert.match(lobby.text, /Staff can sign in to check shifts, share availability and clock in/)
+  assert.match(lobby.text, /href="\/signin(?:\?|")/)
   assert.match(lobby.text, /Juniper Workshop/)
-  assert.doesNotMatch(lobby.text, /Maya Ortiz|Noah Reed/)
+  assert.doesNotMatch(lobby.text, /Maya Ortiz|Noah Reed|maya@venue\.example|noah@venue\.example/)
   await h.state('', 401)
   await h.finishSetup()
-  assert.match((await h.send('/app', undefined, h.owner)).text, /Staff from setup are ready to review/)
+  assert.match((await h.send('/app', undefined, h.owner)).text, /href="\/app\/people#team"/)
   const before = await h.state()
   const [maya, noah] = before.staff
   assert.deepEqual(before.settings, { timezone: 'America/Denver', country: 'US', currency: 'CAD' })
@@ -81,7 +81,7 @@ test('Company setup prepares a private, audited team for normal owner review and
   const cookie = await h.confirmMail(maya.email)
   const worker = await h.state(cookie)
   assert.deepEqual(worker.staff.map(p => p.name), ['Maya Rivera'])
-  assert.doesNotMatch((await h.send('/app', undefined, cookie)).text, /Review staff|Noah Reed/)
+  assert.doesNotMatch((await h.send('/app', undefined, cookie)).text, /href="\/app\/people#team"|Noah Reed/)
   await h.cmd('staff.erase', { id: noah.id, revision: noah.revision })
   await h.cmd('settings.save', { timezone: 'America/Chicago' })
   await h.cmd('region.save', { country: 'CA', currency: 'CAD' })
@@ -102,6 +102,49 @@ test('Company setup prepares a private, audited team for normal owner review and
     ],
   },
 }))
+
+test('Company setup preserves the currency, country and venue of an installation with approved work', () => run(async h => {
+  const person = await h.cmd('staff.save', { name: 'Avery', email: 'avery@venue.example', role: 'staff', active: true, hourlyRate: '27.50' })
+  const time = await h.cmd('time.prepare', timeInput(person.id))
+  await h.cmd('time.approve', { id: time.id, revision: time.revision })
+  const before = await h.state()
+  assert.deepEqual(before.settings, { timezone: 'America/Los_Angeles', country: 'US', currency: 'USD' })
+  assert.equal(before.staff[0].hourlyRateCents, 2750)
+  await h.restart({
+    firstContent: { timeZone: 'America/Toronto', currency: 'CAD' },
+    auth: { VENUE_TIMEZONE: 'America/Toronto', BUSINESS_COUNTRY: 'CA', BUSINESS_CURRENCY: 'CAD' },
+  })
+  const after = await h.state()
+  assert.deepEqual(after.settings, before.settings)
+  assert.deepEqual(after.staff, before.staff)
+  assert.deepEqual(after.timesheets, before.timesheets)
+}))
+
+const averySetup = { timeZone: 'America/Denver', currency: 'USD', people: [{ name: 'Avery', email: 'avery@venue.example' }] }
+
+test('Company setup keeps an owner-edited address when other company details change', () => run(async h => {
+  const [avery] = (await h.state()).staff
+  await h.cmd('staff.save', { id: avery.id, revision: avery.revision, name: avery.name, email: 'avery.new@venue.example', role: 'staff', active: false })
+  await h.restart({ firstContent: { ...averySetup, phone: '+1 555 0100' } })
+  assert.deepEqual((await h.state()).staff.map(person => person.email), ['avery.new@venue.example'])
+}, { firstContent: averySetup }))
+
+test('Company setup keeps pending team review reachable after the recent audit feed fills', () => run(async h => {
+  await h.finishSetup()
+  for (let index = 0; index < 100; index++) await h.cmd('settings.save', { timezone: 'America/Denver' })
+  assert.ok(!(await h.state()).events.some(event => event.action === 'staff.first-run'))
+  const schedule = await h.send('/app/schedule', undefined, h.owner)
+  assert.equal(schedule.status, 200)
+  assert.match(schedule.text, /href="\/app\/people#team"/)
+}, { firstContent: averySetup }))
+
+test('Company setup accounts for omitted people in the private owner review', () => run(async h => {
+  await h.finishSetup()
+  const review = await h.send('/app/people', undefined, h.owner)
+  assert.equal(review.status, 200)
+  assert.match(review.text, /1 of 3 people from company setup were added\. 2 were omitted/)
+  assert.deepEqual((await h.state()).staff.map(person => person.email), ['avery@venue.example'])
+}, { firstContent: { ...averySetup, people: [...averySetup.people, { name: 'No mailbox' }, { name: 'Duplicate', email: 'AVERY@venue.example' }] } }))
 
 test('PEOPLE-001: native lifecycle rejects duplicate identities and stale edits, retains work after revocation, and preserves owner-only grants, staff isolation and CSRF', () => run(async h => {
   const alex = await h.person('Alex'), sam = await h.person('Sam')

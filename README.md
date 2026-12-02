@@ -45,11 +45,15 @@ Run `rer setup --answers .seed/company.json --non-interactive` with a private
 answers file containing `OWNER_EMAIL` and a `company` object. The company name
 brands the staff sign-in lobby. Its time zone and currency initialise People
 settings unless explicit `VENUE_TIMEZONE` or `BUSINESS_CURRENCY` answers take
-precedence. Set `BUSINESS_COUNTRY` for an installation outside the US.
+precedence. Set `BUSINESS_COUNTRY` for an installation outside the US. Use a
+currency with two decimal places. For an installation with saved work, manage
+these settings through People.
 
 Give each known staff member in `company.people` a `name` and work `email`.
 The schedule links the owner to People to review the inactive records. The
 owner verifies the details, activates each person, then sends the invitation.
+People shows how many entries setup omitted, such as an owner, a duplicate
+email address or a person without an email. Make later team changes in People.
 Signed-in staff can enter their own availability and leave, check published
 shifts and clock in on their phones. Keep the company checkout private because
 setup writes the supplied people into its first-run configuration.
@@ -82,7 +86,7 @@ rer setup --owner-email original-owner@example.com
 rer dev
 ```
 
-The original owner and staff identities, schedules, hours, payroll files, import originals and journals travel. Sessions, sign-in links, agent keys, credentials and the development outbox do not. Re-enter private configuration and sign in again. Setup must use the archived owner's email. Import rejects damaged archives and populated destinations. After erasure, supply a later archive as the journal: `rer import --input OLD.rer --journal LATER.rer --yes`. A destination or later journal holding the erasure fence refuses the earlier archive. Old offline backups cannot know about later erasure; protect and retire old copies yourself.
+The original owner and staff identities, schedules, hours, payroll files, import originals and journals travel. Sessions, sign-in links, agent keys, credentials and the development outbox do not. Re-enter private configuration, sign in as the original owner, then send staff fresh invitations through People. Setup must use the archived owner's email. Import rejects damaged archives and populated destinations. After erasure, supply a later archive as the journal: `rer import --input OLD.rer --journal LATER.rer --yes`. A destination or later journal holding the erasure fence refuses the earlier archive. Old offline backups cannot know about later erasure; protect and retire old copies yourself.
 
 Deactivate staff in **People** to revoke app access immediately. Revoke keys in **Agent access**. **Erase unused staff** is limited to a record never invited, imported or used in work; it replaces identity details and fences older backups. Employment history remains retained for used staff. `rer reset --yes` destroys local state and settings; export first if needed.
 

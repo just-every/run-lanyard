@@ -45,8 +45,8 @@ export async function harness(options = {}) {
     mailbox.push(await request.json())
     return Response.json({ id: randomBytes(16).toString('hex') })
   }
-  const mfOptions = { ...convertV4MiniflareOptions({ host: '127.0.0.1', port, https:Boolean(options.secure), modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: { DB: 'local-foundation-only' }, r2Buckets: { FILES: 'lanyard-files' }, bindings: auth, outboundService }), resourcePersistencePath: dir }
-  const mf = new Miniflare(mfOptions)
+  const workerOptions = (compiled, bindings) => ({ ...convertV4MiniflareOptions({ host: '127.0.0.1', port, https:Boolean(options.secure), modules: true, script: compiled.outputFiles[0].text, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: { DB: 'local-foundation-only' }, r2Buckets: { FILES: 'lanyard-files' }, bindings, outboundService }), resourcePersistencePath: dir })
+  const mf = new Miniflare(workerOptions(bundle, auth))
   try {
     let db = await mf.getD1Database('DB')
     if (!options.root) for (const file of (await readdir('migrations/core')).filter(f => f.endsWith('.sql')).sort()) await db.batch(unstable_splitSqlQuery(await readFile('migrations/core/' + file, 'utf8')).map(sql => db.prepare(sql)))
@@ -59,8 +59,8 @@ export async function harness(options = {}) {
     const bootstrap = options.owner || options.unclaimed ? null : await send('/auth/bootstrap', { token: auth.SETUP_TOKEN, displayName: 'Jordan Venue' })
     if (bootstrap) assert.equal(bootstrap.status, 303, bootstrap.text)
     const owner = options.owner ?? bootstrap?.cookie
-    const finishSetup = async () => {
-      const response = await mf.dispatchFetch(origin + '/setup', { method: 'POST', headers: { origin, cookie: owner, 'content-type': 'application/x-www-form-urlencoded', ...(options.now ? { 'x-test-now': String(Date.parse(options.now)) } : {}) }, body: 'confirm=yes', redirect: 'manual' })
+    const finishSetup = async (cookie = owner) => {
+      const response = await mf.dispatchFetch(origin + '/setup', { method: 'POST', headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded', ...(options.now ? { 'x-test-now': String(Date.parse(options.now)) } : {}) }, body: 'confirm=yes', redirect: 'manual' })
       assert.equal(response.status, 303, await response.text())
       assert.equal(response.headers.get('location'), '/app')
     }
@@ -89,7 +89,12 @@ export async function harness(options = {}) {
       return { ...staff, cookie: await confirmMail(email) }
     }
     const signIn = async (email, headers = {}) => { const response = await send('/auth/magic-link', {email}, '', headers); assert.equal(response.status,202,response.text); return confirmMail(email, headers) }
-    return { get db(){return db}, mf, origin, owner, auth, mailbox, send, cmd, state, person, signIn, confirmMail, finishSetup, restart:async()=>{await mf.setOptions(mfOptions);db=await mf.getD1Database('DB')}, close: async () => { await mf.dispose(); if (!options.root) await rm(dir, { recursive: true, force: true }) } }
+    const restart = async (overrides = {}) => {
+      const next = Object.keys(overrides).length ? await buildWorker({ ...options, ...overrides }) : bundle
+      await mf.setOptions(workerOptions(next, { ...auth, ...overrides.auth }))
+      db = await mf.getD1Database('DB')
+    }
+    return { get db(){return db}, mf, origin, owner, auth, mailbox, send, cmd, state, person, signIn, confirmMail, finishSetup, restart, close: async () => { await mf.dispose(); if (!options.root) await rm(dir, { recursive: true, force: true }) } }
   } catch (error) {
     const collision=error?.code === 'ERR_ADDRESS_IN_USE'
     try { await mf.dispose() } catch (cleanupError) { if(!collision)throw cleanupError }
