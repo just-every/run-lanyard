@@ -366,7 +366,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "720b614fe31c7b62b33d9f2cc41f9bea797c882509db22ed2ff57a29fceb4c3b",
+      "sha256": "c4057a5fb1876f34fc032cf9785b8b4c7f6a659ee80c9216f73464fb9d2ccff6",
       "executable": false
     },
     "CLAUDE.md": {
@@ -482,7 +482,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "7759489603a1b35bf44cdfb92b293dfd53a092b1fec25dcaf8f7c02940596267",
+      "sha256": "a8b027bbc2c301dd8db70c1ba937bcad1d5afc88559bef17e844a70d10993bb0",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -638,7 +638,7 @@
       "executable": false
     },
     "migrations/core/0039_lanyard_region_history.sql": {
-      "sha256": "66e91b74d729938899f01e1f53852912da41ff2a6a7d25c90d29ac7dc66f4b5c",
+      "sha256": "7b793c0a76a8fcd564b4fd4918293ae2e649ebdf1daa0909b89c1ec28adf9455",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1730,7 +1730,7 @@
       "executable": false
     },
     "src/lanyard/domain/payclassification.ts": {
-      "sha256": "61cf05e0c9a4e71e822637574e27857a9cbc6fc76e5f2ad085f4418e49f60e10",
+      "sha256": "f101984a23ba42ac4740380eb035531426476c74434f67cfc7f62985692d1a91",
       "executable": false
     },
     "src/lanyard/domain/payiif.ts": {
@@ -1750,7 +1750,7 @@
       "executable": false
     },
     "src/lanyard/domain/payschedules.ts": {
-      "sha256": "efdfb8c119fd5604a48bf3df3e89e5eb5704dab86b7769c598a43224d47cc3cf",
+      "sha256": "d8311e5ed0ceabfff2549f04089c2dc33019d300af3812ef3af5127990068ff4",
       "executable": false
     },
     "src/lanyard/domain/paytemplates.ts": {
@@ -1842,7 +1842,7 @@
       "executable": false
     },
     "src/lanyard/domain/policy.ts": {
-      "sha256": "525223ad7b608e2fbf342ad35938455dcb5894b87a75988eaf9442e62c429aa4",
+      "sha256": "59162af91fe65013fe508ae0ae67974ac0855786c8d2f65efaddccba609266ff",
       "executable": false
     },
     "src/lanyard/domain/postings.ts": {
@@ -1870,7 +1870,7 @@
       "executable": false
     },
     "src/lanyard/domain/region.ts": {
-      "sha256": "dfcf395a8cb872d37ac59e6f7ebb2eb499a605f88ce1317e52917538f040ec78",
+      "sha256": "b5d08a9b5f035449f73fa62419438fa4acb4958cc1f82d8bd65c0a850714f19a",
       "executable": false
     },
     "src/lanyard/domain/report-schedules.ts": {
@@ -2282,7 +2282,7 @@
       "executable": false
     },
     "src/lanyard/ui/people.ts": {
-      "sha256": "431b5a18e4ba932b4d768348d695426b2ba41fc13307f80f265f27a1784d203a",
+      "sha256": "8d117c33d0cad9e30c895e242cb86404a57bdc3b1c31541ddaa62b4d34227030",
       "executable": false
     },
     "src/lanyard/ui/periods.ts": {

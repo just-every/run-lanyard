@@ -5,7 +5,8 @@
 //
 // A change takes effect from a date. Pay already exported keeps the rules it was classified under:
 // l_meta.region_history lists each earlier region with the day it stopped, and a workweek that ended
-// before that day is still classified under that region.
+// before that day is still classified under that region. 0.1.7 changed the country without recording a
+// date; there a workweek's own exported pay shows its rules (payschedules.ts classified, payclassification.ts).
 import setup from '../../../rer-setup.json'
 import {type Context,type State,keys,need,fail} from './model'
 import {dayAfter} from './aca'

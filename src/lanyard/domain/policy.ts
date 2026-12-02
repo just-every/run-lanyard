@@ -22,8 +22,9 @@ export function policyOn(s:State,site:string,on:string){
 export function policyLabel(r:any){return r.preset==='custom'?`${r.jurisdiction}: employer-configured, unmaintained`:`${r.preset} overtime core (${r.presetVersion}); ${nevadaWorkday(r)?'Nevada consecutive 24-hour workday; daily overtime after eight hours below USD 18; ':''}meal and rest compliance incomplete`}
 /** Actuals use approved retained rate allocations; all sites and jobs share the
  * employee workweek. Daily premiums never count twice toward weekly overtime.
- * A date uses the strongest threshold of the sites actually worked that date. */
-export function policyClassification(s:State,staffId:string,week:string,planned?:Row[]){
+ * A date uses the strongest threshold of the sites actually worked that date.
+ * `us`: whether the United States weekly threshold covers this workweek (by default, the country in force when it ended). */
+export function policyClassification(s:State,staffId:string,week:string,planned?:Row[],us=usRulesIn(s,week)){
  const rows=planned??s.timesheets.filter(t=>t.staffId===staffId&&t.status==='approved')
  const retainedParts=rows.filter(t=>t.staffId===staffId).flatMap(t=>{
   const areas=t.workSegments?.length?t.workSegments:[t]
@@ -47,7 +48,7 @@ export function policyClassification(s:State,staffId:string,week:string,planned?
   // below 1.5 times that amount. Missing wage evidence never waives the check.
   const dailyLimit=(r:any)=>!covered(r,staffId,'stateDaily')?1440:useConsecutive&&r.preset==='CO'&&r.consecutiveMinutes?1440:r.preset==='NV'&&p.cents!==null&&p.cents>=1800?1440:alternative(r,p)?.dailyMinutes??r.dailyMinutes
   const ca=dayRules.some(r=>r.preset==='CA'&&covered(r,staffId,'stateSeventh')),seventh=ca&&Array.from({length:7},(_,i)=>dayAfter(on(p),-i)).every(d=>d>=week&&workedDays.has(d))
-  const dailyMax=Math.min(1440,...dayRules.map(dailyLimit)),doubleMax=Math.min(1440,...dayRules.map(r=>covered(r,staffId,'stateDaily')?(alternative(r,p)?.doubleMinutes??r.doubleMinutes):1440)),weeklyMax=Math.min(usRulesIn(s,week)&&parts.some((q:any)=>covered(policyOn(s,q.site,q.date),staffId,'federalOvertime'))?2400:10080,...parts.map((q:any)=>{const rule=policyOn(s,q.site,q.date);return rule&&covered(rule,staffId,'stateWeekly')?rule.weeklyMinutes:10080}))
+  const dailyMax=Math.min(1440,...dayRules.map(dailyLimit)),doubleMax=Math.min(1440,...dayRules.map(r=>covered(r,staffId,'stateDaily')?(alternative(r,p)?.doubleMinutes??r.doubleMinutes):1440)),weeklyMax=Math.min(us&&parts.some((q:any)=>covered(policyOn(s,q.site,q.date),staffId,'federalOvertime'))?2400:10080,...parts.map((q:any)=>{const rule=policyOn(s,q.site,q.date);return rule&&covered(rule,staffId,'stateWeekly')?rule.weeklyMinutes:10080}))
   const before=daily.get(key(p))??0,after=before+p.minutes;daily.set(key(p),after)
   const over=(bound:number)=>Math.max(0,after-bound)-Math.max(0,before-bound)
   const doubleMinutes=over(seventh?480:doubleMax),dailyOvertime=seventh?p.minutes-doubleMinutes:Math.max(useConsecutive?consecutive.get(p)?.minutes??0:0,Math.max(0,over(dailyMax)-doubleMinutes))

@@ -6,7 +6,16 @@ import {workweek} from './payschedules'
 import {localDate} from './settings'
 import {periodOf,heldByPeriod} from './periods'
 import {dayAfter} from './aca'
+import {usRulesIn} from './region'
 const key=(r:any)=>canonical([r.rootId,r.job,r.area,r.site,r.date,r.earningCode,r.rateCents,r.workflow])
+/** Classified pay exported before each line recorded its rules (0.1.7 and earlier, which changed the country without
+ * a date) shows the rules the workweek had: over 40 hours with at most 40 of them regular means the United States
+ * weekly threshold applied, and more than 40 regular means it did not. A week of 40 hours or less shows neither. */
+function exportedUs(exported:Row[],staffId:string,week:string):boolean|undefined {
+ const old=exported.flatMap(b=>b.classificationLines??[]).filter((l:any)=>l.classifiedWorked&&l.staffId===staffId&&l.week===week&&l.workflow==='W-2'&&l.usRules===undefined)
+ const minutes=(list:any[])=>list.reduce((n,l)=>n+l.minutes,0)
+ return minutes(old)>2400?minutes(old.filter((l:any)=>l.earningCode==='regular'))<=2400:undefined
+}
 export function classifiedLines(c:Context,lines:any[],template:Row){
  const selected=lines.filter(l=>!l.payCode&&!l.overtimeKey),people=new Set(selected.map(l=>l.staffId))
  for(const l of selected)need(['W-2','1099'].includes(template.employees[l.staffId]?.workflow),'Worker classification is unclassified; owner review is required before output',409)
@@ -17,7 +26,7 @@ export function classifiedLines(c:Context,lines:any[],template:Row){
  // classifications. Refuse an implicit conversion of that external history.
  for(const b of exported)for(const l of b.lines)if(!l.payCode&&roots.has(l.rootId))need(b.classificationLines,'Previously exported hours need reconciliation before classified payroll',409)
  const current=c.s.timesheets.filter(t=>t.status==='approved'&&roots.has(t.rootId)),desired:any[]=[]
- const weeks=new Map<string,ReturnType<typeof policyClassification>>()
+ const weeks=new Map<string,ReturnType<typeof policyClassification>&{us:boolean}>()
  for(const t of current){
   const employee=template.employees[t.staffId];need(employee,'Unmapped employee; update the template',409)
   need(['W-2','1099'].includes(employee.workflow),'Worker classification is unclassified; owner review is required before output',409)
@@ -31,7 +40,7 @@ export function classifiedLines(c:Context,lines:any[],template:Row){
    need(dayAfter(week,6)<localDate(c.now,c.s.timezone),'Close the complete workweek before classified export',409)
    need(!c.s.timesheets.some(x=>x.staffId===t.staffId&&!['approved','superseded','rejected'].includes(x.status)&&workweek(c.s,x.staffId,localDate(x.start,c.s.timezone))===week),'Workweek has unapproved time; resolve it before classified export',409)
    need(!c.s.clocks.some(x=>x.staffId===t.staffId&&!x.end&&workweek(c.s,x.staffId,localDate(x.start,c.s.timezone))===week),'Workweek has an open punch',409)
-   if(!weeks.has(wk))weeks.set(wk,policyClassification(c.s,t.staffId,week))
+   if(!weeks.has(wk)){const us=exportedUs(exported,t.staffId,week)??usRulesIn(c.s,week);weeks.set(wk,{...policyClassification(c.s,t.staffId,week,undefined,us),us})}
    const report=weeks.get(wk)!
    need(!report.classificationIncomplete,report.alternateReviews.some(r=>r.reviewRequired)?'Alternative workday inputs need reviewed shortening or substitution evidence before classified export':report.coverage.issues.length?'Policy applicability needs reviewed workweek reconciliation before classified export':'Consecutive-hours overtime needs qualifying recorded meal evidence before classified export',409)
    need(employee.workflow==='1099'||!(report.overtimeMinutes||report.doubleMinutes)||new Set(report.parts.map((x:any)=>x.cents)).size<=1,'Mixed-rate overtime needs provider-confirmed regular-rate treatment; use reviewed source inputs',409)
@@ -40,7 +49,7 @@ export function classifiedLines(c:Context,lines:any[],template:Row){
     const categories=employee.workflow==='1099'?[['regular',p.minutes,1]]:[['regular',p.regularMinutes,1],['overtime',p.overtimeMinutes,1.5],['double time',p.doubleMinutes,2]]
     for(const [earningCode,minutes,multiplier] of categories as [string,number,number][]){if(!minutes)continue
      need(p.cents!==null,'Classified payroll needs retained job rates',409)
-     desired.push({classifiedWorked:true,timeId:t.id,revision:t.revision,rootId:t.rootId,staffId:t.staffId,payrollId:staff(c,t.staffId).payroll_id,start:t.start,end:t.end,sourceStart:t.start,sourceEnd:t.end,job:p.job,area:p.area??'',site:p.site,date:p.date,week,periodId:periodOf(c.s,t)?.id??'',earningCode,minutes,rateCents:p.cents,rateReference:p.rateReference,multiplier,costCents:Math.round(minutes*p.cents*multiplier/60),workflow:employee.workflow,policyRefs:p.rules,rateBasis:{...t.rateBasis,job:p.job,site:p.site,segments:[{date:p.date,minutes,cents:p.cents}]}})
+     desired.push({classifiedWorked:true,timeId:t.id,revision:t.revision,rootId:t.rootId,staffId:t.staffId,payrollId:staff(c,t.staffId).payroll_id,start:t.start,end:t.end,sourceStart:t.start,sourceEnd:t.end,job:p.job,area:p.area??'',site:p.site,date:p.date,week,periodId:periodOf(c.s,t)?.id??'',earningCode,minutes,rateCents:p.cents,rateReference:p.rateReference,multiplier,costCents:Math.round(minutes*p.cents*multiplier/60),workflow:employee.workflow,usRules:report.us,policyRefs:p.rules,rateBasis:{...t.rateBasis,job:p.job,site:p.site,segments:[{date:p.date,minutes,cents:p.cents}]}})
     }
    }
   }

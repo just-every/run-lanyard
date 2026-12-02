@@ -30,11 +30,14 @@ export function payPieces(s:State,t:Row):{date:string;minutes:number}[] {
  return t.workSegments?.length?t.workSegments.flatMap((w:any)=>w.rateBasis.segments.map((p:any)=>({date:p.date,minutes:p.minutes}))):priced(s,t.staffId,t).segments.map((p:any)=>({date:p.date,minutes:p.minutes}))
 }
 /** Chronological whole-workweek classification, independent of pay-period boundaries. Federal weekly
- * overtime applies only to a workweek that ended while the company was in the United States. */
+ * overtime applies only to a workweek that ended while the company was in the United States. A workweek whose
+ * premium has been exported was classified under that threshold (no other produces a first premium line) and
+ * keeps it, whatever the country is now: 0.1.7 changed the country without recording when. */
 export function classified(s:State,id:string) {
+ const paid=new Set<string>(s.batches.filter(b=>['exported','acknowledged'].includes(b.status)).flatMap(b=>b.lines).filter((l:any)=>typeof l.overtimeKey==='string'&&l.overtimeKey.startsWith(id+'|')).map((l:any)=>l.overtimeKey.slice(id.length+1)))
  const parts=s.timesheets.filter(t=>t.staffId===id&&t.status==='approved').flatMap(t=>payPieces(s,t).map((p:any)=>({...p,timeId:t.id,revision:t.revision,start:t.start,week:workweek(s,id,p.date)}))).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||a.timeId.localeCompare(b.timeId))
  const totals=new Map<string,number>()
- return parts.map(p=>{const limit=federalWeekMinutes(s,p.week),before=totals.get(p.week)??0;totals.set(p.week,before+p.minutes);return {...p,overtimeMinutes:Math.max(0,before+p.minutes-limit)-Math.max(0,before-limit)}})
+ return parts.map(p=>{const limit=paid.has(p.week)?2400:federalWeekMinutes(s,p.week),before=totals.get(p.week)??0;totals.set(p.week,before+p.minutes);return {...p,overtimeMinutes:Math.max(0,before+p.minutes-limit)-Math.max(0,before-limit)}})
 }
 export function paySchedules(c:Context,name:string,p:Record<string,any>) {
  if(!['paygroup.save','paygroup.period'].includes(name))return undefined
