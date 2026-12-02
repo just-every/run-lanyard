@@ -1,5 +1,6 @@
-import {canonical, need, overlap, sha, text, type Kind, type Row, type Staff, type State} from '../../domain/model'
+import {canonical, kinds, need, overlap, sha, text, type Kind, type Row, type Staff, type State} from '../../domain/model'
 import {weekOf} from '../../domain/openshifts'
+import {periodOf} from '../../domain/periods'
 import {timezone} from '../../domain/settings'
 import {flag, marked, onlyFields, period, present, resources, sourceId, sourceKey, stamp, unix, worked, type Source, type SourceRow} from './source'
 
@@ -11,6 +12,7 @@ type Admission = {id: string; name: string; email: string; status: 'active' | 'i
 type Claim = {timeId: string; minutes: number}
 export type ImportReads = {
   operators: {id: string; email: string; role: string; status: string}[]
+  occupiedSites: string[]
   erased: Set<string>
   prior: SourceLink[]
 }
@@ -46,7 +48,8 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
   const emailUsed = new Set(state.staff.map(person => person.email.toLowerCase()))
   const payrollUsed = new Set(state.staff.flatMap(person => person.payroll_id == null ? [] : [person.payroll_id]))
   const operators = new Map(reads.operators.map(person => [person.email.toLowerCase(), person]))
-  const occupiedSites = new Set(state.locations.map(row => row.site))
+  const occupiedSites = new Set([...reads.occupiedSites, ...state.staff.map(p => p.site), ...kinds.flatMap(kind => state[kind].map(r => r.site))])
+  const supervisorNotes: {timeId:string; comment:string}[] = []
   const takenAreas = new Set(state.departments.map(row => JSON.stringify([row.locationId, row.name.toLowerCase()])))
   const unavailableIncomplete = new Set<number>()
   const sourceRows = new Map(source.reads)
@@ -62,7 +65,11 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
   }
   state.shifts.filter(row => row.status === 'published').forEach(row => indexWindow(shifts, row))
   state.timesheets.filter(row => row.status !== 'superseded').forEach(row => indexWindow(times, row))
-  const sameWeekZone = state.rosters.length === 0 || state.timezone === venueTimezone
+  const hasNativeData = state.staff.length > 0 || kinds.some(kind => state[kind].length > 0)
+  const keepTimezone = hasNativeData || !source.reads.some(([name, rows]) => name === 'Company' && rows.length)
+  const effectiveZone = keepTimezone ? state.timezone : venueTimezone
+  const sameWeekZone = effectiveZone === venueTimezone
+  const now = new Date().toISOString()
   const add = (kind: Kind, id: string, values: Record<string, unknown>) => {
     const data = {id, revision: 1, ...values}
     records.push({kind, data})
@@ -192,6 +199,7 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
             const site = ref('Company',row.Company,'Deputy location was not carried')
             const leaveType = present(row.LeaveRule) ? ref('LeaveRules',row.LeaveRule,'Deputy leave type was not supplied').name : ''
             const bounds = period(row.Start,row.End)
+            need(Number.isInteger(row.Status), 'Invalid Deputy leave status')
             const status = ({0:'pending',1:'approved',2:'rejected',3:'cancelled'} as Record<number,string>)[row.Status]
             need(status, 'Deputy leave approval stage has no native equivalent')
             const approver = refs.get(sourceKey('Employee',row.ApproverTime))
@@ -208,19 +216,20 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
             const area = ref('OperationalUnit',row.OperationalUnit,'Deputy area was not carried')
             const bounds = worked(row)
             const status = flag(row.Published,'Roster Published') ? 'published' : 'draft'
+            need(row.ConfirmStatus == null || [0,1,2,3].includes(row.ConfirmStatus), 'Unknown Deputy shift confirmation status')
             need(row.ConfirmStatus !== 3 && !present(row.SwapStatus), 'Declined shift or Deputy swap needs separate coverage review')
             const week = weekOf({...state,timezone:venueTimezone},bounds.start)
             const group = week + ':' + status, rosterId = prefix + 'roster-' + group.replace(':','-')
             const existing = schedules.get(group)
             if (!old) {
-              need(!existing || existing.id === rosterId && existing.revision === 1, 'Lanyard already has a native or edited roster for this week and state')
+              need(!state.rosters.some(r => r.week === week && ['draft','published'].includes(r.status)), 'Lanyard already has a reviewed roster for this week. Reconcile the new shift in Lanyard')
               need(status !== 'published' || !(shifts.get(person.id)??[]).some(shift => overlap(shift,bounds)), 'Published assignment overlaps another published shift')
               const confirmation = row.ConfirmStatus === 2 ? {confirmedAt:unix(row.ConfirmTime),confirmedBy:ref('Employee',row.ConfirmBy,'Deputy confirmer was not carried').id} : {}
               if (!existing) schedules.set(group,add('rosters',rosterId,{week,timezone:venueTimezone,status,reason:'Imported from Deputy'}))
               const shift = add('shifts',target,{staffId:person.id,site:area.site,job:area.name,label:row.Comment??'',rosterId,...bounds,status,...confirmation,confirmationNotRequired:row.ConfirmStatus===0,source:'Deputy'})
               if (status === 'published') indexWindow(shifts,shift)
             }
-            if (area.timezone !== venueTimezone) note('Exact instants carried. Schedule pages display the venue timezone', ['StartTime','EndTime'])
+            if (area.timezone !== effectiveZone) note('Exact instants carried. Schedule pages display the venue timezone', ['StartTime','EndTime'])
             if (row.ConfirmStatus == null && status === 'published') note('Deputy confirmation status absent. Lanyard uses its usual confirmation workflow', ['ConfirmStatus'])
             reference = {id:target,name:area.name,site:area.site,employeeId:row.Employee}
             fields('Employee','OperationalUnit','StartTime','EndTime','TotalTime','Published','Open','Comment','ConfirmStatus',...(row.ConfirmStatus===2?['ConfirmBy','ConfirmTime']:[]))
@@ -233,11 +242,19 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
             const person = ref('Employee',row.Employee,'Deputy employee was not carried')
             const area = ref('OperationalUnit',row.OperationalUnit,'Deputy area was not carried')
             const bounds = worked(row)
+            if (!old) {
+              need(bounds.end <= now, 'Future timesheet cannot be imported as worked time')
+              const payPeriod = periodOf({...state,timezone:effectiveZone}, {id:target,revision:1,staffId:person.id,...bounds})
+              need(!payPeriod || payPeriod.status === 'open', 'This pay period is locked or closed. Reconcile this time in Lanyard')
+            }
             const breaks = timedBreaks(row,bounds)
             const approved = flag(row.TimeApproved,'TimeApproved'), payApproved = flag(row.PayRuleApproved,'PayRuleApproved')
-            const exported = optionalFlag(row.Exported,'Exported'), staged = optionalFlag(row.PayStaged,'PayStaged')
+            // Deputy v1 returns null for unexported and a Unix timestamp for exported work.
+            const exported = sourceId(row.Exported) && row.Exported < 253402300800 || optionalFlag(row.Exported,'Exported')
+            const staged = optionalFlag(row.PayStaged,'PayStaged')
             const priorExport = exported || staged
-            const payrollHold = !priorExport && (!payApproved || row.Exported === undefined || !person.active || present(row.ValidationFlag) || marked(row.Disputed))
+            need(priorExport || (row.Exported !== undefined && row.PayStaged != null), 'Prior payment is unknown. Supply Exported and PayStaged before importing these hours')
+            const payrollHold = !priorExport && (!payApproved || !person.active || present(row.ValidationFlag) || marked(row.Disputed))
             const approver = refs.get(sourceKey('Employee',row.TimeApprover))
             const creator = refs.get(sourceKey('Employee',row.Creator))
             const assigned = refs.get(sourceKey('Roster',row.Roster))
@@ -245,14 +262,15 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
             if (!old) {
               need(!(times.get(person.id)??[]).some(time => overlap(time,bounds)), 'Timesheet overlaps other retained work')
               const submittedAt = stamp(row.Created)
-              const time = add('timesheets',target,{staffId:person.id,site:area.site,job:area.name,...bounds,status:approved?'approved':'submitted',reason:row.EmployeeComment??'',sourceSupervisorComment:row.SupervisorComment??'',rootId:target,corrects:null,submittedAt,submittedBy:creator?.id,approvedBy:approver?.id,sourceDecisionName:approver?.name,source:'Deputy',sourcePayApproved:payApproved,sourcePayrollExported:priorExport,sourcePayrollHold:payrollHold,...(breaks?{breaks}:{}),...(assignment?{sourceShiftId:assignment.id}:{}),...(approved?{exportMinutes:priorExport?0:bounds.minutes}:{})})
+              const time = add('timesheets',target,{staffId:person.id,site:area.site,job:area.name,...bounds,status:approved?'approved':'submitted',reason:row.EmployeeComment??'',rootId:target,corrects:null,submittedAt,submittedBy:creator?.id,approvedBy:approver?.id,sourceDecisionName:approver?.name,source:'Deputy',sourcePayApproved:payApproved,sourcePayrollExported:priorExport,sourcePayrollHold:payrollHold,...(breaks?{breaks}:{}),...(assignment?{sourceShiftId:assignment.id}:{}),...(approved?{exportMinutes:priorExport?0:bounds.minutes}:{})})
+              if (row.SupervisorComment) supervisorNotes.push({timeId:target,comment:row.SupervisorComment})
               indexWindow(times,time)
               if (priorExport) claims.push({timeId:target,minutes:bounds.minutes})
               totals.workedMinutes += bounds.minutes
               if (priorExport) totals.alreadyExportedMinutes += bounds.minutes
               if (payrollHold) totals.heldMinutes += bounds.minutes
             }
-            if (area.timezone !== venueTimezone) note('Exact instants carried. Time pages display the venue timezone', ['StartTime','EndTime'])
+            if (area.timezone !== effectiveZone) note('Exact instants carried. Time pages display the venue timezone', ['StartTime','EndTime'])
             if (marked(row.RealTime)) note('Worked interval carried from the timesheet. Independent raw phone or kiosk events were not supplied', ['RealTime'])
             if (payrollHold) note('Hours are held from payroll until native review and correction')
             if (present(row.Roster) && !assignment) note('Source shift link could not be carried', ['Roster'])
@@ -263,6 +281,8 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
           }
           default: need(false,'No native mapping for this Deputy resource')
         }
+        if ((resource === 'Roster' || resource === 'Timesheet') && Math.abs(row.TotalTime * 60 - Math.round(row.TotalTime * 60)) > 1e-8)
+          note('Deputy decimal hours rounded to the nearest whole payable minute', ['TotalTime'])
         if (reference) refs.set(key,reference)
         differences.push(...notes)
         counts[resource].carried++
@@ -276,10 +296,20 @@ export async function planDeputy(source: Source, state: State, reads: ImportRead
       }
     }
   }
-  // A failed availability row must not imply that person was free.
+  // A refused absence must also stop implicit availability on a previously imported person.
+  const disableDefaults: string[] = []
   for (const person of staff) {
-    const sourceEmployee = Number(person.id.slice(person.id.lastIndexOf('-')+1))
-    if (unavailableIncomplete.has(sourceEmployee)) person.deputy_availability = 0
+    const employeeId = Number(person.id.slice(person.id.lastIndexOf('-')+1))
+    if (unavailableIncomplete.has(employeeId)) person.deputy_availability = 0
   }
-  return {counts,findings,differences,totals,records,staff,admissions,claims,links,venueTimezone: sameWeekZone ? venueTimezone : state.timezone}
+  const suppliedEmployees = new Map((sourceRows.get('Employee') ?? []).map((row,index) => [(row as SourceRow | null)?.Id,index+1]))
+  for (const link of reads.prior) {
+    if (link.resource !== 'Employee') continue
+    const row = suppliedEmployees.get(link.source_id)
+    if (!unavailableIncomplete.has(link.source_id) && (source.availabilityComplete || !row)) continue
+    if (!state.staff.some(p => p.id === link.target_id && p.deputy_availability)) continue
+    disableDefaults.push(link.target_id)
+    if (row) differences.push({resource:'Employee',id:link.source_id,row,reason:'Inferred availability disabled because the extraction is incomplete'})
+  }
+  return {counts,findings,differences,totals,records,staff,admissions,claims,links,supervisorNotes,disableDefaults,venueTimezone:effectiveZone}
 }

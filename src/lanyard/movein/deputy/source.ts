@@ -1,4 +1,5 @@
 import {need, object, sha} from '../../domain/model'
+import {parseJson} from '../../../modules/import-kit/src/readers/json'
 import {timezone} from '../../domain/settings'
 
 export type SourceRow = Record<string, any>
@@ -11,7 +12,7 @@ export const sourceId = (value: unknown): value is number => typeof value === 'n
 
 export function parse(raw: string) {
   let parsed: unknown
-  try { parsed = JSON.parse(raw.replace(/^\uFEFF/, '')) } catch { need(false, 'Invalid Deputy export JSON') }
+  try { parsed = parseJson(raw.replace(/^\uFEFF/, ''), {artifact:'Deputy export'}) } catch { need(false, 'Invalid Deputy JSON or duplicate object field') }
   const file = object(parsed)
   need(file.format === 'deputy-api-v1' && typeof file.installation === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(file.installation), 'Supply a stable Deputy installation identifier and format deputy-api-v1')
   const exported = object(file.resources)

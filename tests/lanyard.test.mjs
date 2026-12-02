@@ -4,6 +4,12 @@ import { readFile } from 'node:fs/promises'
 import { run, harness } from './harness.mjs'
 import {acaPeople,acaYear,acaTrending,pin as acaPin} from './aca-fixture.mjs'
 
+import {cutoverCases, runCutoverCase} from './deputy-cutover.mjs'
+
+for (const [name, scenario] of Object.entries(cutoverCases)) {
+ test('MIGRATE-002 cutover: ' + name, () => runCutoverCase(scenario))
+}
+
 test('MIGRATE-002: Deputy workforce, exact receipt, native admission and payroll fences', async () => {
  const {deputyJourney}=await import('./deputy-journey.mjs');await deputyJourney()
 })

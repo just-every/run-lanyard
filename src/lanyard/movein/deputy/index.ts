@@ -1,4 +1,5 @@
 import {fail, need, sha, type Actor} from '../../domain/model'
+import {calendarAssignment} from '../../calendar-events'
 import {load} from '../../domain/storage'
 import {planDeputy, type ImportReads, type SourceLink} from './plan'
 import {byteLimit, encoding, enteredDigest, parse} from './source'
@@ -73,6 +74,13 @@ async function publish(db: D1Database, owner: Actor, raw: string, plan: Plan, re
       SELECT ${select('id','name','email','status')},'member',?2 FROM json_each(?1)`,plan.admissions,Date.parse(now)),
     ...collections(db, `INSERT INTO l_records(kind,id,revision,data)
       SELECT ${select('kind','data.id','data.revision','data')} FROM json_each(?)`,plan.records),
+    ...collections(db, `INSERT INTO l_deputy_supervisor_notes(time_id,comment)
+      SELECT ${select('timeId','comment')} FROM json_each(?)`,plan.supervisorNotes),
+    ...collections(db, `INSERT INTO l_calendar_events(staff_id,lineage,sequence,data,updated_at)
+      SELECT ${select('staffId','lineage')},0,value,?2 FROM json_each(?1)`,
+      plan.records.filter(r => r.kind === 'shifts' && r.data.status === 'published')
+        .map(r => calendarAssignment(r.data,r.data.site,plan.venueTimezone)),now),
+    ...collections(db, 'UPDATE l_staff SET deputy_availability=0,version=version+1 WHERE id IN (SELECT value FROM json_each(?)) AND deputy_availability=1',plan.disableDefaults),
     ...collections(db, `INSERT INTO l_payroll_claims(time_id,time_revision,batch_id,root_id,minutes)
       SELECT ${column('timeId')},1,?2,${select('timeId','minutes')} FROM json_each(?1)`,plan.claims,fingerprint),
     ...collections(db, `INSERT INTO l_deputy_sources(installation,resource,source_id,digest,target_id)
@@ -124,17 +132,19 @@ export async function deputyImport(request: Request, db: D1Database, owner: Acto
   }
   const source = parse(raw)
   const state = await load(db)
-  const [operators,erased,prior] = await db.batch([
+  const [operators,erased,prior,siteGrants] = await db.batch([
     db.prepare('SELECT id,email,role,status FROM oa_operators'),
     db.prepare('SELECT identity_hash FROM l_erasure_journal'),
     db.prepare('SELECT resource,source_id,digest,target_id FROM l_deputy_sources WHERE installation=?').bind(source.installation),
+    db.prepare(`SELECT site FROM l_partner_keys UNION SELECT site FROM l_kiosk_devices UNION SELECT j.value AS site FROM l_agent_keys k,json_each(k.cafes_json) j`),
   ])
   const plan = await planDeputy(source,state,{
     operators:operators.results as ImportReads['operators'],
     erased:new Set((erased.results as {identity_hash:string}[]).map(row => row.identity_hash)),
+    occupiedSites:(siteGrants.results as {site:string}[]).map(r => r.site),
     prior:prior.results as SourceLink[],
   })
-  const wanted = await sha(JSON.stringify({sourceDigest, owner:owner.id, version:state.version, counts:plan.counts, findings:plan.findings, differences:plan.differences, staff:plan.staff, admissions:plan.admissions, records:plan.records, claims:plan.claims}))
+  const wanted = await sha(JSON.stringify({sourceDigest, owner:owner.id, version:state.version, counts:plan.counts, findings:plan.findings, differences:plan.differences, staff:plan.staff, admissions:plan.admissions, records:plan.records, claims:plan.claims,disableDefaults:plan.disableDefaults,venueTimezone:plan.venueTimezone}))
   need(!fingerprint || fingerprint === wanted, 'Deputy file or plan changed. Review a fresh preview before applying',409)
   const receipt: Receipt = {
     fingerprint:wanted,sourceDigest,installation:source.installation,venueTimezone:plan.venueTimezone,

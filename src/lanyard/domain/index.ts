@@ -34,7 +34,7 @@ import {learningReport} from './learning'
 import {fairnessCommands} from './fairness-policy'
 import {compareFairness,fairnessPrepare} from './fairness-optimizer'
 import {preferenceReport} from './fairness'
-import {type Actor,type Context,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
+import {type Actor,type Context,type Row,type State,kinds,object,text,need,sha,canonical,get,manager,instant} from './model'
 import {actor,live,load,saved,commit} from './storage'
 import {offline,issuesFor} from './offline'
 import {people} from './people'
@@ -315,7 +315,7 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  }
  if(agent) {
   result.clocks=[];result.teamviews=[];result.leave=s.leave.filter(r=>r.status==='approved').map(r=>({id:r.id,staffId:r.staffId,start:r.start,end:r.end,status:r.status,revision:r.revision}))
-  result.timesheets=s.timesheets.map(({reason,submittedBy,approvedBy,network,answers,editHistory,minorCheck,sourceSupervisorComment,sourceDecisionName,...r})=>r)
+  result.timesheets=s.timesheets.map(({reason,submittedBy,approvedBy,network,answers,editHistory,minorCheck,sourceDecisionName,...r})=>r)
   result.batches=s.batches.filter(b=>!b.exportTemplate&&!b.lines.some((l:any)=>l.sickLine)).map(({csv,csvPreview,lines,reference,...r})=>({...r,lines:lines.map(({payrollId,rateBasis,...l}:any)=>withoutRates(l))}))
  }
  // COVER-001: managers read every swap; a person reads the swaps they are in, with both names, and their own swap choices.
@@ -366,7 +366,13 @@ export async function snapshot(db:D1Database,identity:Actor,secret?:string,earni
  // TIME-009: managers see each waiting timesheet's approval review.
  if(manages)result.timesheets=result.timesheets.map((t:any)=>t.status==='submitted'?{...t,review:review(s,t)}:t)
  if(a.role==='owner')result.timesheets=result.timesheets.map((t:any)=>({...t,photoReview:photosForTime(s,t)}))
- if(!agent)result.timesheets=result.timesheets.map(({sourceSupervisorComment,...row}:any)=>{const t=manages?{...row,...(sourceSupervisorComment?{sourceSupervisorComment}:{})}:row;const locations=a.role==='owner'||t.staffId===a.staffId?locationsForTime(s,t):[];return locations.length?{...t,locationReview:locations}:t})
+ if(manages && result.timesheets.some((t:Row)=>t.source==='Deputy')) {
+  const ids=result.timesheets.filter((t:Row)=>t.source==='Deputy').map((t:Row)=>t.id)
+  const notes=await db.prepare('SELECT time_id,comment FROM l_deputy_supervisor_notes WHERE time_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{time_id:string;comment:string}>()
+  const byTime=new Map(notes.results.map(n=>[n.time_id,n.comment]))
+  result.timesheets=result.timesheets.map((t:Row)=>byTime.has(t.id)?{...t,sourceSupervisorComment:byTime.get(t.id)}:t)
+ }
+ if(!agent)result.timesheets=result.timesheets.map((t:any)=>{const locations=a.role==='owner'||t.staffId===a.staffId?locationsForTime(s,t):[];return locations.length?{...t,locationReview:locations}:t})
  // TIME-007: each open punch past its point shows its provisional end; the person sees it as their reminder.
  {const now=new Date().toISOString();result.clocks=result.clocks.map((k:any)=>{const mark=provisional(s,k,now);return mark?{...k,provisional:mark}:k})}
  // FEEDBACK-001: each reader's own slice; an anonymous author is never named.

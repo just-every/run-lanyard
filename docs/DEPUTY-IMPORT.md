@@ -51,6 +51,7 @@ fingerprint with the same owner session.
 node scripts/import-deputy.mjs --base "$LANYARD_ORIGIN" --file "$DEPUTY_FILE" --cookie-file "$OWNER_SESSION_FILE" --apply "$REVIEWED_FINGERPRINT"
 ```
 
+The importer rejects duplicate JSON keys, including repeated resource arrays.
 The CLI posts the file bytes as `application/json` to
 `/api/lanyard/import/deputy`. The apply request adds the
 `X-Lanyard-Import-Fingerprint` header. Both requests use the application
@@ -85,14 +86,28 @@ payroll export files and provider acknowledgements require separate mapping or
 source evidence. Those present in the file are reported by row or field.
 Lanyard displays schedule and time in its venue timezone while keeping the
 original UTC instants and the location’s own timezone. It uses its native
-publication rules for later schedule changes.
+publication rules for later schedule changes. Existing native records keep their
+venue timezone. A new source location that collides with a cafe already used by
+native staff, records or access grants requires reconciliation. New shift rows
+for a week that already has a reviewed roster also require reconciliation.
+Unsupported absences disable inferred availability for the affected employee,
+including on a subsequent import.
 
 Deputy’s already exported or marked-paid hours are recorded as prior claims
-and excluded from new exports. Missing or unresolved pay approval can hold
+and excluded from new exports. The importer recognizes both Boolean export flags
+and Deputy’s export timestamp. It refuses time with unknown prior payment, future
+work, or a locked or closed pay period. The receipt identifies any whole-minute
+rounding of decimal source hours. Native hours-only corrections carry the signed
+difference. Classified payroll requires an earning-code history that Deputy’s
+timesheet alone cannot supply. Unresolved pay approval can hold
 hours for native review. Only an explicitly reviewed Lanyard payroll handoff
 creates a new immutable payroll file. Import sends no messages, carries no
 external login credentials, and creates no Lanyard approvals or payroll
 submissions.
+
+Deputy documents the timestamp and null forms of `Exported` in its
+[timesheet retrieval guide](https://developer.deputy.com/docs/retrieving-timesheets-from-deputy)
+and the `PayStaged` flag in its [payment guide](https://developer.deputy.com/docs/marking-a-timesheet-as-paid).
 
 The example is synthetic API-format data. Compatibility with a buyer’s live
 Deputy export remains to be demonstrated.

@@ -71,7 +71,7 @@ export async function payroll(c:Context,name:string,p:Record<string,any>) {
    if(line.holidayPayId){const current=nonWorkLines(c).find(l=>l.holidayPayId===line.holidayPayId);need(current&&canonical(current)===canonical(line),'Holiday pay sources, period or payroll identity changed; prepare again',409);const r=get(c.s,'holidaypay',line.holidayPayId);put(c,'holidaypay',{...r,batchId:b.id},r);continue}
    if(line.overtimeKey){need(staff(c,line.staffId).payroll_id===line.payrollId,'Reviewed payroll identity changed; prepare a new batch',409);need(adjustments.some(l=>l.overtimeKey===line.overtimeKey&&l.minutes===line.minutes&&l.sourceDigest===line.sourceDigest),'Workweek overtime sources or destination changed; prepare a new batch',409);continue}
    const t=get(c.s,'timesheets',line.timeId),person=staff(c,line.staffId)
-   need(t.status==='approved'&&t.revision===line.revision&&person.payroll_id===line.payrollId,'Reviewed payroll sources changed; prepare a new batch',409)
+   need(t.status==='approved'&&!t.sourcePayrollExported&&!t.sourcePayrollHold&&t.revision===line.revision&&person.payroll_id===line.payrollId,'Reviewed payroll sources changed; prepare a new batch',409)
    need(!heldByPeriod(c.s,t),'This time\'s pay period was reopened; lock it before exporting',409)
    // A premium line rides on its timesheet's regular line, which claims the revision.
    if(line.differentialLine){need(differentialLines(c,t,{timeId:t.id,revision:t.revision,staffId:t.staffId,payrollId:person.payroll_id,start:t.start,end:t.end,sourceStart:t.start,sourceEnd:t.end,corrects:t.corrects,rootId:t.rootId,rateBasis:priced(c.s,t.staffId,t)}).some(l=>canonical(l)===canonical(line)),'Differential sources changed; prepare again',409);continue}
