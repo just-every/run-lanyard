@@ -486,7 +486,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3975850326c4c89420c883bc92c84ddb59dadd9ee9bffa70c5f861439ca9108e",
+      "sha256": "4fdccb75a854fe5d8758bd807763b30c9631f33c87afa471a5b080a76e3c2d59",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -646,7 +646,7 @@
       "executable": false
     },
     "migrations/core/0040_lanyard_deputy_projections.sql": {
-      "sha256": "1af9591eec4cb13f9fa5cd7a98fe8696e5e3330089ac36fe9ae85f9c7e82f9a0",
+      "sha256": "52427691089fc7afb383e0038b16e945cd642d0d08e4d514c581bca31de92bca",
       "executable": false
     },
     "migrations/core/0041_lanyard_deputy_payroll_conflicts.sql": {
