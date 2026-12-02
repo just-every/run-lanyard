@@ -1,10 +1,10 @@
 {
-  "version": "0.1.6",
-  "publicReleaseNotes": "The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160. The SCHEDULE-001 browser journey no longer waits on the live preview to reopen a saved draft. My hours and pay shows each day's approved hours and pay, and tip shares by cafe. A company outside the US: setup's country and currency (filled from the business profile) set the currency every amount and pay export shows, and Lanyard's US pay rules (federal weekly overtime and the state presets) apply only to a US company. The roster's location field reads Location.",
+  "version": "0.1.7",
+  "publicReleaseNotes": "My hours and pay shows each day's approved hours and pay, and tip shares by cafe. A company outside the US: setup's country and currency (filled from the business profile) set the currency every amount and pay export shows, and Lanyard's US pay rules (federal weekly overtime and the state presets) apply only to a US company. The roster's location field reads Location.",
   "migrations": [
     "0038_lanyard_region.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.6 with the pinned RER CLI and rebuild with your existing setup. Migration 0038_lanyard_region.sql adds the company's country and currency (existing installations keep US and USD). Answer BUSINESS_COUNTRY and BUSINESS_CURRENCY from the business profile (for example AU and AUD); outside the US, Lanyard's US pay rules no longer apply, so review pay exports' overtime lines.",
-  "previousVersion": "0.1.5"
+  "agentUpdateInstructions": "Install v0.1.7 with the pinned RER CLI and rebuild with your existing setup. Migration 0038_lanyard_region.sql adds the company's country and currency (existing installations keep US and USD). Answer BUSINESS_COUNTRY and BUSINESS_CURRENCY from the business profile (for example AU and AUD); outside the US, Lanyard's US pay rules no longer apply, so review pay exports' overtime lines.",
+  "previousVersion": "0.1.6"
 }

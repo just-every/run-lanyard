@@ -1,14 +1,17 @@
 # Changelog
 
+## 0.1.7
+
+My hours and pay (EARN-001) shows each day's approved hours and pay, and tip shares by cafe.
+
+A company outside the United States. Setup asks for the company's country and currency (`BUSINESS_COUNTRY`, `BUSINESS_CURRENCY`, filled from the business profile; defaults `US`, `USD`), and the owner can change them in People. Money everywhere shows in that currency (`A$20.00`), and pay exports with money columns carry a `currency` column (mapped templates offer it as a field). Lanyard's maintained United States pay rules (federal weekly overtime, state overtime, premium and sick-leave presets, tip credits, federal holidays) apply only to a US company; elsewhere no weekly overtime premium is added and those presets are refused. The roster's shift location field is labelled Location, not Cafe. One migration: 0038_lanyard_region.sql adds the country and currency to the company settings; existing installations keep US and USD until setup or the owner says otherwise.
+
 ## 0.1.6
 
 The staff app, shared clock and report emails use the company name entered during setup, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160.
 
 The SCHEDULE-001 browser journey reopens a saved draft while its live preview is still loading, and names every request in flight when it times out.
 
-My hours and pay (EARN-001) shows each day's approved hours and pay, and tip shares by cafe.
-
-A company outside the United States. Setup asks for the company's country and currency (`BUSINESS_COUNTRY`, `BUSINESS_CURRENCY`, filled from the business profile; defaults `US`, `USD`), and the owner can change them in People. Money everywhere shows in that currency (`A$20.00`), and pay exports with money columns carry a `currency` column (mapped templates offer it as a field). Lanyard's maintained United States pay rules (federal weekly overtime, state overtime, premium and sick-leave presets, tip credits, federal holidays) apply only to a US company; elsewhere no weekly overtime premium is added and those presets are refused. The roster's shift location field is labelled Location, not Cafe. One migration: 0038_lanyard_region.sql adds the country and currency to the company settings; existing installations keep US and USD until setup or the owner says otherwise.
 
 ## 0.1.5
 
