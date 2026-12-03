@@ -1,8 +1,8 @@
 {
-  "version": "0.1.11",
-  "publicReleaseNotes": "Uses Location instead of Cafe across every user-facing label, heading, empty state, export, and Spanish catalog entry, replaces hospitality-specific placeholders with industry-neutral examples, and wires PRIMARY_COLOR (saved in src/branding.json during setup) to drive the shell's main accent token, falling back to crimson only when no brand colour is set.",
+  "version": "0.1.12",
+  "publicReleaseNotes": "A signed-in rer operator now sees a setup-pending page while the owner finishes setup. The operator can reopen the same workspace with the same session once setup is complete and use its existing read-only access.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.11 with the pinned RER CLI and rebuild with your existing setup. No migration. Internal field names, query parameters, database columns, and API shapes are unchanged.",
-  "previousVersion": "0.1.10"
+  "agentUpdateInstructions": "Install v0.1.12 with the pinned RER CLI and rebuild with your existing setup. No migration.",
+  "previousVersion": "0.1.11"
 }

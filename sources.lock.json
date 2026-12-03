@@ -366,7 +366,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "278d712fc4edd24c0b1ca5bbf53004e5e8ab6b2c7a12b1ed01aa842aba7b500f",
+      "sha256": "13c7d77a73af436a870ad62b4ad8c54b1a765d7d0afb1245440c11f4d0ec105d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -654,7 +654,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8f9b8021a09ebf45e4a784017db8098ccb01fabb76e05919ad27482e0ed2994a",
+      "sha256": "198a3ab43b01e0ce52cd8cada4df0c6f873920f92178c4b9f17741ca9f6eb554",
       "executable": false
     },
     "packaging.json": {
@@ -662,7 +662,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "30796c8dbed3158a4169edba114b9050df4f203bfb06078481ef727259218eb5",
+      "sha256": "9405d45ec23edbd72b085c5d32b07c7fe9cea07aed52da5f6c71a89fd06d50a9",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -974,7 +974,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ea77a572a8a26a264665551b748aa3253e55999a73680a82aa7b6a326081ea46",
+      "sha256": "b786ada7dc46a6332b575846a01196d024e3857e1b9c48deee72510d46d9177e",
       "executable": false
     },
     "rer-project.json": {
@@ -1210,7 +1210,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "26892d13470855cf644bec889c5b7ba00aa9de399eee327b34f7046406ceef38",
+      "sha256": "ed3fd06643644268ee617d36d7a96aaa77086ca8a350f2ec2a865e4a3c8e779c",
       "executable": false
     },
     "SHIFT-HANDOVER-API.md": {
@@ -2034,7 +2034,7 @@
       "executable": false
     },
     "src/lanyard/operator.ts": {
-      "sha256": "17c4a3f263709f3671ae215337bdd60bcf250b4b1eec26749a7c475d4e90fcb3",
+      "sha256": "898f2904942d1b8cccb16cca311bf2bd138e254ace00f589a2308d5f7a50fdd4",
       "executable": false
     },
     "src/lanyard/partner-api.ts": {
@@ -2375,6 +2375,10 @@
     },
     "src/lanyard/ui/schedule.ts": {
       "sha256": "f3a1dca6b111bfca68138fc25309de77420932fd467db151ea2b3466cd7234a5",
+      "executable": false
+    },
+    "src/lanyard/ui/setup-pending.ts": {
+      "sha256": "4c92309fb3dbd37a56cff4dddc078ea27776c055dbec3a89a479b6df1b191289",
       "executable": false
     },
     "src/lanyard/ui/shared.ts": {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.12
+
+An operator who signs in before the owner finishes setup sees a waiting page. Once the owner finishes, reopening the workspace with the same session gives the operator read-only access. This release pins rer 0.2.180.
+
 ## 0.1.11
 
 Lanyard reads right for any business, and its brand colour drives the shell accent.

@@ -1,8 +1,10 @@
+import {baseFirstRun} from '../base/setup-state'
 import {operatorAuth,runtimeBindings,type Bindings} from '../auth.server'
 import {isRerOperatorEmail} from '../mail.server.mjs'
 import {actor,snapshot} from './domain'
 import {admitOperatorStaff} from './domain/staff-record'
 import {renderApp} from './ui'
+import {renderSetupPending} from './ui/setup-pending'
 
 const pages=new Set(['/app','/app/schedule','/app/people','/app/time','/app/payroll','/app/settings'])
 const refused=(error:string)=>Response.json({code:'native_authority_required',error},{status:403,headers:{'cache-control':'no-store'}})
@@ -19,6 +21,7 @@ export async function operatorResponse(request:Request,original:Bindings):Promis
  if(!session||!isRerOperatorEmail(session.operator.email))return null
  if(request.method!=='GET'||!pages.has(path))return refused('The rer operator has read-only workspace access')
  if(session.kind!=='native'||session.operator.role!=='member')return refused('Use the rer operator member sign-in')
+ if(!await baseFirstRun(env.DB))return renderSetupPending()
 
  const email=session.operator.email.trim().toLowerCase()
  await admitOperatorStaff(env.DB,session,email)
