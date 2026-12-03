@@ -366,7 +366,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "13c7d77a73af436a870ad62b4ad8c54b1a765d7d0afb1245440c11f4d0ec105d",
+      "sha256": "23da5a7be0ce8cf7c704ea2de87227367f9bb0c2ebb391610eb8f97d66b07111",
       "executable": false
     },
     "CLAUDE.md": {
@@ -654,7 +654,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "198a3ab43b01e0ce52cd8cada4df0c6f873920f92178c4b9f17741ca9f6eb554",
+      "sha256": "6ea130a1fa8c1d715382e28b92b0db6dae776ecede44d94b2c321249d089f630",
       "executable": false
     },
     "packaging.json": {
@@ -974,7 +974,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b786ada7dc46a6332b575846a01196d024e3857e1b9c48deee72510d46d9177e",
+      "sha256": "e4fd669ed20b314531956ceb03657dfc24a218bbcf9a1e91f2da4310122b8cd6",
       "executable": false
     },
     "rer-project.json": {
@@ -1210,7 +1210,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "ed3fd06643644268ee617d36d7a96aaa77086ca8a350f2ec2a865e4a3c8e779c",
+      "sha256": "2dda1f2c9ec4b8c2b52e971bcff48be71b0bee699cfe8a2d8c8a87cecfe0bc04",
       "executable": false
     },
     "SHIFT-HANDOVER-API.md": {

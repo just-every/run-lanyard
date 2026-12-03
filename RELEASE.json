@@ -1,8 +1,8 @@
 {
-  "version": "0.1.12",
-  "publicReleaseNotes": "A signed-in rer operator now sees a setup-pending page while the owner finishes setup. The operator can reopen the same workspace with the same session once setup is complete and use its existing read-only access.",
+  "version": "0.1.11",
+  "publicReleaseNotes": "A signed-in rer operator now sees a setup-pending page while the owner finishes setup. The operator can reopen the same workspace with the same session once setup is complete and use its existing read-only access. Lanyard also uses Location throughout the interface and applies the configured brand colour to the app shell.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.12 with the pinned RER CLI and rebuild with your existing setup. No migration.",
-  "previousVersion": "0.1.11"
+  "agentUpdateInstructions": "Install v0.1.11 with the pinned RER CLI and rebuild with your existing setup. No migration.",
+  "previousVersion": "0.1.10"
 }

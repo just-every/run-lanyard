@@ -2,16 +2,13 @@
 
 ## Unreleased
 
-## 0.1.12
-
-An operator who signs in before the owner finishes setup sees a waiting page. Once the owner finishes, reopening the workspace with the same session gives the operator read-only access. This release pins rer 0.2.180.
-
 ## 0.1.11
 
 Lanyard reads right for any business, and its brand colour drives the shell accent.
 
 - **Location everywhere a person reads a site.** Replaced user-facing `Cafe` / `cafe` wording with `Location` / `location` across UI labels, headings, empty states, messages, incident/print exports, and the Spanish staff catalog (`Ubicación`), while leaving internal identifiers, database columns, migrations, query parameters, and API field names unchanged. Replaced cafe-specific placeholders (`Baristas and counter`, `Ocean Beach`, `Barista`, `Dinner`) with industry-neutral examples.
 - **Brand colour drives the main shell accent.** Wired `PRIMARY_COLOR` (and `src/branding.json`'s `primaryColor`) through `--rer-brand-accent` / `--rer-brand-accent-text` to drive `--accent`, `--accent-button`, `--accent-deep`, and `--accent-ink` in `public/fonts/fonts.css` and `public/app/*.css`, keeping crimson as the fallback when no brand colour is set (and keeping semantic error/alert states in claret).
+- **Setup pending for the rer operator.** The operator sees a waiting page while the owner finishes setup. After setup, reopening the workspace with the same session gives the operator read-only access. This release pins rer 0.2.180.
 
 ## 0.1.10
 
