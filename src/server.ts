@@ -1,3 +1,6 @@
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { firstContent } from './first-run'
+import { applyFirstRun } from './lanyard/first-run'
 import {lanyardScheduled} from './lanyard/scheduled'
 import { withDemo } from './modules/demo/index.mjs'
 import { seedDemo } from './demo'
@@ -25,7 +28,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = {
   scheduled: lanyardScheduled,
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
@@ -44,4 +47,6 @@ export default withDemo({
     if (home) return home
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo(withFirstRun(worker, { content: firstContent, apply: applyFirstRun }), { seed: seedDemo })

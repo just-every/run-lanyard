@@ -1,0 +1,6 @@
+{
+  "opens": "the owner’s team review in People",
+  "takes": {
+    "people": { "label": "people for private staff review", "optional": true }
+  }
+}

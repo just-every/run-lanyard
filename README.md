@@ -39,6 +39,25 @@ For an installation with your own email, run `npx -y @runeditrun/rer install jus
 
 The [Lanyard guide](docs/README.md) is built into the public site's `/docs` pages from the same repository Markdown. Start with [getting started](docs/GETTING-STARTED.md), then follow [schedule, call-outs and time off](docs/SCHEDULE.md), [clock and timesheets](docs/TIME.md), and [payroll exports](docs/PAYROLL.md). There are also step-by-step guides for [moving in](docs/MOVE-IN.md) and [backup and restore](docs/BACKUP-RESTORE.md).
 
+## Set up from company answers
+
+Run `rer setup --answers .seed/company.json --non-interactive` with a private
+answers file containing `OWNER_EMAIL` and a `company` object. The company name
+brands the staff sign-in lobby. Its time zone and currency initialise People
+settings unless explicit `VENUE_TIMEZONE` or `BUSINESS_CURRENCY` answers take
+precedence. Set `BUSINESS_COUNTRY` for an installation outside the US. Use a
+currency with two decimal places. For an installation with saved work, manage
+these settings through People.
+
+Give each known staff member in `company.people` a `name` and work `email`.
+The schedule links the owner to People to review the inactive records. The
+owner verifies the details, activates each person, then sends the invitation.
+People shows how many entries setup omitted, such as an owner, a duplicate
+email address or a person without an email. Make later team changes in People.
+Signed-in staff can enter their own availability and leave, check published
+shifts and clock in on their phones. Keep the company checkout private because
+setup writes the supplied people into its first-run configuration.
+
 ## First week
 
 1. **People**: add people with unique email addresses and payroll IDs, activate, then **Invite**. Only the owner grants access. Local invitations are silently suppressed; a deployed installation sends them through its configured mail provider. Invitations establish real sessions. A manager's own hours need another manager or the owner to approve them.
@@ -67,7 +86,7 @@ rer setup --owner-email original-owner@example.com
 rer dev
 ```
 
-The original owner and staff identities, schedules, hours, payroll files, import originals and journals travel. Sessions, sign-in links, agent keys, credentials and the development outbox do not. Re-enter private configuration and sign in again. Setup must use the archived owner's email. Import rejects damaged archives and populated destinations. After erasure, supply a later archive as the journal: `rer import --input OLD.rer --journal LATER.rer --yes`. A destination or later journal holding the erasure fence refuses the earlier archive. Old offline backups cannot know about later erasure; protect and retire old copies yourself.
+The original owner and staff identities, schedules, hours, payroll files, import originals and journals travel. Sessions, sign-in links, agent keys, credentials and the development outbox do not. Re-enter private configuration, sign in as the original owner, then send staff fresh invitations through People. Setup must use the archived owner's email. Import rejects damaged archives and populated destinations. After erasure, supply a later archive as the journal: `rer import --input OLD.rer --journal LATER.rer --yes`. A destination or later journal holding the erasure fence refuses the earlier archive. Old offline backups cannot know about later erasure; protect and retire old copies yourself.
 
 Deactivate staff in **People** to revoke app access immediately. Revoke keys in **Agent access**. **Erase unused staff** is limited to a record never invited, imported or used in work; it replaces identity details and fences older backups. Employment history remains retained for used staff. `rer reset --yes` destroys local state and settings; export first if needed.
 
@@ -89,7 +108,7 @@ Dry run validates/builds without provider requests. Real deploy provisions resou
 `rer dev` also prints `RER_SITE`, the local marketing homepage, `/run` and on-site docs. `rer build --site` writes the checked static site to `dist/site`. Run-site publishing is opt-in through `RUN_SITE_DEPLOY`; its domain declaration remains separate from the installed app.
 
 
-Package mode pins `@runeditrun/rer` to `0.2.94`, which supplies native hosted demos and silently successful demo invitations and sign-in links. Foundation: `runeditrun/base@3478fc15bb18c2f74def8e8906bd308320c7953b`. Agent door and Business settings runtime: `runeditrun/base@e881e6f66ce7cd737d17dbeb945995aab83c30d8`. [Source reuse](docs/SOURCES.md), [operations](RUN-LOCALLY.md), [agent guide](AGENTS.md).
+Package mode pins `@runeditrun/rer` to `0.2.190`. The vendored agent door was refreshed from the Base revision behind that pin. [Source reuse](docs/SOURCES.md), [operations](RUN-LOCALLY.md), [agent guide](AGENTS.md).
 
 ```sh
 pnpm run test:lanyard

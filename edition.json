@@ -18,30 +18,6 @@
       }
     },
     {
-      "id": "just-every/lanyard-verification",
-      "role": "module",
-      "source": {
-        "kind": "local",
-        "paths": [
-          "VERIFY-WORKFLOW.md"
-        ],
-        "origin": {
-          "repository": "https://github.com/runeditrun/base.git",
-          "revision": "9d371985250abd531495a9d8752e1c291a778308",
-          "path": ".",
-          "paths": [
-            "export/VERIFY-WORKFLOW.md"
-          ]
-        },
-        "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          }
-        ]
-      }
-    },
-    {
       "id": "just-every/lanyard-delivery-setup",
       "role": "module",
       "source": {

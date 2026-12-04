@@ -50,11 +50,15 @@ function personRow(s:any,p:any,canEdit:boolean) {
 }
 export function people(s:any,now:number,site:string,q:URLSearchParams) {
  const canEdit=owner(s),find=(q.get('q')??'').trim().toLowerCase()
+ const setup=canEdit?s.firstRunTeam?.summary:null
+ const omitted=setup?setup.total-setup.prepared:0
+ const setupNote=omitted>0
+  ?`<p class="note">${h(setup.prepared)} of ${h(setup.total)} people from company setup were added. ${h(omitted)} ${omitted===1?'was':'were'} omitted. Compare this list with your setup answers and add any missing staff.</p>`:''
  const team=rows(s,'staff').filter(p=>(!site||p.site===site)&&(!find||[p.name,p.email,p.position,p.site,p.payrollId].some(v=>String(v??'').toLowerCase().includes(find))))
  const active=team.filter(p=>p.active).length
  const search=`<form class="filter" method="get" action="/app/people" role="search"><input type="hidden" name="site" value="${h(site||'all')}"><label><span class="sr-only">Find a person</span><input type="search" name="q" value="${h(q.get('q')??'')}" placeholder="Find by name, email or position"></label>${find?'<a class="text-link" href="/app/people">Clear</a>':''}</form>`
  const table=team.length?`<table class="list stack people"><thead><tr><th>Person</th><th>Position</th><th class="num">Rate</th><th>Home location</th><th>Payroll ID</th><th>Role</th><th>Status</th><th><span class="sr-only">Edit</span></th></tr></thead>${team.map(p=>personRow(s,p,canEdit)).join('')}</table>`:empty(find?`No one matches “${q.get('q')}”.`:'No staff yet. Add your first person to build a schedule.')
  if(s.readOnly)return titleRow('People',s,now)+card('Staff profile',table,'','team')
  const add=canEdit?card('Add a person',form('staff.save','people',editor(s),'Add person','class="person-form"','primary'),`<a class="text-link" href="/app/import">Import a staff CSV</a>`,'add'):''
- return `${titleRow(`${site||'All locations'} · ${active} active`,s,now)}${card('Team',search+table,`<p class="card-note">${h(team.length)} ${team.length===1?'person':'people'}${manager(s)&&!canEdit?' · only the owner edits':''}</p>`,'team')}${add}${minorsCard(s)}${photoSettings(s)}${teamViewCard(s,site)}${manager(s)?journalCard(s)+offerRulesCard(s):''}${canEdit?clockRulesCard(s)+closeRulesCard(s)+clockNetsCard(s)+roundRulesCard(s)+mealRulesCard(s)+breakRulesCard(s)+questionsCard(s)+attendRulesCard(s)+earningsSettingsCard(s)+feedbackSettingsCard(s)+zoneCard(s)+regionCard(s):''}`
+ return `${titleRow(`${site||'All locations'} · ${active} active`,s,now)}${card('Team',setupNote+search+table,`<p class="card-note">${h(team.length)} ${team.length===1?'person':'people'}${manager(s)&&!canEdit?' · only the owner edits':''}</p>`,'team')}${add}${minorsCard(s)}${photoSettings(s)}${teamViewCard(s,site)}${manager(s)?journalCard(s)+offerRulesCard(s):''}${canEdit?clockRulesCard(s)+closeRulesCard(s)+clockNetsCard(s)+roundRulesCard(s)+mealRulesCard(s)+breakRulesCard(s)+questionsCard(s)+attendRulesCard(s)+earningsSettingsCard(s)+feedbackSettingsCard(s)+zoneCard(s)+regionCard(s):''}`
 }

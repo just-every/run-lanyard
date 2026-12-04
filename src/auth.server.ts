@@ -26,6 +26,7 @@ export interface Bindings {
  AUTH_ORIGIN: string
  AUTH_LOCAL?: string
  RER_DEV_ORIGIN?: string
+ RER_DEMO?: string
  /** Local runtimes only: the checkout's key gate and dev identity switch. Deploy refuses both. */
  RER_MODELS_SERVICE?: string
  RER_MODELS_KEY?: string

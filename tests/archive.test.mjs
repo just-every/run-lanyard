@@ -27,6 +27,42 @@ async function checkout(root) {
 }
 // Pacific Monday Oct 12, 2026, 7:00 am – 3:00 pm PDT; the 45-minute break is a later agreed correction.
 const work = staffId => ({ staffId, start: '2026-10-12T14:00:00Z', end: '2026-10-12T22:00:00Z', breakMinutes: 30 })
+
+test('Company setup archives restore into a clean database with the prepared team and review counts', {timeout:300_000}, async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'lanyard-setup-archive-'))
+  const source = join(temporary, 'source'), restored = join(temporary, 'restored')
+  let h
+  try {
+    for (const root of [source, restored]) await checkout(root)
+    await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'), 'd1', 'migrations', 'apply', 'foundation', '--local'], {
+      cwd: source, env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }, maxBuffer: 2e6,
+    })
+    const firstContent = { timeZone: 'America/Denver', currency: 'USD', people: [
+      { name: 'Avery', email: 'avery@venue.example' }, { name: 'No mailbox' },
+    ] }
+    h = await harness({ root: source, firstContent })
+    const before = await h.state(), auth = h.auth, session = h.owner
+    assert.equal(before.staff.length, 1)
+    await h.close()
+    h = null
+    const archive = join(temporary, 'setup.rer')
+    await command(source, ['export', '--output', archive, '--no-queue'])
+    const [manifest] = (await readFile(archive, 'utf8')).split('\n').map(line => line && JSON.parse(line))
+    assert.ok(!manifest.tables.some(table => table.name === 'rer_first_run'), 'runtime bookkeeping is absent from the product schema')
+    await command(restored, ['import', '--input', archive, '--yes', '--no-queue'])
+    h = await harness({ root: restored, auth, owner: session, firstContent })
+    await h.state(session, 401)
+    const owner = await h.signIn(auth.OWNER_EMAIL)
+    const after = await h.state(owner)
+    for (const field of ['staff', 'settings', 'events']) assert.deepEqual(after[field], before[field], field)
+    await h.finishSetup(owner)
+    assert.match((await h.send('/app/people', undefined, owner)).text, /1 of 2 people from company setup were added/)
+  } finally {
+    if (h) await h.close()
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
+
 test('ARCHIVE-001, AUDIT-001, LOG-001, SCHEDULE-004, PAY-009, PAYRULE-002, PAYRULE-003, CLOCK-005, CLOCK-003, PRIVACY-001, LEAVE-003 and TRADEOFF-001: public CLI archive round trip carries staff, schedules, corrected payroll and import history, excludes authority, refuses damaged or populated stores, keeps activity across restart and restore, and respects erasure', { timeout: 600_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'lanyard-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased'),photoErased=join(temporary,'photo-erased'),locationErased=join(temporary,'location-erased'),noteErased=join(temporary,'note-erased')
   let h
