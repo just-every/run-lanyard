@@ -334,11 +334,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "b3d1d433f7569d92491032af3006d12a971f3d1cccbefcfa032777a0afe15fc9",
+      "sha256": "86a8d5b44eb4f67a45d5d6881319eb3daa7a5583645ae4bbda01265837799013",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "50ae7402a3ab9eea06b8f65aca9e1a9dd9beee7233a11169155b1be9030ac274",
+      "sha256": "2670b455cfd9565723460f08a3ab2b351d90c61d71f53d78224d1a0e69a7870d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -626,7 +626,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "aa9a617fafab8a49b0f6c02de69cf1bbf8d49d2703ca6e4de73c68ca6a36bebe",
+      "sha256": "ac9a38b10146026834e17333619f44a27ea3eab4a985e6dcd7d0d1d7191863dd",
       "executable": false
     },
     "packaging.json": {
@@ -634,7 +634,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "b0bdf906e253bd38523ffa0a4ce932bb6476b26d1d4d066a5e8c4f0b97f78644",
+      "sha256": "9b9f86ed82d0f5fa822a32798da20ac45c9ca095f2e8b4c76b1818048b630a91",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -926,7 +926,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "e91bd82bc7f83e94039ea926bcf45099712afbdbdaeaa19297e0751bf662e018",
+      "sha256": "2caa7b4a142b57ebd87fc8650f2cec4ed32faae961575004fae55cea2ac45cfd",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -946,7 +946,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "45014a3e84fe4e9523e4c429a98f25e1f5073e994d67f9d0cd044b3e34ae7a31",
+      "sha256": "7dbea59cea2204628e5efc16b000aece51bdbebe43315177372be66e6a6a6e33",
       "executable": false
     },
     "rer-project.json": {
@@ -1186,7 +1186,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "440b585a364fb4ae54769cea4151b5ee645bf1c2ca1798c112b0714b28ba0ebc",
+      "sha256": "ff67f7e4e41fe13f898689b0b844a66094371447a16dbc179ebcb71420b6ba02",
       "executable": false
     },
     "src/base/contract-filter.ts": {

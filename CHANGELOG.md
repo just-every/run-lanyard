@@ -4,7 +4,8 @@
 
 ## 0.1.12
 
-- Pin rer to 0.2.190 and refresh the Base MCP door. Agents can read workforce context and prepare drafts. Staff invitations, schedule publication, time approvals and payroll exports stay with authorized people.
+- Pin rer to 0.2.191 and refresh the Base MCP door. Agents can read workforce context and prepare drafts. Staff invitations, schedule publication, time approvals and payroll exports stay with authorized people.
+- The deployed Worker supports rer’s signed owner-mail check through the installation’s configured sender. An explicit mail-off setting skips delivery.
 - Set up a branded workspace from company answers. The owner can review, activate and invite the inactive staff that setup prepared in People. Existing installations can update without supplying first content.
 - Inherit Base’s agent instructions for setup, deployment and taking later releases.
 

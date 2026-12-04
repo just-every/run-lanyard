@@ -912,12 +912,21 @@
       },
       "modes": {
         "src/mail.server.d.mts": "100644"
+      },
+      "adapted": {
+        "src/mail.server.d.mts": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "src/mail.server.d.mts": {
+          "sha256": "19ed67df6676b1d7b92351cad5ce691715a882fbcc8edf07da79f01f6b276ce3",
+          "mode": "100644"
+        }
       }
     },
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "125433419f539aba1f49128403c7529ee4e62c25",
+      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
       "files": {
         "src/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "src/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",
