@@ -1,7 +1,7 @@
 {
   "version": "0.1.12",
-  "publicReleaseNotes": "Lanyard uses rer 0.2.191 and supports its deployed owner-mail check. Company setup brands the workspace and can prepare a private staff list for owner review. The refreshed MCP door exposes the existing workforce preparation tools. The agent instructions cover setup, adaptation and updates.",
-  "migrations": [],
+  "publicReleaseNotes": "Lanyard uses rer 0.2.191 and supports its deployed owner-mail check after native owner verification. Company setup brands the workspace and can prepare a private staff list for owner review. The refreshed MCP door exposes the existing workforce preparation tools. The agent instructions cover setup, adaptation and updates.",
+  "migrations": ["0040_owner_mailboxes.sql"],
   "breaking": false,
   "agentUpdateInstructions": "Use the pinned rer 0.2.191. Merge the release into your company checkout, then verify and rehearse restore with your existing settings. Company first content is optional.",
   "previousVersion": "0.1.11"

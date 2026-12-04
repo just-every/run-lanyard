@@ -2672,6 +2672,20 @@ test('TIPS-001: owner prepares reviews approves and corrects pools through Payro
 test('DEMAND-001 COVERAGE-001: reviewed demand cases follow native pickup decisions and received arrival while fencing stale sources and private authority',async()=>{const {demandCoverageApi}=await import('./demand-coverage-journey.mjs');await demandCoverageApi()})
 test('DEMAND-001 COVERAGE-001: manager reviews a deficit, links an existing shift and independently approves an employee pickup',async()=>{const {demandCoverageBrowser}=await import('./demand-coverage-journey.mjs');await demandCoverageBrowser()})
 
+test('Owner mailbox proof is recorded only after the production email link is confirmed', async () => {
+ const h = await harness({ secure: true, auth: { AUTH_LOCAL: 'false' } })
+ try {
+  const proof = () => h.db.prepare('SELECT email FROM oa_owner_mailboxes').first()
+  assert.equal(await proof(), null, 'bootstrap does not verify the mailbox')
+  const login = await h.send('/auth/magic-link', { email: h.auth.OWNER_EMAIL })
+  assert.equal(login.status, 202)
+  assert.equal(await proof(), null, 'sending a link does not verify the mailbox')
+  const session = await h.confirmMail(h.auth.OWNER_EMAIL)
+  await h.state(session)
+  assert.equal((await proof()).email, h.auth.OWNER_EMAIL)
+ } finally { await h.close() }
+})
+
 test('MAILOFF-001: with MAIL_PROVIDER=none email sign-in refuses plainly, nothing is sent and the owner signs in with a rer signin grant', async () => {
  const h = await harness({ secure: true, auth: { AUTH_LOCAL: 'false', MAIL_PROVIDER: 'none', MAIL_FROM: '', MAIL_API_KEY: '' } })
  try {

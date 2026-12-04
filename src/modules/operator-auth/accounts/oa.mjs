@@ -6,6 +6,8 @@ import { safeReturnTo, normalizeEmail, emailDomain } from '../policy.mjs';
 import { requireOrigin, requireLoopback, readCookie, sessionCookie } from '../http.mjs';
 import { devAdmitted } from '../dev-admission.mjs';
 import { emailAllowed, isActiveOperator } from './roles.mjs';
+import { trustedEmail } from '../identity/principal.mjs';
+import { demoEffectsEnabled } from '../../demo/effects.mjs';
 
 export function oaSessions({ config, store, clock }) {
   const hash = (purpose, token) => hashToken(config.SESSION_SECRET, purpose, token);
@@ -27,7 +29,7 @@ export function oaSessions({ config, store, clock }) {
     const session = await store.session(digest, clock());
     if (!session || !isActiveOperator(session.operator, config.allowList)) return null;
     // A dev session counts only behind the local key gate, on every request.
-    if (session.kind === 'dev' && !await devAdmitted(request)) return null;
+    if (session.kind === 'dev' && !await devAdmitted(request, session.id)) return null;
     if (session.kind === 'review') {
       requireLoopback(request);
       if (config.review?.enabled !== true || session.operator.email !== normalizeEmail(config.review.operatorEmail)) return null;
@@ -43,6 +45,10 @@ function personOf(operator, ownerFlag = operator.role === 'owner' && operator.st
 
 export function createOaAccounts({ config, store, clock, sessions, rolePolicy }) {
   const visible = operator => operator && emailAllowed(operator.email, config.allowList) ? personOf(operator) : null;
+  function verifiedOwnerEmail(person, principal) {
+    if (!config.local && !demoEffectsEnabled() && person.owner && person.email === config.OWNER_EMAIL &&
+      !principal.amr?.includes('dev') && trustedEmail(principal, clock()) === person.email) return person.email;
+  }
   return {
     async identityEnabled() { return !!(await store.first('SELECT idp_sign_in FROM oa_auth_settings WHERE singleton=1'))?.idp_sign_in; },
     async currentBoundSubject({ personId, issuer }) {
@@ -56,12 +62,12 @@ export function createOaAccounts({ config, store, clock, sessions, rolePolicy })
     },
     async issueSession({ person, principal, returnTo }) {
       const session = await sessions.newSession('oidc');
-      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock() });
+      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock(), verifiedOwnerEmail: verifiedOwnerEmail(person, principal) });
       return record ? sessions.completed(session, record, returnTo) : null;
     },
     async bindAndIssueSession({ person, principal, returnTo }) {
       const session = await sessions.newSession('oidc');
-      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, associated: principal.associatedEmail !== undefined, establish: true, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock() });
+      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, associated: principal.associatedEmail !== undefined, establish: true, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock(), verifiedOwnerEmail: verifiedOwnerEmail(person, principal) });
       return record ? sessions.completed(session, record, returnTo) : null;
     },
     async acceptInvitation({ person, principal, returnTo }) {

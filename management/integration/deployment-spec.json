@@ -244,6 +244,12 @@
       "name": "0039_lanyard_region_history.sql",
       "sha256": "7b793c0a76a8fcd564b4fd4918293ae2e649ebdf1daa0909b89c1ec28adf9455",
       "sql": "-- A change of country or currency takes effect from a date: pay already exported keeps the rules it was\n-- classified under. region_history lists each earlier region with the day it stopped (\"until\"); a workweek\n-- that ended before that day is still classified under that region. 0.1.7 recorded no date for a change, so\n-- the list starts empty: for those installations a workweek's own exported pay shows the rules it had.\nALTER TABLE l_meta ADD COLUMN region_history TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(region_history) AND json_type(region_history)='array');\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0040_owner_mailboxes.sql",
+      "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
+      "sql": "-- A verified mailbox belongs to this installation's original active owner.\n-- Existing installations record proof on the next verified sign-in.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
