@@ -912,6 +912,15 @@
       },
       "modes": {
         "src/mail.server.d.mts": "100644"
+      },
+      "adapted": {
+        "src/mail.server.d.mts": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "src/mail.server.d.mts": {
+          "sha256": "19ed67df6676b1d7b92351cad5ce691715a882fbcc8edf07da79f01f6b276ce3",
+          "mode": "100644"
+        }
       }
     },
     {

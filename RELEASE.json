@@ -1,8 +1,8 @@
 {
-  "version": "0.1.11",
-  "publicReleaseNotes": "A signed-in rer operator now sees a setup-pending page while the owner finishes setup. The operator can reopen the same workspace with the same session once setup is complete and use its existing read-only access. Lanyard also uses Location throughout the interface and applies the configured brand colour to the app shell.",
+  "version": "0.1.12",
+  "publicReleaseNotes": "On a fresh installation without company answers, apply the private Morning coverage template in Schedule to draft an unassigned Monday shift. Setup can also prepare inactive People records for owner review from explicit company answers.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.11 with the pinned RER CLI and rebuild with your existing setup. No migration.",
-  "previousVersion": "0.1.10"
+  "agentUpdateInstructions": "Install v0.1.12 with the pinned RER CLI and rebuild with your existing setup. No migration.",
+  "previousVersion": "0.1.11"
 }

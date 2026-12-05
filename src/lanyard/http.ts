@@ -28,6 +28,7 @@ import { clockBrowserCommand, clockBrowsers, clockCookie, networkOf } from './cl
 import { brandAccent } from '../brand-accent'
 import { timezone as zone } from './domain/settings'
 import { seedSetupRegion, setupRegionNotice } from './domain/region'
+import { firstContent } from '../first-run'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin' }
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers })
@@ -46,7 +47,7 @@ async function customMode(env:Bindings,who:Actor){
 
 async function state(request:Request,env: Bindings, who: Actor, withChat=false) {
   // A new installation takes the time zone its owner gave at setup until anything is saved.
-  if (env.VENUE_TIMEZONE) await env.DB.prepare('UPDATE l_meta SET timezone=? WHERE id=1 AND version=0 AND timezone<>?').bind(zone(env.VENUE_TIMEZONE), zone(env.VENUE_TIMEZONE)).run()
+  if (env.VENUE_TIMEZONE && (!firstContent || env.RER_DEMO === '1')) await env.DB.prepare('UPDATE l_meta SET timezone=? WHERE id=1 AND version=0 AND timezone<>?').bind(zone(env.VENUE_TIMEZONE), zone(env.VENUE_TIMEZONE)).run()
   // Independent reads go to D1 together, so a page waits for one round trip instead of several in a row.
   const [snap, keys, partners, browsers, jobs] = await Promise.all([snapshot(env.DB, who, env.SESSION_SECRET, new URL(request.url).searchParams.get('week')??undefined), agentKeys(env, who), partnerKeys(env.DB,who), clockBrowsers(env, who), who.role === 'owner' ? env.DB.prepare("SELECT id,state,checkpoint,total,fingerprint,error FROM ik_jobs WHERE destination='lanyard:staff' AND namespace='lanyard.staff.csv.v1' AND mapping_version='staff-csv-v1' AND principal_id=? ORDER BY rowid DESC LIMIT 30").bind(who.id).all() : null])
   const revokedKiosks=who.role==='owner'||who.role==='manager'?(await env.DB.prepare('SELECT id,site FROM l_kiosk_devices WHERE revoked_at IS NOT NULL OR locked=1').all<{id:string;site:string}>()).results.filter(d=>who.role==='owner'||d.site===(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site).map(d=>d.id):[]
@@ -54,7 +55,7 @@ async function state(request:Request,env: Bindings, who: Actor, withChat=false) 
   const revokedSessions=await revokedKioskSessions(env,who,(snap as any).staff.find((p:any)=>p.id===who.staffId)?.site??'')
   const tipPoolSources=who.role==='owner'?tipPoolReviewSources(await load(env.DB)):undefined
   // A setup answer Lanyard did not apply (not a country or currency it knows, or the installation is already in use) is the owner's to read on People.
-  const setupNotice=who.role==='owner'?setupRegionNotice(env,(snap as any).settings):undefined
+  const setupNotice=who.role==='owner'?setupRegionNotice({ ...env, BUSINESS_CURRENCY: env.BUSINESS_CURRENCY || (env.RER_DEMO !== '1' ? firstContent?.currency : undefined) },(snap as any).settings):undefined
   return { ...snap, ...(brandAccent(env.PRIMARY_COLOR)?{primaryColor:brandAccent(env.PRIMARY_COLOR)}:{}), ...(setupNotice?{settings:{...(snap as any).settings,setupRegionNotice:setupNotice}}:{}), ...(tipPoolSources?{tipPoolSources}:{}), reportDeliveryConfigured:who.role==='owner'&&env.MAIL_PROVIDER==='sendgrid'&&Boolean(env.MAIL_FROM&&env.MAIL_API_KEY), photoDevices,revokedKiosks,revokedKioskSessions:revokedSessions,kiosks:who.role==='owner'?(await env.DB.prepare('SELECT id,site,label,photo,locked,revoked_at FROM l_kiosk_devices').all()).results:[], ...(withChat?{chat:chatRead(await load(env.DB),who)}:{}), agentKeys: keys, partnerKeys:partners, clockBrowsers: browsers, importJobs: jobs ? jobs.results : [] }
 }
 
@@ -173,7 +174,7 @@ export async function lanyardResponse(request: Request, original: Bindings): Pro
     if(path.startsWith('/api/lanyard/partner/'))return json(await partnerApi(request,env.DB))
     const feed=path.match(/^\/api\/lanyard\/calendar\/([^/]+)\.ics$/)
     if(feed&&request.method==='GET')return calendarFeed(request,env,feed[1])
-    await seedSetupRegion(env.DB, env)
+    if (!firstContent || env.RER_DEMO === '1') await seedSetupRegion(env.DB, env)
     const kiosk=await kioskResponse(request,env);if(kiosk)return kiosk
     who = await principal(request, env)
     auditOnly=auditRestricted(await load(env.DB),who)

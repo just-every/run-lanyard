@@ -1,0 +1,34 @@
+{
+  "opens": "the owner’s Schedule or private People list",
+  "takes": {
+    "people": { "label": "people for private staff review", "optional": true }
+  },
+  "starter": {
+    "whenEmpty": ["l_staff", "l_events"],
+    "bootstrap": [
+      {
+        "table": "l_meta",
+        "values": {
+          "id": 1,
+          "version": 0,
+          "timezone": "America/Los_Angeles",
+          "country": "US",
+          "currency": "USD",
+          "region_set": 0,
+          "region_history": "[]"
+        }
+      }
+    ],
+    "rows": [
+      {
+        "table": "l_records",
+        "values": {
+          "kind": "templates",
+          "id": "starter-morning-coverage",
+          "revision": 1,
+          "data": "{\"id\":\"starter-morning-coverage\",\"revision\":1,\"name\":\"Morning coverage\",\"slots\":[{\"staffId\":\"\",\"day\":0,\"start\":\"09:00\",\"end\":\"13:00\",\"breakMinutes\":0,\"label\":\"Morning coverage\",\"site\":\"\",\"position\":\"\"}]}"
+        }
+      }
+    ]
+  }
+}

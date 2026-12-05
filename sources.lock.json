@@ -362,11 +362,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "5e9f5e4ef54abc7750af9e1eb13233cdf4c4493a8c16f294f52891f1ed6d8eba",
+      "sha256": "ec5816cc3199851a8bcbf56239ff26ceab40e87cc713fd9c4ec750e2f8e54ab2",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "23da5a7be0ce8cf7c704ea2de87227367f9bb0c2ebb391610eb8f97d66b07111",
+      "sha256": "7bdfe3fc7778c0d088e479501acdc5c9ba5ae6c4df5496318bf5c68178e8a13f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -654,7 +654,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "6ea130a1fa8c1d715382e28b92b0db6dae776ecede44d94b2c321249d089f630",
+      "sha256": "79ef00d30c5242d5c2a0923da46bbb95b7cebf8ab6772ad5af27edfa5a33a482",
       "executable": false
     },
     "packaging.json": {
@@ -662,7 +662,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "9405d45ec23edbd72b085c5d32b07c7fe9cea07aed52da5f6c71a89fd06d50a9",
+      "sha256": "d3053f6f8059175b34168eff53190892bc0437dccae9950686b67f2bd3556400",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -954,7 +954,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f147c3ad27a7492baa215a29603c0151ec128f2498f160d29ddb814ef9b4f55a",
+      "sha256": "588440a0dd4203ca39fee0c4e8b380eda0e27f43d50156c7b2933644bebc33f3",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -974,7 +974,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e4fd669ed20b314531956ceb03657dfc24a218bbcf9a1e91f2da4310122b8cd6",
+      "sha256": "36b71d0cb63e2eeca7773c0fd0ac63b230cf5a992d25238eba50b2fad2583027",
       "executable": false
     },
     "rer-project.json": {
@@ -1218,7 +1218,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "eb8372f7bb59a1d912dcc407013e55280620852325a74f0bf966ce19de0909d3",
+      "sha256": "440b585a364fb4ae54769cea4151b5ee645bf1c2ca1798c112b0714b28ba0ebc",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1365,6 +1365,14 @@
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
       "executable": false
     },
+    "src/first-run.json": {
+      "sha256": "9a6540669458ff9b4efcc00b04145bdfda807236805e4d9ebff66ae0a7ab7796",
+      "executable": false
+    },
+    "src/first-run.ts": {
+      "sha256": "fb5ddf8120b942cfdf09ec8794a46c91e534a920d227c92eaf8100c9caa670d2",
+      "executable": false
+    },
     "src/foundation/runtime/icon-head.ts": {
       "sha256": "ce4fa9ca48534d926469829abd372d1c81c6de31fb18cb4df567bc84a598e86f",
       "executable": false
@@ -1414,7 +1422,7 @@
       "executable": false
     },
     "src/lanyard/archive-policy.mjs": {
-      "sha256": "89d07cb27bc9801c917266b7eaf7b4ff921a0622e47974e24064929dc6aefcf5",
+      "sha256": "fe2b06d3c2c5b9ba094d4b82a074b1b1de64a29c2057c54324a4a7cf073e7991",
       "executable": false
     },
     "src/lanyard/calendar-events.ts": {
@@ -2001,8 +2009,12 @@
       "sha256": "8484e505fe6803767b14ae771e785e8d39c0a3754fedf538d626630bb04e6780",
       "executable": false
     },
+    "src/lanyard/first-run.ts": {
+      "sha256": "b667cc02592b27fc12b0ba0857ef1a717b94dc9431edb99dc3fe4875bd3f4bba",
+      "executable": false
+    },
     "src/lanyard/http.ts": {
-      "sha256": "52c87a1f52acf8bfaea4be8924484f682edc71dbf736ee8425cdefb08b4e536c",
+      "sha256": "e83c62d4122922e14df362a024df0e37a2b4869cdf57bf10f9db4ac5e281bfe8",
       "executable": false
     },
     "src/lanyard/kiosk.ts": {
@@ -4682,7 +4694,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "bbe0f398c55b8e1dd0d0a4b6564ff54938613b1c7ca49ef209413c66db26f6b3",
+      "sha256": "a2190ecb69e32834787f076a8dda65b0e36179427259b6bb26aa242266c90c14",
       "executable": false
     },
     "src/site/docs.ts": {
@@ -5182,7 +5194,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "e480cf54f9bce3879369d3326f2665357eee0ffdaa94381ca1774f6a2d3ab30f",
+      "sha256": "5cc0185c1e1bb9434ea8f0969494474fec181b13fe35e3c53b6434b9d1e5d493",
       "executable": false
     },
     "wrangler.jsonc": {
