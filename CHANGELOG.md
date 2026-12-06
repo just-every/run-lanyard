@@ -6,7 +6,7 @@
 
 - In a fresh installation without company answers, the owner can use **Morning coverage** from Schedule's template picker to draft an unassigned Monday shift from 9 am to 1 pm. Publishing still requires the existing review and approval.
 - Explicit company setup answers can prepare inactive staff records in People for the owner to review. The owner still activates people and invites them separately.
-- Pins `@runeditrun/rer` to `0.2.200`. No migrations.
+- Pins `@runeditrun/rer` to `0.2.208`. No migrations.
 
 ## 0.1.11
 

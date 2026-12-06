@@ -366,7 +366,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7bdfe3fc7778c0d088e479501acdc5c9ba5ae6c4df5496318bf5c68178e8a13f",
+      "sha256": "130093ae6ba04acfc136601870e9064d644c2dd2662be51de2c17361bdb20eaf",
       "executable": false
     },
     "CLAUDE.md": {
@@ -654,7 +654,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "79ef00d30c5242d5c2a0923da46bbb95b7cebf8ab6772ad5af27edfa5a33a482",
+      "sha256": "d90c3ff83cab5236f6111f76fbd3f0bcf164d5d80435a8e7bbfc1577cd1afe73",
       "executable": false
     },
     "packaging.json": {
@@ -662,7 +662,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "d3053f6f8059175b34168eff53190892bc0437dccae9950686b67f2bd3556400",
+      "sha256": "1f8dfcad7293bdb952933c7bb46fa53cc69b18a65923cb4588809ce848ef1253",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -954,7 +954,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "588440a0dd4203ca39fee0c4e8b380eda0e27f43d50156c7b2933644bebc33f3",
+      "sha256": "5844cc225ca0e784acf43c89e0cfed4768b8275d54729eee2b05b47bdc76cd70",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1210,7 +1210,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "2dda1f2c9ec4b8c2b52e971bcff48be71b0bee699cfe8a2d8c8a87cecfe0bc04",
+      "sha256": "ed3fd06643644268ee617d36d7a96aaa77086ca8a350f2ec2a865e4a3c8e779c",
       "executable": false
     },
     "SHIFT-HANDOVER-API.md": {
