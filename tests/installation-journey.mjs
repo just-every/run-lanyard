@@ -16,7 +16,11 @@ const rer=(cwd,args,expected)=>command(cwd,process.execPath,[cli,...args],env,ex
 let server,browser
 try{
  await mkdir(home)
- for(const clone of [source,destination])await command(root,'git',['clone','--filter=blob:none','--no-local',root,clone],process.env)
+ const shallow=(await command(root,'git',['rev-parse','--is-shallow-repository'],process.env)).trim()
+ const cloneArgs=['clone','--no-local']
+ // Partial clones of a shallow source can recurse while fetching missing objects.
+ if(shallow==='false')cloneArgs.push('--filter=blob:none')
+ for(const clone of [source,destination])await command(root,'git',[...cloneArgs,root,clone],process.env)
  console.log('installation: two empty clones created from committed HEAD')
  await command(root,process.execPath,[resolve('node_modules/@runeditrun/rer/global/rer.mjs'),'cli','install'],env)
  const {version}=JSON.parse(await readFile('node_modules/@runeditrun/rer/package.json','utf8'))

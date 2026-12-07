@@ -322,7 +322,7 @@
       "executable": false
     },
     ".github/workflows/release.yml": {
-      "sha256": "21f0e4a40d15e365725fbed5162b65c11e727d4245ca8441a1619bc3104d0b42",
+      "sha256": "25783ff2ad0cb9a5d015493056ef6182a50540bc43f44c525f30e89c4321aa89",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -4950,7 +4950,7 @@
       "executable": false
     },
     "tests/installation-journey.mjs": {
-      "sha256": "f523e28bdb8c0fc215028ce9886c67c340d2796f1b817b0dbc22e6508d389b35",
+      "sha256": "6cfc1d93607153ed5d89808f1878b820b8e9e5ef9065ac157ff0e9a80a97da6a",
       "executable": false
     },
     "tests/installation-process.mjs": {
