@@ -1,8 +1,8 @@
 {
-  "version": "0.1.12",
-  "publicReleaseNotes": "On a fresh installation without company answers, apply the private Morning coverage template in Schedule to draft an unassigned Monday shift. Setup can also prepare inactive People records for owner review from explicit company answers.",
+  "version": "0.1.13",
+  "publicReleaseNotes": "The installation and recovery check now runs from a depth-one checkout. The release workflow checks installation with the full Git history.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.12 with the pinned RER CLI and rebuild with your existing setup. No migration.",
-  "previousVersion": "0.1.11"
+  "agentUpdateInstructions": "Install v0.1.13 with the pinned RER CLI and rebuild with your existing setup. No migration.",
+  "previousVersion": "0.1.12"
 }

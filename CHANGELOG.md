@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.13
+
+- The installation and recovery check now runs from a depth-one checkout. The release workflow checks installation with the full Git history.
+
 ## 0.1.12
 
 - In a fresh installation without company answers, the owner can use **Morning coverage** from Schedule's template picker to draft an unassigned Monday shift from 9 am to 1 pm. Publishing still requires the existing review and approval.
