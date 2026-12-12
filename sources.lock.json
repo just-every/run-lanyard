@@ -362,11 +362,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "97eddc0f6ad127630070f1303b0f1dfefd7dcf489b39993707076cdd7ad545e0",
+      "sha256": "d2ede25edac19ce47dd02b5ddbef1be60dd5a097a10fc13728eedf5f537309f8",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "59f6d959fff8ce65949363120a3dbec6f9bf0c24f4cf0c1c464a221fce6a7ca8",
+      "sha256": "687173c30f9ba056e3301e7f7d8940f7016592153dc68b45dbf007637cbd57ba",
       "executable": false
     },
     "CLAUDE.md": {
@@ -662,7 +662,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "811471eea6775cbf9c77ec2d330bce5a9c3fdfec7c2c13f658a0fa53bd3ef7a5",
+      "sha256": "c84bb45ca9e9d94d308717695a888db7533dbb2c58951cd7e691a1224c1dd4e7",
       "executable": false
     },
     "packaging.json": {
@@ -670,7 +670,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "0e891137f1c3136f9626f2121e5be46679fd3945aa03004ad93f01bb187f4cba",
+      "sha256": "f29718ec9f807d55e19b697400e5b1c98f30afabda8f28e2208bfd1e0daf1df6",
       "executable": false
     },
     "public/ai-schedule.js": {
@@ -962,7 +962,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2f5d1bef6a4a8ddbec7210400314bd439c735cb2b4e7bc1e1906137282ba999c",
+      "sha256": "d6fff441f7d59856c0d9863534dbfa118ab7df0ff43275e09a5c854be562df7e",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -982,7 +982,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9d9bd74de11b5cceab688ac937cd0bdf219fdc7353bb96f4c7cd5a31ec571340",
+      "sha256": "171fdc4e9c5486974e91ec0c0060761ad1191dfe84b73e046a57d4d2e255efc2",
       "executable": false
     },
     "rer-project.json": {
@@ -5057,6 +5057,10 @@
       "sha256": "cd8b86642836c8ec9e2663ba27e46c23bd4cbded4f51461881379b6c1024e4be",
       "executable": false
     },
+    "tests/installed-owner.mjs": {
+      "sha256": "5a74130f4d3818e683d98ce5c80f742bb27b0b799dc615ee37416b8ff7d36bb4",
+      "executable": false
+    },
     "tests/language-journey.mjs": {
       "sha256": "be3913f81bdcd371ba2574f8f933ea3e2948f0949ea5aa680d919b00e655fc9d",
       "executable": false
@@ -5230,7 +5234,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "b0447ad2ef131407f36f4e9a482f417bb4fa08477a88fd0eb63caf52deb85cc8",
+      "sha256": "4c9cd0e6a8b6bb518577220af6f8633f4aa22edd5029e0af9af398f5d20ba127",
       "executable": false
     },
     "tests/schedule-history-journey.mjs": {

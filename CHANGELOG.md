@@ -4,7 +4,7 @@
 
 ## 0.1.14 (2026-12-12)
 
-Updates the pinned RER CLI to 0.2.242. The installation and recovery check uses two independent fresh clones with complete Git objects so local upload-pack does not trigger recursive fetches.
+Updates the pinned RER CLI to 0.2.243. The installation and recovery check uses two independent fresh clones with complete Git objects so local upload-pack does not trigger recursive fetches.
 
 Business can verify the active owner and revoke individual access tokens. Back up first and keep settings and unexpired denials. For upgrades from 0.1.12, apply migrations 0040 and 0041 in order. Keep any existing entries in the migration ledger.
 
