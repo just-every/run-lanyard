@@ -89,7 +89,7 @@ Dry run validates/builds without provider requests. Real deploy provisions resou
 `rer dev` also prints `RER_SITE`, the local marketing homepage, `/run` and on-site docs. `rer build --site` writes the checked static site to `dist/site`. Run-site publishing is opt-in through `RUN_SITE_DEPLOY`; its domain declaration remains separate from the installed app.
 
 
-Package mode pins `@runeditrun/rer` to `0.2.243`, which supplies native hosted demos and silently successful demo invitations and sign-in links. Foundation: `runeditrun/base@3478fc15bb18c2f74def8e8906bd308320c7953b`. The agent-door copy is recorded against `runeditrun/base@e26d9cc6697772b6444498cb0c417ba61ce10cd8`. The Business settings runtime came from `runeditrun/base@e881e6f66ce7cd737d17dbeb945995aab83c30d8`. [Source reuse](docs/SOURCES.md), [operations](RUN-LOCALLY.md), [agent guide](AGENTS.md).
+Package mode pins `@runeditrun/rer` to `0.2.245`. Native owner Open in local preview and demo follows the app’s sign-in destination. Demo invitations and sign-in links still succeed silently. Foundation: `runeditrun/base@3478fc15bb18c2f74def8e8906bd308320c7953b`. The agent-door copy is recorded against `runeditrun/base@245a890c6cf6b3ea77b78566c0d9d3e53af58b6e`. The Business settings runtime came from `runeditrun/base@e881e6f66ce7cd737d17dbeb945995aab83c30d8`. [Source reuse](docs/SOURCES.md), [operations](RUN-LOCALLY.md), [agent guide](AGENTS.md).
 
 ```sh
 pnpm run test:lanyard
