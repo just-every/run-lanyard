@@ -1,8 +1,11 @@
 {
-  "version": "0.1.12",
-  "publicReleaseNotes": "On a fresh installation without company answers, apply the private Morning coverage template in Schedule to draft an unassigned Monday shift. Setup can also prepare inactive People records for owner review from explicit company answers.",
-  "migrations": [],
+  "version": "0.1.13",
+  "publicReleaseNotes": "Business can now check that the active owner matches the installation before opening Lanyard. Lanyard also honors individual Business access token revocations and keeps those denials in backups.",
+  "migrations": [
+    "0040_agent_installer_grants.sql",
+    "0041_agent_access_revocations.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Install v0.1.12 with the pinned RER CLI and rebuild with your existing setup. No migration.",
-  "previousVersion": "0.1.11"
+  "agentUpdateInstructions": "Back up first. Preserve settings and data, apply migrations 0040 and 0041 in order and rebuild with rer 0.2.238. Keep unexpired token denials during recovery as described in docs/BACKUP-RESTORE.md.",
+  "previousVersion": "0.1.12"
 }

@@ -52,3 +52,12 @@ In **People**, select **Edit** on the person's row, clear **Active** and select 
 ## Remove local data
 
 `rer reset --yes` destroys local data and settings. Export first if you need to keep them. Run it only in the installation you intend to remove, with the app stopped.
+
+## Business access on restore
+
+Installer grants stay with the installation. The archive carries revoked Business
+access tokens' identifiers and expiry times so the same installation can continue
+to refuse them. When restoring an older backup, preserve any later unexpired
+denials from the current database. If that history is incomplete, keep Business
+token access closed until all outstanding tokens expire. An older Worker cannot
+enforce these denials. Keep enforcement in place through the last expiry.

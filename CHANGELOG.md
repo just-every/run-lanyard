@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.13 (2026-12-12)
+
+Business can now check that the active owner matches the installation before opening Lanyard. Lanyard also honors individual Business access token revocations and keeps those denials in backups.
+
+Back up first. Preserve settings and data, apply migrations 0040 and 0041 in order and rebuild with rer 0.2.238. Keep unexpired token denials during recovery as described in docs/BACKUP-RESTORE.md.
+
 ## 0.1.12
 
 - In a fresh installation without company answers, the owner can use **Morning coverage** from Schedule's template picker to draft an unassigned Monday shift from 9 am to 1 pm. Publishing still requires the existing review and approval.
