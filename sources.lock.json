@@ -5058,7 +5058,7 @@
       "executable": false
     },
     "tests/installed-owner.mjs": {
-      "sha256": "5a74130f4d3818e683d98ce5c80f742bb27b0b799dc615ee37416b8ff7d36bb4",
+      "sha256": "f40e102a061474693e47c92bd255c3587d6c19414c83423c7511f306f14aa3c8",
       "executable": false
     },
     "tests/language-journey.mjs": {
