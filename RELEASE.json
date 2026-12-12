@@ -1,11 +1,11 @@
 {
-  "version": "0.1.13",
+  "version": "0.1.14",
   "publicReleaseNotes": "Business can now check that the active owner matches the installation before opening Lanyard. Lanyard also honors individual Business access token revocations and keeps those denials in backups.",
   "migrations": [
     "0040_agent_installer_grants.sql",
     "0041_agent_access_revocations.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first. Preserve settings and data, apply migrations 0040 and 0041 in order and rebuild with rer 0.2.238. Keep unexpired token denials during recovery as described in docs/BACKUP-RESTORE.md.",
+  "agentUpdateInstructions": "Back up first. Preserve settings and data, apply migrations 0040 and 0041 in order if missing and rebuild with rer 0.2.242. Keep unexpired token denials during recovery as described in docs/BACKUP-RESTORE.md.",
   "previousVersion": "0.1.12"
 }

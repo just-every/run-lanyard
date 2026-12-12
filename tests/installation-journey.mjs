@@ -16,7 +16,8 @@ const rer=(cwd,args,expected)=>command(cwd,process.execPath,[cli,...args],env,ex
 let server,browser
 try{
  await mkdir(home)
- for(const clone of [source,destination])await command(root,'git',['clone','--filter=blob:none','--no-local',root,clone],process.env)
+ // The local upload-pack may reject filtering and send Git into recursive lazy fetches.
+ for(const clone of [source,destination])await command(root,'git',['clone','--no-local',root,clone],process.env)
  console.log('installation: two empty clones created from committed HEAD')
  await command(root,process.execPath,[resolve('node_modules/@runeditrun/rer/global/rer.mjs'),'cli','install'],env)
  const {version}=JSON.parse(await readFile('node_modules/@runeditrun/rer/package.json','utf8'))
