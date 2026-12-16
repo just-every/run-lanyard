@@ -114,6 +114,7 @@ export async function calendarBrowser(){
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message))
    const capture=async label=>{if(process.env.CALENDAR_SCREENS){await mkdir(process.env.CALENDAR_SCREENS,{recursive:true});for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.screenshot({path:join(process.env.CALENDAR_SCREENS,`${label}-${width}.png`),fullPage:true,mask:[page.getByRole('textbox',{name:'Private subscription link'})]})}await page.setViewportSize({width:1440,height:1000})}}
    await page.goto(h.origin+'/app/schedule?week=2026-10-26',{waitUntil:'networkidle'})
+   await page.getByText('Schedule tools',{exact:true}).click()
    await page.getByRole('link',{name:'Manage my calendar subscription'}).click()
    const card=page.locator('#my-calendar');await card.getByRole('button',{name:'Create private link'}).waitFor();assert.equal(await page.getByRole('heading',{name:'Overtime, meals and rest'}).count(),0)
    await capture('calendar-inactive')

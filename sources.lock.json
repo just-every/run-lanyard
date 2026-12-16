@@ -4950,7 +4950,7 @@
       "executable": false
     },
     "tests/calendar-journey.mjs": {
-      "sha256": "3d3e9db1b75fe3398c04a3831115137181661ec50c4ae29b1384c740874f71d5",
+      "sha256": "5f8278ec4607801a51b410dc6860b6051fb0b21bc011ae5bb252bf289a78d16c",
       "executable": false
     },
     "tests/chat-membership-journey.mjs": {
