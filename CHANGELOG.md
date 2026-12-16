@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.15 (2026-12-16)
+
+Schedule puts the weekly roster directly below Today. Managers can switch weeks, check publication status and open the inbox or editor above the grid. On phones, pick a day to see its shifts and coverage. Schedule changes are grouped by shift.
+
+Back up before updating. There are no new migrations from 0.1.14. Legacy offers without a recorded shift revision still require a refreshed case, fresh acceptance and approval.
+
 ## 0.1.14 (2026-12-12)
 
 Pins RER CLI 0.2.245 so native owner Open in local preview and demo follows the app’s sign-in destination. The installation and recovery check uses two independent fresh clones with complete Git objects so local upload-pack does not trigger recursive fetches.

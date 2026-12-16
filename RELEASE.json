@@ -1,11 +1,8 @@
 {
-  "version": "0.1.14",
-  "publicReleaseNotes": "Business can now check that the active owner matches the installation before opening Lanyard. Lanyard also honors individual Business access token revocations and keeps those denials in backups. Native owner Open in local preview and demo follows the app’s sign-in destination.",
-  "migrations": [
-    "0040_agent_installer_grants.sql",
-    "0041_agent_access_revocations.sql"
-  ],
+  "version": "0.1.15",
+  "publicReleaseNotes": "Schedule now shows the weekly roster directly below Today. Managers can switch weeks, check publication status and open the inbox or editor above the grid. On phones, select a day to see its shifts and coverage.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first. Preserve settings and data, apply migrations 0040 and 0041 in order if missing and rebuild with rer 0.2.245. Keep unexpired token denials during recovery as described in docs/BACKUP-RESTORE.md.",
-  "previousVersion": "0.1.12"
+  "agentUpdateInstructions": "Back up first. Preserve settings and data and rebuild with rer 0.2.245. No new migrations from 0.1.14. Check the published week and draft preview without submitting changes. Refresh legacy coverage cases before requesting fresh acceptance and approval.",
+  "previousVersion": "0.1.14"
 }
