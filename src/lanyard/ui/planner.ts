@@ -34,7 +34,7 @@ function timeOff(s:any,back:string) {
 }
 function mine(s:any,back:string) {
  const body=`<div class="split">${patternForm(s,back)}${disclosure('Add availability',form('availability.save',back,utc('start','Available from')+utc('end','Available until'),'Save availability','','secondary'))}${disclosure('Request time off',allowedNote(s)+form('leave.request',back,utc('start','Time off starts')+utc('end','Time off ends')+field('reason','Reason','','text','required maxlength="500"'),'Request time off','','secondary'))}</div>`
- return card('My availability and time off',body)
+ return card('My availability and time off',body,'','my-availability')
 }
 export function planner(s:any,w:Week,back:string,extras:any={}) {
  return [collisionNote(s,extras),manager(s)?'':whoIsWorking(s,w),self(s)?mine(s,back)+contactsForm(s,back):'',manager(s)?build(s,w,back)+repeatCard(s,w,back)+printCard(s,w,back,extras)+forecastCard(s,w,back)+salesCard(s,w,back,extras)+teamLeave(s,w):'',timeOff(s,back),manager(s)?leaveRulesCard(s,back):'',availability(s,back)].join('')

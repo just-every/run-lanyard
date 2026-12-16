@@ -686,7 +686,7 @@
       "executable": false
     },
     "public/app/schedule.css": {
-      "sha256": "baf2cf9d8d33da97fb9158ca74cced942e219069500550a2594f6a0ea2d2a9d5",
+      "sha256": "9f133597b79227ce383ffdb7c61a3c0c8c5536653b6e47e5d2e045311820d1a4",
       "executable": false
     },
     "public/app/screens.css": {
@@ -814,7 +814,7 @@
       "executable": false
     },
     "public/lanyard.js": {
-      "sha256": "363193975ec4f3618ffb5f015a21f4437741539037b67e7da8dc2632af65f989",
+      "sha256": "94c501c92b4a8591685d31bdf1884fa50f130d4788fd0c900faf60ba62b03c84",
       "executable": false
     },
     "public/mobile-workflows.js": {
@@ -2090,7 +2090,7 @@
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
-      "sha256": "df8e6ec2b09066b8fabf5d083f53c5d28fa361a65178ae9e957be4d80b60a4f8",
+      "sha256": "297370263bb3dedc93554f31d157e70e8cc3765f5018c6525f5a5b739816f204",
       "executable": false
     },
     "src/lanyard/ui/aca.ts": {
@@ -2138,7 +2138,7 @@
       "executable": false
     },
     "src/lanyard/ui/callout.ts": {
-      "sha256": "9522cd77c2cf3dbfeacf5d500e9a7c3c93de6bbc7b5ff300eade4c1944dae55a",
+      "sha256": "0ec6539fe509a138544f78c4be4f78af0c93653cad94839587ab1e74a3d11cc6",
       "executable": false
     },
     "src/lanyard/ui/cases.ts": {
@@ -2174,7 +2174,7 @@
       "executable": false
     },
     "src/lanyard/ui/dashboard.ts": {
-      "sha256": "993081620afc00c0045d17036f399f3af975cb3d1d7c9abdbbb44b51b745e2c7",
+      "sha256": "0525d9054781847bfe6696827bb744f5671a9c85e25bb06a0c203d33d312fd76",
       "executable": false
     },
     "src/lanyard/ui/demand.ts": {
@@ -2214,11 +2214,11 @@
       "executable": false
     },
     "src/lanyard/ui/grid.ts": {
-      "sha256": "291a2acc002827f046c97e97834106d1f852af2cace9ef6d9622fd2d6671c9c1",
+      "sha256": "b4ab8b260100796f60d9cedbe7d04bd0b5d89401f984bae6c60f2e94d720036f",
       "executable": false
     },
     "src/lanyard/ui/history.ts": {
-      "sha256": "01531f49b7760a0a3eb245784d02f8561f6bb3d5d33a48d4cee5243f51d85f60",
+      "sha256": "b0edf8f8333e3a0e117058fae94370852701b5abe5854ed591cc0171ba66a257",
       "executable": false
     },
     "src/lanyard/ui/holidays.ts": {
@@ -2230,7 +2230,7 @@
       "executable": false
     },
     "src/lanyard/ui/index.ts": {
-      "sha256": "aa3d4dd9e51c65164bf149e21ec6cf66df442949ec0d282496d7e001f78acd0d",
+      "sha256": "0a7276c1d7e3ecb20a4e89d667147c0a180dc5eb03321bf0b7b71ce3204404b3",
       "executable": false
     },
     "src/lanyard/ui/intervals.ts": {
@@ -2330,7 +2330,7 @@
       "executable": false
     },
     "src/lanyard/ui/planner.ts": {
-      "sha256": "7732634d05cf8b33cf1edab3fb81b133da875f48d01d49cae92775bad3ee3063",
+      "sha256": "17fad640cc8c81fd7f9cd574fe199391e89272bfb49c84c230590407ccef70fd",
       "executable": false
     },
     "src/lanyard/ui/policies.ts": {
@@ -2394,7 +2394,7 @@
       "executable": false
     },
     "src/lanyard/ui/schedule.ts": {
-      "sha256": "f3a1dca6b111bfca68138fc25309de77420932fd467db151ea2b3466cd7234a5",
+      "sha256": "e7457ce5755b9666657097e1b1f8f1282dc789f10ea5f9f01afbaa8a96e0c23b",
       "executable": false
     },
     "src/lanyard/ui/setup-pending.ts": {
@@ -2406,7 +2406,7 @@
       "executable": false
     },
     "src/lanyard/ui/shell.ts": {
-      "sha256": "ec9ba93426d7e0d719de4bcb041857fcbd247bb85504dc46c8732c63989229ea",
+      "sha256": "a3a5b0cbbc9822bb1b53402ba59312d2db063daccfaf9c794abce2ba33d628ad",
       "executable": false
     },
     "src/lanyard/ui/shiftwork.ts": {

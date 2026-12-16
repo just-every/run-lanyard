@@ -44,12 +44,13 @@ function personCell(s:any,r:Row,w:Week) {
 }
 function personRow(s:any,w:Week,r:Row,now:number,back:string,cover?:{shift:any;html:string}) {
  const cells=w.days.map((d,i)=>{
-  const list=r.cells[i],today=d===w.today?' today':'',here=cover&&list.includes(cover.shift)
+  const list=r.cells[i],today=d===w.today?' today':''
   const body=list.length?list.map(x=>block(s,w,x,now,back,r.guest)).join(''):r.guest?html(s)`<div class="slot" aria-hidden="true"></div>`:''
-  return html(s)`<div class="wk-cell day${today}${here?' has-cover':''}" role="cell" data-day="${keyOf(d)}">${body}${here?cover!.html:''}</div>`
+  return html(s)`<div class="wk-cell day${today}" role="cell" data-day="${keyOf(d)}">${body}</div>`
  }).join('')
  const total=r.cover?html(s)`<div class="wk-cell total note" role="cell">Closes only at clock-in.</div>`:html(s)`<div class="wk-cell total" role="cell">${h(hours(r.minutes))}</div>`
- return html(s)`<div class="wk-row${r.guest?' guest':''}${r.extra?' extra':''}" role="row">${personCell(s,r,w)}${cells}${total}</div>`
+ const shortlist=cover?html(s)`<div class="wk-row" role="row"><div class="wk-cell day shortlist" data-day="${keyOf(dateKey(cover.shift.start,w.tz))}" role="cell" aria-colspan="9">${cover.html}</div></div>`:''
+ return html(s)`<div class="wk-row${r.guest?' guest':''}${r.extra?' extra':''}" role="row">${personCell(s,r,w)}${cells}${total}</div>${shortlist}`
 }
 function header(s:any,w:Week) {
  return html(s)`<div class="wk-row head" role="row"><div class="wk-cell" role="columnheader">Staff</div>${w.days.map(d=>html(s)`<div class="wk-cell day${d===w.today?' today':''}" role="columnheader" data-day="${keyOf(d)}"><strong>${h(localWeekday(s,d))}</strong><small>${h(localDay(s,d,false))}</small>${d===w.today?html(s)`<em>Today</em>`:''}</div>`).join('')}<div class="wk-cell total" role="columnheader"><strong>Week</strong><small>Hours</small></div></div>`

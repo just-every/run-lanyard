@@ -61,11 +61,17 @@
   }
   const toAPI = input => input.dataset.utc && input.value === input.dataset.initialLocal ? new Date(input.dataset.utc).toISOString() : localToUTC(input.value)
   // Menus (cafe, account, shift) close when another opens, on Escape and on an outside click.
+  document.querySelectorAll('.schedule-tools a').forEach(link => link.addEventListener('click', () => {
+    link.closest('details').open = false
+  }))
   const menus = [...document.querySelectorAll('details.menu, details.shift')]
   menus.forEach(menu => menu.addEventListener('toggle', () => { if (menu.open) menus.forEach(other => { if (other !== menu && !other.contains(menu)) other.open = false }) }))
   document.addEventListener('click', event => menus.forEach(menu => { if (menu.open && !menu.contains(event.target)) menu.open = false }))
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') menus.forEach(menu => { menu.open = false })
+    if (event.key === 'Escape') menus.forEach(menu => {
+      if (menu.open && menu.contains(document.activeElement)) menu.querySelector('summary').focus()
+      menu.open = false
+    })
     const find = document.querySelector('[data-find]')
     if (find && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); find.focus() }
   })
@@ -75,27 +81,9 @@
     if (!week) return
     event.preventDefault()
     week.dataset.show = link.dataset.show
-    document.querySelectorAll('.day-picker a').forEach(other => other.toggleAttribute('aria-current', other === link))
+    document.querySelectorAll('.day-picker a').forEach(other => other === link ? other.setAttribute('aria-current', 'true') : other.removeAttribute('aria-current'))
     history.replaceState(null, '', link.href)
   }))
-  // The open shortlist ends above the labor footer: it rises no higher than just under the
-  // shifts in the call-out's row, and only a week too short for it makes room above the footer.
-  const cover = week?.querySelector('.cover')
-  const fitCover = () => {
-    if (!cover) return
-    cover.style.translate = ''; week.style.removeProperty('--cover-room')
-    if (getComputedStyle(cover).position !== 'absolute') return
-    const foot = week.querySelector('.foot .wk-cell'), row = [...cover.parentElement.parentElement.querySelectorAll('.wk-cell.day:not(.has-cover) .shift')]
-    const box = cover.getBoundingClientRect(), limit = foot ? foot.getBoundingClientRect().top - 8 : week.getBoundingClientRect().bottom - 8
-    const over = box.bottom - limit
-    if (over <= 0) return
-    const rise = Math.max(0, Math.min(over, box.top - Math.max(week.querySelector('.head .wk-cell')?.getBoundingClientRect().bottom ?? 0, ...row.map(x => x.getBoundingClientRect().bottom)) - 6))
-    if (rise) cover.style.translate = `0 ${-rise}px`
-    if (over > rise && foot) week.style.setProperty('--cover-room', `${Math.ceil(over - rise)}px`)
-  }
-  fitCover()
-  document.fonts?.ready.then(fitCover)
-  window.addEventListener('resize', fitCover)
   document.querySelectorAll('input[data-utc]').forEach(input => {
     if (input.dataset.utc) input.value = wallAt(Date.parse(input.dataset.utc))
     input.dataset.initialLocal = input.value
