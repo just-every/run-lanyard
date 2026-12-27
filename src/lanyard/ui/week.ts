@@ -23,6 +23,26 @@ export function siteOf(s:any,q:URLSearchParams,sites=sitesOf(s)) {
  const asked=q.get('site')??''
  return asked==='all'?'':sites.includes(asked)?asked:defaultSite(s,sites)
 }
+/** On each former day, point to where the shift ended up. A move back
+ * clears that day's pointer. Intermediate destinations stay in history. */
+function departuresOf(history:Map<string,any[]>,tz:string) {
+ const departures=new Map<string,any[]>()
+ for(const events of history.values()){
+  const former=new Map<string,any>()
+  const last=events.findLast(e=>e.action==='canceled'||e.action==='moved')
+  if(!last)continue
+  for(const e of events)if(e.from?.start&&(e.action==='canceled'||e.action==='moved')){
+   const day=dateKey(e.from.start,tz)
+   if(last.action==='moved'&&dateKey(last.start,tz)===day)continue
+   former.set(e.from.staffId+'-'+day,e.from)
+  }
+  for(const [key,from] of former){
+   if(!departures.has(key))departures.set(key,[])
+   departures.get(key)!.push({...last,from})
+  }
+ }
+ return departures
+}
 /** `focus` (the Schedule) lets the default week follow an open call-out; other screens stay on this week. */
 export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const tz=venue(s),today=dateKey(now,tz),thisWeek=mondayOf(today),at=new Date(now).toISOString()
@@ -50,7 +70,8 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const involved=new Set<string>([...ghosts.filter(here).flatMap(x=>[x.callout.staffId,x.callout.coveredBy]),...callouts.flatMap(x=>[x.staffId,...(x.callout.qualified??[]).map((f:any)=>f.staffId),...(x.callout.leftOut??[]).filter((f:any)=>f.reason==='overtime'||f.reason==='already on').slice(0,2).map((f:any)=>f.staffId)])])
  const build=(p:any,guest:boolean):Row=>{
   const own=shifts.filter(x=>x.staffId===p.id&&(!guest||here(x)))
-  const cells=days.map((_,i)=>[...own.filter(x=>dayOf(x)===i),...ghosts.filter(x=>x.callout.staffId===p.id&&dayOf(x)===i).map(x=>({...x,ghost:true}))])
+  const cells=days.map((_,i)=>[...own.filter(x=>dayOf(x)===i),...ghosts.filter(x=>x.callout.staffId===p.id&&dayOf(x)===i).map(x=>({...x,ghost:true}))]
+   .sort((a,b)=>a.start.localeCompare(b.start)))
   return {person:p,guest,cells,minutes:shifts.filter(x=>x.staffId===p.id).reduce((n,x)=>n+x.minutes,0),extra:false,cover:accepted.find(o=>o.staffId===p.id)}
  }
  const rank=(r:Row)=>r.cells.flat().some(x=>open(x))?0:involved.has(r.person.id)?1:2
@@ -70,8 +91,21 @@ export function weekModel(s:any,now:number,q:URLSearchParams,focus=false) {
  const labor=days.map((_,i)=>atSite.filter(x=>dayOf(x)===i).reduce((n,x)=>n+cost(x)+(scheduledHolidayCost({...s,timezone:tz},x).costCents??0),0))
  const laborMinutes=days.map((_,i)=>atSite.filter(x=>dayOf(x)===i).reduce((n,x)=>n+x.minutes,0))
  const unrated=new Set(atSite.filter(x=>basis(x)?basis(x).costCents===null:typeof staffOf(s,x.staffId)?.hourlyRateCents!=='number').map(x=>x.staffId)).size
- const people=new Set(shifts.map(x=>x.staffId)),confirmed=[...people].filter(id=>shifts.filter(x=>x.staffId===id).every(x=>x.confirmedAt)).length
- const headcount=rows(s,'staff').filter(p=>p.active&&(!site||p.site===site)).length
- return {tz,today,week,days,sites,site,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount}
+ const people=new Set(atSite.map(x=>x.staffId)),confirmed=[...people].filter(id=>atSite.filter(x=>x.staffId===id).every(x=>x.confirmedAt)).length
+ const headcount=new Set([...members.filter(p=>p.active).map(p=>p.id),...people]).size
+ const publications=rosters.filter(r=>r.publishedAt).sort((a,b)=>a.publishedAt.localeCompare(b.publishedAt)||a.revision-b.revision)
+ // A personal schedule may only contain the current roster. Its events carry
+ // the full week's publication numbers, even for a shift added late.
+ const history=new Map<string,any[]>()
+ let weekRevision:number|undefined
+ for(const event of rows(s,'shiftChanges'))if(event.week===week){
+  if(event.revisionId===published?.id)weekRevision=event.weekRevision
+  if(!history.has(event.lineage))history.set(event.lineage,[])
+  history.get(event.lineage)!.push(event)
+ }
+ const departures=departuresOf(history,tz)
+ if(!weekRevision&&published&&manager(s))weekRevision=publications.length
+ return {tz,today,week,days,sites,site,published,draft,view,roster,shifts,groups,callouts,forecast,labor,laborMinutes,unrated,people:people.size,confirmed,headcount,extraCount,
+  confirmedShifts:atSite.filter(x=>x.confirmedAt).length,scheduledShifts:atSite.length,publications,history,departures,weekRevision}
 }
 export type Week=ReturnType<typeof weekModel>

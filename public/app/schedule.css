@@ -56,6 +56,21 @@ div.shift{cursor:default}
 .shift-menu{position:absolute;z-index:25;top:calc(100% + 6px);left:0;width:280px;padding:12px 14px;background:var(--white);border:1px solid var(--rule-strong);border-radius:var(--r-card);box-shadow:var(--shadow-pop);color:var(--ink);font-size:14px}
 .shift-menu p{margin:0 0 6px}
 .shift-menu .menu-head{padding:0 0 6px;border:0;font-weight:600}
+.shift>summary,.shift-menu,.change-list,.revision-diff{overflow-wrap:anywhere}
+.shift-receipt{font-weight:600;margin-top:3px;color:var(--body)}
+.shift .shift-receipt.done{color:var(--sea-ink)}
+.shift-review{margin-top:4px;color:var(--accent);font-weight:600;text-decoration:underline}
+.shift[open] .shift-review{display:none}
+.receipt-details small{display:block;margin-top:4px;font-size:13px}
+.week[data-outdated=schedule] .wk-row:not(.head):not(.foot)>.total:not(.note){visibility:hidden}
+.shift-removed{display:grid;align-content:center;min-height:44px;margin-top:4px;padding:6px 10px;background:var(--head);color:var(--body);border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.week-complete{display:block}
+.week .was-moved .t{color:var(--muted);text-decoration:line-through}
+.week[data-outdated] .shift-menu [data-save-feedback]{color:var(--claret);font-weight:600}
+.shift-edit{border-top:1px solid var(--rule)}
+.shift-edit>summary{min-height:42px;width:100%}
+.shift-edit[open]{padding-bottom:12px}
+.shift-edit input{min-width:0}
 html.rer-themed .lanyard-app .shift-menu form{margin:8px 0 0;gap:8px}
 .wk-cell[data-day=sat] .shift-menu,.wk-cell[data-day=sun] .shift-menu{left:auto;right:0}
 
@@ -130,6 +145,8 @@ html.rer-themed .lanyard-app .drafted{display:flex;align-items:center;gap:12px;m
 .drafted .chev{margin-left:18px}
 .drafted:hover{background:var(--head)}
 .below{margin-top:28px;display:grid;gap:0}
+/* A wide table in the planning tools should scroll within its own card. */
+main[data-page=schedule] .below>.card:has(>table.list){overflow-x:auto}
 
 /* Offers a teammate answers */
 .offer{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 20px;margin:0 0 16px;border:1px solid var(--alert-line);border-radius:var(--r-card);background:var(--alert-wash)}
@@ -154,9 +171,14 @@ html.rer-themed .lanyard-app form.offer-actions{margin:0;display:flex}
  .forecast-days{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-width:900px){.shift-input{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* Phones: one day at a time. Pick the day above; each person's block spans the width. */
-@media(max-width:760px){
+/* Before seven days get too narrow to read, show one day at a time. */
+@media(max-width:1100px){
  .day-picker{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 10px}
+ .day-picker a{position:relative}
+ .day-picker a.scheduled:not([aria-current]){box-shadow:inset 0 -3px var(--sea-ink)}
+ html.rer-themed .lanyard-app .day-picker a.uncovered:not([aria-current]){border-color:var(--alert-line);background:var(--alert-wash);color:var(--claret)}
+ .day-picker .flag{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--claret)}
+ .day-picker a[aria-current] .flag{background:#fff}
  html.rer-themed .lanyard-app .day-picker a{display:grid;justify-items:center;padding:6px 0;border:1px solid var(--rule);border-radius:var(--r-input);color:var(--ink);text-decoration:none;font-size:13px}
  .day-picker small{font-size:13px;color:var(--muted)}
  html.rer-themed .lanyard-app .day-picker a[aria-current]{background:var(--accent-button);border-color:var(--accent-button);color:var(--accent-ink)}
@@ -167,7 +189,6 @@ html.rer-themed .lanyard-app form.offer-actions{margin:0;display:flex}
  .wk-cell{border-right:0}
  .wk-row:not(.band):not(.more):not(.foot)>.wk-cell.who{border-bottom:0}
  .wk-cell.total{display:block;align-self:center;border-bottom:0;padding:6px 12px 0 0;font-size:14px;white-space:nowrap;text-align:right}
- .wk-cell.total:not(.note)::after{content:' hrs';color:var(--muted);white-space:pre}
  .week[data-show=mon] .wk-cell.day[data-day=mon],.week[data-show=tue] .wk-cell.day[data-day=tue],.week[data-show=wed] .wk-cell.day[data-day=wed],.week[data-show=thu] .wk-cell.day[data-day=thu],.week[data-show=fri] .wk-cell.day[data-day=fri],.week[data-show=sat] .wk-cell.day[data-day=sat],.week[data-show=sun] .wk-cell.day[data-day=sun]{display:block;order:0}
  .foot .wk-cell:first-child{padding-left:12px;border-bottom:1px solid var(--rule)}
  .foot .wk-cell.day{grid-column:auto;padding:10px 12px;justify-items:end;border-bottom:1px solid var(--rule)}
@@ -180,6 +201,12 @@ html.rer-themed .lanyard-app form.offer-actions{margin:0;display:flex}
  .guest .wk-cell.day{border-top:0}
  .guest .wk-cell.today{background:color-mix(in srgb,var(--hibiscus-wash) 35%,transparent)}
  .wk-cell.shortlist{padding:8px}
+ .shift-menu{position:static;width:auto;margin:6px 0 0;box-shadow:none}
+ .shift:not(.alert)>summary{position:relative;padding-inline-end:32px}
+ .shift:not(.alert)>summary::after{content:"";position:absolute;right:14px;top:14px;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+ .shift[open]:not(.alert)>summary::after{transform:rotate(45deg)}
+}
+@media(max-width:760px){
  .candidate{grid-template-columns:30px minmax(0,1fr) auto;gap:3px 8px}
  .candidate .avatar{width:30px;height:30px;font-size:13px}
  .candidate .hrs{grid-column:2;grid-row:auto;padding:0}
@@ -189,7 +216,6 @@ html.rer-themed .lanyard-app form.offer-actions{margin:0;display:flex}
  .callout-note .at{flex:none}
  .cover-actions .button,html.rer-themed .lanyard-app .cover-actions button{padding:9px 12px;font-size:14px}
  .callout-note{white-space:normal;width:auto}
- .shift-menu{position:static;width:auto;margin:6px 0 0;box-shadow:none}
  .askbar{position:static;flex-wrap:wrap;padding:8px 12px;gap:8px}
  html.rer-themed .lanyard-app .drafted{max-width:100%;width:100%;font-size:13px;padding:8px 12px}
  .drafted span:not(.chev){white-space:normal}
@@ -200,10 +226,6 @@ html.rer-themed .lanyard-app form.offer-actions{margin:0;display:flex}
  /* A shift row on a phone: one field per line at full width, so every value stays readable. */
  .shift-input{grid-template-columns:minmax(0,1fr);gap:8px}
  html.rer-themed .lanyard-app .shift-input button{width:100%}
- .day-picker a{position:relative}
- html.rer-themed .lanyard-app .day-picker a.uncovered:not([aria-current]){border-color:var(--alert-line);background:var(--alert-wash);color:var(--claret)}
- .day-picker .flag{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--claret)}
- .day-picker a[aria-current] .flag{background:#fff}
 }
 
 /* Schedule separates app navigation from the selected week's controls. */
@@ -245,14 +267,27 @@ html.rer-themed .lanyard-app .metrics a{font-size:13px;line-height:1.3;color:var
 .day-detail{display:flex;flex-wrap:wrap;gap:10px 32px;padding:12px 0;font-size:14px;border-top:1px solid var(--rule)}
 .day-detail ul,.change-list{list-style:none;margin:0;padding:0}
 .day-detail li{margin:4px 0}
+.schedule+#changes{margin-top:16px}
 .change-list>li{border-top:1px solid var(--rule);padding:6px 0}
-.change-list .history{line-height:1.65;color:var(--body);margin:6px 0 10px}
+.change-list>li:first-child{margin-top:12px}
+.change-list summary{width:100%;min-height:44px}
+.line-status,.history span,.history small{display:block}
+.line-status,.history small{font-size:13px;font-weight:400;color:var(--muted)}
+.change-list .history{line-height:1.5;color:var(--body);margin:6px 0 10px;padding-left:24px}
+.history li,.revision-diff li{margin:10px 0}
+#comparison{margin-bottom:16px}
+html.rer-themed .lanyard-app form.compare-week{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0}
+.compare-week label{min-width:0}
+.revision-diff{background:var(--head);border-radius:var(--r-input);padding:14px;font-size:14px}
+.revision-diff h3,.revision-diff h4,.revision-diff p,.revision-diff ul{margin:6px 0}
+.revision-diff ul{padding-left:20px}
 #inboxes{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0 16px;align-items:start}
 main[data-page=schedule] [id]{scroll-margin-top:16px}
 @media(max-width:1100px){
  .metrics{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:14px}
 }
 @media(max-width:760px){
+ .compare-week label{width:100%}
  html.rer-themed .lanyard-app .topbar .tabs a{font-size:13px;padding:0 2px}
  .topbar:has(+ main[data-page=schedule]){grid-template-columns:fit-content(45%) minmax(0,1fr) auto;gap:4px 10px}
  .topbar:has(+ main[data-page=schedule]) .site-pick{grid-area:1/2;justify-self:end;font-size:13px}

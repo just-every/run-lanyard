@@ -3,7 +3,7 @@ import {localDay,localWeekday,html,t as tr} from '../localization'
 // One white top bar on every app screen: the apron mark and wordmark, the cafe picker,
 // the app sections and the signed-in person. Schedule owns its week controls.
 import {h,avatar,owner,manager,rows,staffOf} from './shared'
-import {addDays,dateKey,day,when} from './format'
+import {addDays,clock,dateKey,day,when,zoneName} from './format'
 import {type Week} from './week'
 
 export type Tab={key:string;label:string}
@@ -18,8 +18,18 @@ function weekStepper(s:any,w:Week,path:string,q:URLSearchParams) {
  return html(s)`<div class="week-nav"><a href="${h(to(addDays(w.week,-7)))}" aria-label="Previous week" data-tooltip="Previous week"><span class="chev left" aria-hidden="true"></span></a><span>Week of ${h(localDay(s,w.week))}</span><a href="${h(to(addDays(w.week,7)))}" aria-label="Next week" data-tooltip="Next week"><span class="chev right" aria-hidden="true"></span></a></div>`
 }
 function publishState(s:any,w:Week) {
- if(w.view==='published'&&w.published)return html(s)`<p class="pub-state done">Published ${h(w.published.publishedAt?localDay(s,dateKey(w.published.publishedAt,w.tz)):localDay(s,w.week))} · ${h(w.confirmed)} of ${h(w.people)} confirmed${w.confirmed===w.people?' ✓':''}</p>`
+ if(w.view==='published'&&w.published){
+  const at=w.published.publishedAt
+  const published=at?`${localDay(s,dateKey(at,w.tz))}, ${clock(at,w.tz)} ${zoneName(w.tz)}`:localDay(s,w.week)
+  const revision=w.weekRevision?html(s)`<strong>Week revision ${w.weekRevision}</strong> · `:''
+  const shifts=w.scheduledShifts===0?tr(s,'No shifts scheduled'):w.scheduledShifts===1
+   ?tr(s,w.confirmedShifts?'1 shift confirmed':'1 shift needs confirmation')
+   :html(s)`${w.confirmedShifts} of ${w.scheduledShifts} shifts confirmed`
+  const complete=manager(s)&&w.people?html(s)`<span class="week-complete">All shifts confirmed by ${w.confirmed} of ${w.people} staff</span>`:''
+  return html(s)`<p class="pub-state">${revision}Published ${h(published)}<br><strong>${shifts}</strong>${complete}</p>`
+ }
  if(w.view==='draft'&&w.draft)return html(s)`<p class="pub-state">Draft · revision ${h(w.draft.revision)} · not published</p>`
+ if(w.history.size)return html(s)`<p class="pub-state">No current shifts this week. <a href="#changes">Review schedule changes</a></p>`
  return html(s)`<p class="pub-state quiet">Not scheduled yet</p>`
 }
 function me(s:any) {
@@ -27,7 +37,9 @@ function me(s:any) {
  return html(s)`<details class="me menu"><summary aria-label="Account" data-tooltip="Account menu">${avatar(name)}</summary><div class="menu-list right"><p class="menu-head"><strong>${h(name)}</strong><span>${h(s.actor.email)} · ${h(s.actor.role)}</span></p>${links.map(([href,label])=>html(s)`<a href="${href}">${h(label)}</a>`).join('')}<button type="button" data-signout class="link">Sign out</button></div></details>`
 }
 export function weekControls(s:any,w:Week,q:URLSearchParams) {
- return weekStepper(s,w,'/app/schedule',q)+publishState(s,w)
+ const params=new URLSearchParams(q)
+ for(const key of ['shift','compareFrom','compareTo'])params.delete(key)
+ return weekStepper(s,w,'/app/schedule',params)+publishState(s,w)
 }
 export function topbar(s:any,tabs:Tab[],tab:string,w:Week,q:URLSearchParams) {
  const path=`/app/${tab==='roster'?'schedule':tab}`,dated=tab==='time'||s.readOnly&&tab==='payroll'

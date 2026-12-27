@@ -65,13 +65,15 @@ export function history(c:Context,name:string,p:Record<string,any>) {
  }
  return undefined
 }
-type Event={action:string;at:string;by:string;reason:string;staffId:string|null;start:string|null;end:string|null;site:string;revisionId:string;notice:string;from?:Record<string,any>}
+type Event={action:string;at:string;by:string;reason:string;staffId:string|null;start:string;end:string;site:string;revisionId:string;weekRevision:number;notice:string;from?:Record<string,any>;shiftRevision?:number}
 /** A shift line's events across the week's published revisions, oldest first, with the in-place swaps, covers, substitutes and acknowledgments on its rows. */
 function events(s:State,week:string,lineage:string):Event[] {
  const revisions=s.rosters.filter(r=>r.week===week&&r.publishedAt).sort((a,b)=>a.publishedAt.localeCompare(b.publishedAt)||a.revision-b.revision)
  const out:Event[]=[],seen=new Set<string>();let prev:Row|null=null
- const add=(key:string,e:Event)=>{if(!seen.has(key)){seen.add(key);out.push(e)}}
- for(const R of revisions) {
+ for(const [index,R] of revisions.entries()) {
+  // Count earlier publications even if this shift joined the week later.
+  // A receipt copied to an unchanged row belongs to its first publication.
+  const add=(key:string,e:Omit<Event,'weekRevision'>)=>{if(!seen.has(key)){seen.add(key);out.push({...e,weekRevision:index+1})}}
   const row=s.shifts.find(y=>y.rosterId===R.id&&lineageOf(y)===lineage&&['published','superseded'].includes(y.status))??null
   const mine=R.change?.lineage===lineage,why=mine?R.change.reason:R.reason??'',by=(mine?R.change.byName:R.publishedByName)??'A manager'
   const base=(x:Row)=>({by,reason:why,staffId:x.staffId,start:x.start,end:x.end,site:siteOf(s,x),revisionId:R.id,notice:NOTICE,at:R.publishedAt})
@@ -87,7 +89,9 @@ function events(s:State,week:string,lineage:string):Event[] {
    }
    if(row.substitute)add('u'+row.substitute.at,{action:'reassigned',at:row.substitute.at,by:'A manager',reason:row.substitute.reason,staffId:row.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:NOTICE,from:{staffId:row.substitute.from}})
    // ROSTER-003: only the assignee confirms their own shift, so the acknowledgment is theirs.
-   for(const a of [...swapsFor(s,row).filter(swap=>swap.acknowledgedAt).map(swap=>({staffId:swap.to,at:swap.acknowledgedAt})),...confirmations(row)])add('a'+a.staffId+a.at,{action:'acknowledged',at:a.at,by:s.staff.find(p=>p.id===a.staffId)?.name??'The employee',reason:'',staffId:a.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:''})
+   const receipts=[...swapsFor(s,row).filter(swap=>swap.acknowledgedAt).map(swap=>({staffId:swap.to,at:swap.acknowledgedAt})),...confirmations(row)]
+   for(const a of receipts)add('a'+a.staffId+a.at,{action:'acknowledged',at:a.at,by:s.staff.find(p=>p.id===a.staffId)?.name??'The employee',reason:'',staffId:a.staffId,start:row.start,end:row.end,site:siteOf(s,row),revisionId:R.id,notice:'',
+    ...('shiftRevision' in a?{shiftRevision:a.shiftRevision}:{})})
   }
   prev=row
  }
@@ -109,14 +113,18 @@ export function shiftHistory(s:State,a:Actor,id:string) {
 export function compare(s:State,a:Actor,week:string,from:string,to:string) {
  need(a.role==='owner'||a.role==='manager','Manager required',403)
  const rev=(id:string)=>{const r=s.rosters.find(x=>x.id===id&&x.week===week&&x.publishedAt);if(!r)fail('Choose two published revisions of this week',404);return s.shifts.filter(x=>x.rosterId===r.id&&['published','superseded'].includes(x.status))}
- const A=new Map(rev(from).map(x=>[lineageOf(x),x])),B=new Map(rev(to).map(x=>[lineageOf(x),x])),view=(x:Row)=>({staffId:x.staffId,start:x.start,end:x.end,minutes:x.minutes,site:siteOf(s,x)})
+ return {week,from,to,...revisionDiff(s,rev(from),rev(to))}
+}
+/** The schedule and its JSON comparison use the same published shift rows. */
+export function revisionDiff(s:State,before:Row[],after:Row[]) {
+ const A=new Map(before.map(x=>[lineageOf(x),x])),B=new Map(after.map(x=>[lineageOf(x),x])),view=(x:Row)=>({staffId:x.staffId,start:x.start,end:x.end,minutes:x.minutes,site:siteOf(s,x)})
  const people:Record<string,number>={},sites:Record<string,number>={},move=(x:Row,sign:number)=>{people[x.staffId]=(people[x.staffId]??0)+sign*x.minutes;const k=siteOf(s,x);sites[k]=(sites[k]??0)+sign*x.minutes}
  const added=[],removed=[],changed=[]
  for(const [k,x] of B)if(!A.has(k)){added.push({lineage:k,...view(x)});move(x,1)}
  for(const [k,x] of A)if(!B.has(k)){removed.push({lineage:k,...view(x)});move(x,-1)}
  for(const [k,x] of A){const y=B.get(k);if(y&&(y.staffId!==x.staffId||y.start!==x.start||y.end!==x.end||siteOf(s,y)!==siteOf(s,x))){changed.push({lineage:k,before:view(x),after:view(y)});move(x,-1);move(y,1)}}
  const nz=(o:Record<string,number>)=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==0))
- return {week,from,to,added,removed,changed,minutesByPerson:nz(people),minutesBySite:nz(sites)}
+ return {added,removed,changed,minutesByPerson:nz(people),minutesBySite:nz(sites)}
 }
 /** Events in weeks from last week on, for the screens: managers read every shift line, an employee the lines they were ever assigned. */
 export function recentChanges(s:State,a:Actor,since:string) {

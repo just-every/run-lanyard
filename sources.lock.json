@@ -350,7 +350,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "738613c938cab7aba08e03f0bff3ff09f72b701b872c222cc46229148e309a78",
+      "sha256": "b5ba0b5458a6190f3668a27cb8f75e07959937b4686154311736061096904243",
       "executable": false
     },
     "agent-surface.json": {
@@ -378,7 +378,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f4544d04d83d18ce95929f74d306ccc9173a5265e58cd9fb004ad9bd4be197f8",
+      "sha256": "91fdb20a6b2f4a61ed1de620cbeca1c6f887cd91eb67c1999641ffe8525b237c",
       "executable": false
     },
     "DEMO.md": {
@@ -450,7 +450,7 @@
       "executable": false
     },
     "docs/SCHEDULE.md": {
-      "sha256": "72d9353d48f5bdf003479d2988b76bc7d982d5ac4e495a62654ade5cf8b6820a",
+      "sha256": "6b91805cdaf34c7c237f034f13e3c3dcbf5881364494d90a49b9e873f722b837",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -686,7 +686,7 @@
       "executable": false
     },
     "public/app/schedule.css": {
-      "sha256": "9f133597b79227ce383ffdb7c61a3c0c8c5536653b6e47e5d2e045311820d1a4",
+      "sha256": "b23afc9c91117039e42d64f72cf092fa8e2f1706caec60e292fd9d29ba5d0c0e",
       "executable": false
     },
     "public/app/screens.css": {
@@ -818,7 +818,7 @@
       "executable": false
     },
     "public/mobile-workflows.js": {
-      "sha256": "1678390b0e0909862a8930edeb088992793363b5d5d76c6fe9acfaa08e895255",
+      "sha256": "b1c4acd6b95ae722a84a3aa700388905a2a8a4996bc0989f4d8838e4344a9741",
       "executable": false
     },
     "public/punch-location.js": {
@@ -834,7 +834,7 @@
       "executable": false
     },
     "public/schedule-editor.js": {
-      "sha256": "a247fb937c26e116330bf9b51afd96ead5f1722e201d0989bbe268e6cdacd1a2",
+      "sha256": "c968b312a7fe5b21be677ef5f685646e4417876ae929bdcaafa94014cda243b1",
       "executable": false
     },
     "public/shiftwork.js": {
@@ -1626,7 +1626,7 @@
       "executable": false
     },
     "src/lanyard/domain/history.ts": {
-      "sha256": "913457c74e1d0570fdefb991877588b6c519d2e1aebd8b1e2b4699cd066f4832",
+      "sha256": "c1dd4cd66d7326e68c8db7d7d563f0a11d22776d35a309947af86e843234ce5c",
       "executable": false
     },
     "src/lanyard/domain/holiday-calendar.ts": {
@@ -1906,7 +1906,7 @@
       "executable": false
     },
     "src/lanyard/domain/roster.ts": {
-      "sha256": "6a070e013a00cab411589e28c623fc3606ab90ae917efcb95d4791723300dc2d",
+      "sha256": "f53d9edbe02b32de8e7651a5780a9c1d6cc46ecaab7cdaf9c78c9e666f566a66",
       "executable": false
     },
     "src/lanyard/domain/rounding.ts": {
@@ -2090,7 +2090,7 @@
       "executable": false
     },
     "src/lanyard/staff-catalog.json": {
-      "sha256": "297370263bb3dedc93554f31d157e70e8cc3765f5018c6525f5a5b739816f204",
+      "sha256": "ea8d3d202c32d5b128584d60b9c7f14a19666840f05ad709006270fddffc6852",
       "executable": false
     },
     "src/lanyard/ui/aca.ts": {
@@ -2214,11 +2214,11 @@
       "executable": false
     },
     "src/lanyard/ui/grid.ts": {
-      "sha256": "b4ab8b260100796f60d9cedbe7d04bd0b5d89401f984bae6c60f2e94d720036f",
+      "sha256": "11cf107fa0c4071e47ad4466bae89b158f40a4fde723f9d44b76912e09ffdfb7",
       "executable": false
     },
     "src/lanyard/ui/history.ts": {
-      "sha256": "b0edf8f8333e3a0e117058fae94370852701b5abe5854ed591cc0171ba66a257",
+      "sha256": "58e90e95ded1f559d0f7bae149dcd785804e20c20f0385f7800a761b101012fa",
       "executable": false
     },
     "src/lanyard/ui/holidays.ts": {
@@ -2394,7 +2394,7 @@
       "executable": false
     },
     "src/lanyard/ui/schedule.ts": {
-      "sha256": "e7457ce5755b9666657097e1b1f8f1282dc789f10ea5f9f01afbaa8a96e0c23b",
+      "sha256": "e92e770dc2c99f59a7a04d93b25b7c7c31b96d835e958da631d28c39f1c5d8fd",
       "executable": false
     },
     "src/lanyard/ui/setup-pending.ts": {
@@ -2406,7 +2406,7 @@
       "executable": false
     },
     "src/lanyard/ui/shell.ts": {
-      "sha256": "a3a5b0cbbc9822bb1b53402ba59312d2db063daccfaf9c794abce2ba33d628ad",
+      "sha256": "972ff2bd4b89cbfd0ec45d0a47cbcb4909d8253378b42610d26571f985791e73",
       "executable": false
     },
     "src/lanyard/ui/shiftwork.ts": {
@@ -2454,7 +2454,7 @@
       "executable": false
     },
     "src/lanyard/ui/week.ts": {
-      "sha256": "323c33ff11d43f016e0883ccad26d15cd7ddeebe6ea769bb1953b492c1dbd834",
+      "sha256": "9ece392095b850d0776dc9be012753aa9159917a60e52a4182f8756be96c6a0a",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -5066,7 +5066,7 @@
       "executable": false
     },
     "tests/lanyard.test.mjs": {
-      "sha256": "e25c2897c0edd65dedcf1671c7d7ab6019ccabe80e3e2bf5668f2065abeaf112",
+      "sha256": "d876e970bef0da342b4ba7484a977ad4942a2a8b0f9dc911fd763aa8e5a182db",
       "executable": false
     },
     "tests/learn-demand-journey.mjs": {
@@ -5238,7 +5238,7 @@
       "executable": false
     },
     "tests/schedule-history-journey.mjs": {
-      "sha256": "727fe71cee480b0754bfc65f9d50ed0e0ac9ce04fa1a7d5bb0171a9bdd276510",
+      "sha256": "edbfbb3895a7fa88091e03d5026124542a6d94300bbba0b7ce141278e446fa6d",
       "executable": false
     },
     "tests/schedule-journey.mjs": {

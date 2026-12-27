@@ -14,12 +14,16 @@ window.LanyardSchedule={start({localToUTC}) {
  const node=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
  const describe=x=>`${form.querySelector(`[data-shift="staffId"] option[value="${CSS.escape(x.staffId)}"]`)?.textContent??'Person'} · ${new Date(x.start).toLocaleString('en-US',{timeZone:document.body.dataset.timezone})} – ${new Date(x.end).toLocaleTimeString('en-US',{timeZone:document.body.dataset.timezone})} · ${x.breakMinutes} min meal${x.label?' · '+x.label:''}${x.site?' · '+x.site:''}`
  function renderReview(review){
+  // An edit can finish loading while the manager is reading its preview.
+  const preview=live.querySelector('details'),focused=preview?.querySelector('summary')===document.activeElement
   live.replaceChildren();node('h3','Unsaved schedule review',live)
   node('p',`${review.added.length} added · ${review.removed.length} removed · ${review.unchanged.length} unchanged. Nothing sent to employees.`,live)
   const warnings=node('ul',undefined,live);for(const c of review.conflicts)node('li',`Conflict: ${c.reason}`,warnings)
   for(const w of review.warnings)node('li',`${w.site||'Location'}${w.date?' · '+w.date:''}: ${w.message}`,warnings)
   for(const d of review.days)node('p',`${d.date}: ${d.headcount} people · ${d.shifts} shifts · ${d.minutes/60} hours · $${(d.costCents/100).toFixed(2)} estimated · ${d.gaps} known gaps`,live)
-  const diff=node('details',undefined,live);node('summary','Employee-facing change preview',diff)
+  const diff=node('details',undefined,live),summary=node('summary','Employee-facing change preview',diff)
+  diff.open=!!preview?.open
+  if(focused)summary.focus({preventScroll:true})
   node('p','Each employee will see only changes to their own shifts after publication. Changed shifts appear as removed and added.',diff)
   const list=node('ul',undefined,diff);for(const [kind,items] of [['Removed',review.removed],['Added',review.added]])for(const x of items)node('li',`${kind}: ${describe(x)}`,list)
  }

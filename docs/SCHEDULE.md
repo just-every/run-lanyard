@@ -35,13 +35,29 @@ In **Sales forecast and labor budget**, enter the cafe's expected sales for each
 
 Publishing checks that every person is active, their availability covers the shift, they have no overlapping approved time off and their shifts do not overlap. You can review a draft with conflicts, but you cannot publish it.
 
-Fix what causes a conflict, prepare the week again if its shifts change, and review the current revision. Select **Publish this revision**. If somebody has changed the draft since you loaded it, reload and review the new revision before publishing. The top bar then shows when the week was published and how many people have confirmed it.
+Fix what causes a conflict, prepare the week again if its shifts change, and review the current revision. Select **Publish this revision**. If somebody has changed the draft since you loaded it, reload and review the new revision before publishing. The top bar shows the published week revision, publication time and number of confirmed shifts. The manager also sees how many scheduled people have confirmed every shift at the selected cafe.
 
-Publishing a replacement week supersedes the earlier published schedule and its shifts. Staff see their own current published shifts.
+Publishing a replacement draft supersedes the whole week. All shifts need fresh confirmation, including unchanged ones. You can include a reason when publishing. A changed time in a replacement draft appears as a removal and an addition.
+
+## Change a single published shift
+
+Open the shift before it starts. Choose **Change time**, enter the new start and end in venue time and explain why. Check the dates, then choose **Publish time change**. The shift must stay in its week. To remove it, use **Cancel shift**, give a reason and choose **Publish cancellation**.
+
+Each action publishes a new week revision. A moved shift needs a fresh confirmation. Other shifts keep their receipts. For example, if a worker confirmed Tuesday on week revision 2 and you cancel Friday in revision 3, Tuesday still says **Confirmed on week revision 2**.
 
 ## Confirm your shifts
 
-Staff open **Schedule**, select one of their published shifts and choose **Confirm shift**. A draft does not ask staff to confirm; publish first.
+Open **Schedule** and use the arrows to reach the week. On a phone, underlined days have shifts. Tap a day, then **Review and confirm**. Check the date, time, cafe and any change reason. **Confirm shift** records that you saw this version of that shift. It records no work. Acknowledging a notice is separate.
+
+Reopen the shift to see who confirmed it and when. The **week revision** identifies the publication. The **shift revision** identifies the version of that individual shift record. Its number can restart when the week is republished. Older receipts may have only the week revision and time.
+
+If an old tab warns of a change, choose **Review current schedule** and check the new details. If you were offline, reconnect and check the schedule before trying again. If a save was uncertain, use **Review current records** first. A repeated attempt leaves the original receipt in place.
+
+## Review changes
+
+Open **View shift history** from a shift, or use **Schedule tools** → **Changes to my shifts**. Expand an entry and choose **Review current shift** to return to the scheduled time. A moved shift points from the former day to the current time. Cancellations stay in the history even after the last shift is removed.
+
+Managers use **Schedule tools** → **Schedule changes**. Choose **Compare first and latest**, or select two published week revisions and choose **Compare revisions**. The comparison shows added, changed and removed shifts and the net scheduled minutes by person and location. **Export change log (CSV)** lists the individual events, including unchanged republications.
 
 ## Copy and repeat
 

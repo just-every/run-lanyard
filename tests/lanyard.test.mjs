@@ -2383,6 +2383,11 @@ test('TIME-007: provisional job-segment labor stops at the scheduled end, stays 
 
 test('AVAIL-001: staff saving and managers approving a lower weekly maximum see the affected published shift at 1440 and 390',async()=>{const {availabilityLimitBrowser}=await import('./availability-limit-journey.mjs');await availabilityLimitBrowser()})
 
+test('ROSTER-003 SCHEDULE-006: a stale Tuesday cannot confirm a new time, and canceling Friday keeps the exact Tuesday receipt', () => run(async h => {
+  const { personalRevision } = await import('./schedule-history-journey.mjs')
+  await personalRevision(h)
+}))
+
 test('SCHEDULE-006: repeated approved swaps retain every assignment, decision reason and acknowledgment for original and later assignees in history and CSV',()=>run(async h=>{const {repeatedHistoryApi}=await import('./schedule-history-journey.mjs');await repeatedHistoryApi(h)}))
 test('SCHEDULE-006: managers and original assignees read both swaps and all acknowledgments at 1440 and 390',async()=>{const {repeatedHistoryBrowser}=await import('./schedule-history-journey.mjs');await repeatedHistoryBrowser()})
 

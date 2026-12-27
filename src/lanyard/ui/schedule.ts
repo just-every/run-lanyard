@@ -5,7 +5,7 @@ import {aiScheduleCard} from './ai-schedule'
 import {fairnessCard} from './fairness'
 // Schedule: the owner-picked week shift calendar, then the week's draft and planning.
 import {scheduleHolidays} from './holidays'
-import {h,manager,self,form,exact,outcome,titleRow,rows,staffOf} from './shared'
+import {h,manager,self,form,exact,field,outcome,titleRow,rows,staffOf} from './shared'
 import {type Week} from './week'
 import {grid,link} from './grid'
 import {offerCards} from './callout'
@@ -25,14 +25,16 @@ import {acaWarnings} from './aca'
 function draftBanner(s:any,w:Week,back:string,extras:any) {
  const result=outcome(extras),conflicts=result?.conflicts?.length?conflictList(s,result.conflicts,w.tz,result.shifts??[]):''
  if(!w.draft)return ''
- const publish=manager(s)?form('roster.publish',back,exact(w.draft),tr(s,'Publish this revision'),'','primary'):''
+ const reason=w.published?field('reason',tr(s,'Reason for this revision (optional)'),'','text','maxlength="280"'):''
+ const replacement=w.published&&w.view==='draft'?html(s)`<p class="banner-sub">Publishing the whole week requires fresh confirmation for every shift, including unchanged shifts.</p>`:''
+ const publish=manager(s)?form('roster.publish',back,exact(w.draft)+reason,tr(s,'Publish this revision'),'','primary'):''
  const text=w.view==='draft'?html(s)`Draft revision ${h(w.draft.revision)} of the week of ${h(localDay(s,w.week))}${w.published?html(s)` · <a href="${h(link(w,{view:null}))}">Show the published week</a>`:''}`:html(s)`A new draft of this week is ready · <a href="${h(link(w,{view:'draft'}))}">Review draft revision ${h(w.draft.revision)}</a>`
- return html(s)`<div class="banner${conflicts?' warn':''}"><div><p>${text}</p>${conflicts?html(s)`<p class="banner-sub">Review these before publishing:</p>${conflicts}`:''}</div>${w.view==='draft'?publish:''}</div>`
+ return html(s)`<div class="banner${conflicts?' warn':''}"><div><p>${text}</p>${replacement}${conflicts?html(s)`<p class="banner-sub">Review these before publishing:</p>${conflicts}`:''}</div>${w.view==='draft'?publish:''}</div>`
 }
 export function schedule(s:any,w:Week,extras:any,now:number,back:string,q:URLSearchParams,inbox:string) {
  const home=w.site||staffOf(s,s.actor.staffId)?.site,title=manager(s)?`${w.site||tr(s,'All locations')} · ${w.headcount} staff`:html(s)`${home?home+' · ':''}My shifts`
  const noPeople=manager(s)&&!rows(s,'staff').length?html(s)`<div class="banner"><p>Add your team in People first, then build the week here.</p><a class="button primary" href="/app/people#add">Add people</a></div>`:''
- const manage=manager(s),history=historyCard(s,w.week,w.tz,manage)
+ const manage=manager(s),history=historyCard(s,w,manage,q)
  const swaps=swapCards(s,w.tz,back),open=openShiftCards(s,w.tz,back)
  const due=rows(s,'notices').length+rows(s,'eventnotices').filter(n=>n.actionable).length+
   (s.actor.staffId?rows(s,'schedulenotices').filter(n=>n.actionable).length:0)
@@ -55,9 +57,9 @@ export function schedule(s:any,w:Week,extras:any,now:number,back:string,q:URLSea
   ${noPeople}${scheduleHolidays(s,w)}${offerCards(s,w.tz,back)}
   ${review}${draftBanner(s,w,back,extras)}
   <section class="schedule" aria-label="Schedule">${grid(s,w,now,back,q)}</section>
-  ${shiftworkCard(s,w,back)}${askbar(s)}
+  ${manage?'':history}${shiftworkCard(s,w,back)}${askbar(s)}
   <div id="inboxes" tabindex="-1">${inbox}</div>
   <div id="swap-requests">${swaps}</div>${open}${manage?overtimeCard(s,w.week,w.tz,back):''}${acaWarnings(s)}
   <div class="below">${laborCostCard(extras.result?.cost,back)}${planner(s,w,back,extras)}${aiScheduleCard(s,w,back)}${fairnessCard(extras.result?.fairness,extras.result?.fairnessCompare,s)}${extras.result?.fairness?demandGenerationPanel(s,w.week,extras.result.fairness.site,q,extras.result?.generation,extras.result?.demandComparison):''}</div>
-  ${history}`
+  ${manage?history:''}`
 }
