@@ -1,8 +1,8 @@
 {
-  "version": "0.1.15",
-  "publicReleaseNotes": "Schedule now shows the weekly roster directly below Today. Managers can switch weeks, check publication status and open the inbox or editor above the grid. On phones, select a day to see its shifts and coverage.",
+  "version": "0.1.16",
+  "publicReleaseNotes": "Saving or approving a weekly pattern no longer warns about a published shift that the person's dated availability already covers. Time the pattern marks unavailable still warns and still stops publishing, and a week over the maximum hours still warns.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first. Preserve settings and data and rebuild with rer 0.2.245. No new migrations from 0.1.14. Check the published week and draft preview without submitting changes. Refresh legacy coverage cases before requesting fresh acceptance and approval.",
-  "previousVersion": "0.1.14"
+  "agentUpdateInstructions": "Back up first. Preserve settings and data and keep rer 0.2.245. No new migrations from 0.1.15. On a copy or with fictional people, give someone dated availability for a whole day, publish a shift that day and save a weekly pattern that covers only the morning: no warning should appear. Mark part of the shift unavailable in the pattern: the warning should appear and publishing should be refused. To go back, stop 0.1.16, back up and run the signed v0.1.15 on a separate copy of the current database with the same settings, so later work stays. Do not rewind the database.",
+  "previousVersion": "0.1.15"
 }

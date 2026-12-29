@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.1.16 (2026-12-30)
+
+Saving or approving a weekly pattern no longer warns about a published shift that the person's dated availability already covers.
+
+**What was wrong.** Someone could be available for a whole day by date and have a weekly pattern that covered only the morning. The roster accepted the shift, but saving the pattern said it collided with that shift. The warning and the roster now follow the same rule.
+
+**What still warns.** A shift that touches time the pattern marks unavailable is still listed, and publishing it is still refused. A shift that takes the week past the maximum hours is still listed. So is a shift that neither the pattern nor dated availability covers in full.
+
+**Limits.** Tried with fictional people and shifts, not on a live roster. A warning you already saw does not change. Save or approve the pattern again to see the new answer.
+
+**Updating.** Back up first. There are no new migrations from 0.1.15 and no settings to change.
+
+**Going back.** Stop 0.1.16 and take a private backup. Run the signed v0.1.15 on a separate copy of the current database with the same settings, so later shifts, patterns and approvals stay. The unneeded warnings return. Do not rewind the database.
+
 ## 0.1.15 (2026-12-16)
 
 Schedule puts the weekly roster directly below Today. Managers can switch weeks, check publication status and open the inbox or editor above the grid. On phones, pick a day to see its shifts and coverage. Schedule changes are grouped by shift.
