@@ -1042,15 +1042,47 @@ test('AVAIL-001: a staff weekly pattern waits for approval, lists the published 
   assert.deepEqual(next.conflicts, [], 'exactly the maximum is allowed')
   await h.cmd('roster.publish', { id: next.id, revision: next.revision }, priya.cookie)
   const last = next.shifts.find(x => x.start.startsWith('2027-06-15'))
+  // The call-out leaves June 8 published, so it is a real in-range, under-cap control.
+  assert.ok((await h.state(priya.cookie)).shifts.some(x => x.id === tuesday.id && x.status === 'published'))
   const lower = await h.cmd('pattern.save', { from: '2027-06-07', until: '2027-06-20', blocks: full, maxHours: 14 }, ben.cookie)
   assert.deepEqual(lower.collisions.map(x => x.shiftId), [last.id], 'saving previews the published last shift over the weekly cap')
   assert.deepEqual((await h.cmd('roster.prepare', { week: '2027-06-14', shifts: [at(ben, '06-14'), at(ben, '06-15')] }, priya.cookie)).conflicts, [], 'pending maximum does not affect scheduling')
   const decided = await h.cmd('pattern.decide', { id: lower.id, revision: lower.revision, decision: 'approved' }, priya.cookie)
   assert.deepEqual(decided.collisions.map(x => x.shiftId), [last.id], 'approval returns the same published collision')
+  const firstWeek = await h.cmd('roster.prepare', { week: '2027-06-07', shifts: [at(ben, '06-08')] }, priya.cookie)
+  assert.deepEqual(firstWeek.conflicts, [], 'the earlier published week is within the two-week cap pattern')
   const limited = await h.cmd('roster.prepare', { week: '2027-06-14', shifts: [at(ben, '06-14'), at(ben, '06-15')] }, priya.cookie)
   assert.deepEqual(limited.conflicts.map(x => [limited.shifts.find(y => y.id === x.shiftId).start, x.reason]), [['2027-06-15T14:00:00.000Z', 'Over maximum weekly hours']])
   assert.deepEqual((await h.cmd('pattern.save', { staffId: ben.id, from: '2027-06-21', blocks: full, maxHours: 0 }, priya.cookie)).collisions, [], 'a future maximum does not relabel earlier published work')
-}))
+}, { now: '2027-06-06T12:00:00Z' }))
+
+test('AVAIL-001: published shift warnings use the same dated availability and exclusions as roster preparation', () => run(async h => {
+  const ben = await h.person('Ben'), priya = await h.person('Priya', 'manager')
+  await h.cmd('availability.save', { staffId: ben.id, start: '2027-05-30T07:00:00Z', end: '2027-06-14T07:00:00Z' })
+  const week = '2027-06-07', input = { staffId: ben.id, start: '2027-06-08T14:00:00Z', end: '2027-06-08T22:00:00Z', breakMinutes: 30 }
+  const roster = await h.cmd('roster.prepare', { week, shifts: [input] }, priya.cookie)
+  await h.cmd('roster.publish', { id: roster.id, revision: roster.revision }, priya.cookie)
+  const published = async () => (await h.state(priya.cookie)).shifts.filter(x => x.status === 'published')
+  const tuesday = (await published()).find(x => x.id === roster.shifts[0].id)
+  assert.ok(tuesday)
+  const assignments = await published()
+  const review = async (from, blocks) => {
+    const { collisions } = await h.cmd('pattern.save', { staffId: ben.id, from, until: '2027-06-13', blocks }, priya.cookie)
+    const prepared = await h.cmd('roster.prepare', { week, shifts: [input] }, priya.cookie)
+    assert.deepEqual([prepared.shifts[0].start, prepared.shifts[0].end], [tuesday.start, tuesday.end])
+    assert.deepEqual(await published(), assignments)
+    return { collisions, prepared }
+  }
+  const morning = 'Tue available 07:00-12:00'
+  const covered = await review(week, morning)
+  assert.deepEqual(covered.prepared.conflicts, [])
+  assert.deepEqual(covered.collisions, [], 'dated availability covers the whole shift')
+  const blocked = await review('2027-06-08', morning + '\nTue unavailable 13:00-14:00')
+  assert.deepEqual(blocked.collisions, [{ shiftId: tuesday.id, start: tuesday.start, end: tuesday.end }])
+  assert.deepEqual(blocked.prepared.conflicts, [{ shiftId: blocked.prepared.shifts[0].id, staffId: ben.id, reason: 'Marked unavailable' }])
+  await h.cmd('roster.publish', { id: blocked.prepared.id, revision: blocked.prepared.revision }, priya.cookie, 409)
+  assert.deepEqual(await published(), assignments)
+}, { now: '2027-06-06T12:00:00Z' }))
 
 test('EARN-001: an employee reconciles their week’s scheduled, regular, overtime and pending hours and estimate to approved records; turning estimates off hides the amount; no coworker data', () => run(async h => {
   const alex = await h.person('Alex'), priya = await h.person('Priya', 'manager')

@@ -3,20 +3,11 @@ import {minorIssues} from './minors'
 import {type Context,type Row,type State,keys,text,need,prepare,manager,self,staff,work,get,exact,put,overlap} from './model'
 import {qualification,rateBasis} from './workforce'
 import {localDate} from './settings'
-import {patternFit,weeklyMaximumConflicts} from './patterns'
+import {available,patternFit,weeklyMaximumConflicts} from './patterns'
 import {link,actorName,confirmations} from './history'
 import {offerLog,draftOpenShift} from './openshifts'
 // Glove's prepare/approve split and Dial's occurrence fences: publication acts
 // on the exact draft and all conflicts are checked inside its state version.
-/** An AVAIL-001 unavailable block wins; else the effective pattern's blocks or dated windows cover the whole time (adjacent ones chain). */
-export function available(s:State,staffId:string,w:Record<string,any>) {
- const pattern=patternFit(s,staffId,w)
- if(pattern?.unavailable)return false
- if(pattern?.covered)return true
- const windows=s.availability.filter(a=>a.staffId===staffId).sort((a,b)=>a.start.localeCompare(b.start))
- let through=w.start;for(const v of windows)if(v.start<=through&&v.end>through)through=v.end
- return through>=w.end
-}
 export const onLeave=(s:State,staffId:string,w:Record<string,any>)=>s.leave.some(l=>l.staffId===staffId&&l.status==='approved'&&overlap(l,w))
 export function conflicts(c:Context,shifts:Row[],week:string) {
  const errors:{shiftId:string;staffId:string;reason:string}[]=[]

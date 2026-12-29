@@ -47,6 +47,15 @@ export function patternFit(s:State,staffId:string,w:Record<string,any>) {
  const cover=(kinds:string[])=>{let through=w.start;for(const v of windows.filter(v=>kinds.includes(v.kind)).sort((a,b)=>a.start.localeCompare(b.start)))if(v.start<=through&&v.end>through)through=v.end;return through>=w.end}
  return {covered:cover(['available','preferred','prefer-not']),unavailable:windows.some(v=>v.kind==='unavailable'&&v.start<w.end&&v.end>w.start),preferred:cover(['preferred']),preferNot:windows.some(v=>v.kind==='prefer-not'&&v.start<w.end&&v.end>w.start),known:governed.every(x=>Boolean(x.p))}
 }
+/** An AVAIL-001 unavailable block wins; else the effective pattern's blocks or dated windows cover the whole time (adjacent ones chain). */
+export function available(s:State,staffId:string,w:Record<string,any>) {
+ const pattern=patternFit(s,staffId,w)
+ if(pattern?.unavailable)return false
+ if(pattern?.covered)return true
+ const windows=s.availability.filter(a=>a.staffId===staffId).sort((a,b)=>a.start.localeCompare(b.start))
+ let through=w.start;for(const v of windows)if(v.start<=through&&v.end>through)through=v.end
+ return through>=w.end
+}
 /** The same Monday-effective weekly maximum used for draft publication and pattern review. */
 export function weeklyMaximumConflicts(s:State,shifts:Row[],week:string) {
  return [...new Set(shifts.map(x=>x.staffId))].flatMap(id=>{
@@ -62,7 +71,7 @@ function collisions(s:State,p:Record<string,any>,now:string) {
  return published.filter(x=>x.end>now).filter(x=>{
   if(over.has(x.id))return true
   const date=localDate(x.start,s.timezone);if(date<p.from||p.until&&date>p.until)return false
-  const f=patternFit(trial,p.staffId,x);return f&&(!f.covered||f.unavailable)
+  return !available(trial,p.staffId,x)
  }).map(x=>({shiftId:x.id,start:x.start,end:x.end}))
 }
 const hours=(v:unknown,label:string)=>v===undefined||v===''||v===null?null:integer(typeof v==='string'?Number(v):v,label,0,168)
